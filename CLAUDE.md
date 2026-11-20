@@ -846,6 +846,25 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - Dopo ogni modifica ad `app.json`/`app.config.js`: `npx expo prebuild -p android --clean --no-install` e controllo del manifest
   (`SYSTEM_ALERT_WINDOW` con `tools:node="remove"`, `allowBackup="false"`).
 
+## Configurazione iOS per TestFlight (20/11/2026)
+
+- Riferimento: censimento iOS del 20/11/2026. Account Apple Developer dell'organizzazione S4 S.r.l., team `D25F7F547G`
+  (`ios.appleTeamId` in `app.json`, `submit.production.ios` in `eas.json` con `ascAppId` `6837398746`). Il profilo
+  `production` di EAS vale anche per iOS (store, `autoIncrement` del `buildNumber` con versione remota, contatore separato
+  da quello Android). **Il profilo `preview` non si usa per iOS** (`distribution: internal` = ad hoc, con i telefoni
+  registrati): le prove su iPhone passano da TestFlight.
+- `ios.config.usesNonExemptEncryption: false` (`ITSAppUsesNonExemptEncryption` nell'Info.plist: solo HTTPS di sistema).
+  Plugin `expo-secure-store` con `faceIDPermission: false`: niente `NSFaceIDUsageDescription`, l'app non usa la biometria.
+- **Manifesto della privacy** in `ios.privacyManifests` (`app.json`): API con motivo dell'app e delle librerie (UserDefaults
+  `CA92.1`, FileTimestamp `C617.1`/`0A2A.1`/`3B52.1`, SystemBootTime `35F9.1`, DiskSpace `E174.1`/`85F4.1`), nessun
+  tracciamento, dati raccolti come dichiarati a Google: email, ID utente, salute, attività fisica, audio, altri contenuti
+  (collegati, funzionalità dell'app); interazioni, arresti anomali, altri dati diagnostici (non collegati, analisi); ID
+  dispositivo (collegato, funzionalità e analisi). Una libreria nuova o un dato nuovo richiede di aggiornarlo, insieme
+  alla scheda "Privacy dell'app" di App Store Connect.
+- `aps-environment` resta `development` nella configurazione (plugin `expo-notifications` senza `mode`, serve alle build
+  locali): la firma di distribuzione lo porta a `production`; da controllare sulla prima build EAS.
+- Verifica senza build: `npx expo config --type introspect --json` (Info.plist, entitlement, manifesto risolti).
+
 ## Correzioni dal primo test interno su telefono (1/11/2026, build 1.0.0 (2) da Google Play)
 
 - Esiti e confronti prima/dopo in `~/Desktop/censimenti-app/correzioni-test-interno-1/` (`report.md`, `prima/`, `dopo/`);
