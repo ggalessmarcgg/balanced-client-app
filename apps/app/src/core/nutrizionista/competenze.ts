@@ -4,6 +4,7 @@
 // copie e segnala quando divergono.
 
 export const ETICHETTE_COMPETENZE: Record<string, string> = {
+  'eating-disorders': 'Rapporto con il cibo e DCA',
   'vegetarian-vegan': 'Alimentazione vegetariana e vegana',
   'glp1-medical-path': 'Percorso medico con GLP-1',
   'gut-health': 'Benessere intestinale',
