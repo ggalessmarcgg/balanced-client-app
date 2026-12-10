@@ -7,12 +7,13 @@ import { CODICE_PER_SITUAZIONE, NOMI_STATI } from '@/core/stato/stato';
 import { SITUAZIONI_FORZABILI, type SituazioneForzata } from '@/core/stato/sviluppo';
 import { rottaPerStato } from '@/servizi/rotte';
 import { forzaSituazione, leggiStato, situazioneForzata, statoCorrente } from '@/servizi/statoCliente';
+import { azzeraTutorialOggi } from '@/servizi/tutorialOggi';
 import { Pulsante } from '@/ui/Pulsante';
 import { Testo } from '@/ui/Testo';
 import { colori, margine, spazio } from '@/ui/theme';
 
 function etichetta(situazione: SituazioneForzata): string {
-  const codice = situazione === 'riga_assente' ? 'L' : CODICE_PER_SITUAZIONE[situazione];
+  const codice = situazione === 'riga_assente' ? 'L' : situazione === 'sconosciuta_app_completa' ? 'N' : situazione === 'sconosciuta_bloccata' ? 'O' : CODICE_PER_SITUAZIONE[situazione];
   return `${situazione} → ${codice}`;
 }
 
@@ -20,7 +21,8 @@ function etichetta(situazione: SituazioneForzata): string {
  * Solo in sviluppo (nuova journey, lotto 1): forza la situazione dell'account in sessione al posto di quella letta dal
  * database, per vedere ogni stato sul simulatore senza scrivere dati. La lettura resta quella vera (stessa richiesta,
  * stessa riga): cambia solo `stato_accesso`. La forzatura vale anche per le riletture al ritorno in primo piano e
- * sparisce al riavvio dell'app.
+ * sparisce al riavvio dell'app. "Azzera i tutorial di Oggi" cancella dal portachiavi il "già visto" del cliente in
+ * sessione (tutorial del diario prima del percorso e legenda dei colori).
  */
 export default function SituazioneDiSviluppo() {
   const router = useRouter();
@@ -50,6 +52,14 @@ export default function SituazioneDiSviluppo() {
           <Pulsante key={s} etichetta={etichetta(s)} livello="secondario" onPress={() => applica(s)} />
         ))}
         <Pulsante etichetta="Togli la forzatura (stato vero)" livello="terziario" onPress={() => applica(null)} />
+        <Pulsante
+          etichetta="Azzera i tutorial di Oggi"
+          livello="terziario"
+          stato={stato && 'profilo' in stato ? 'normale' : 'disabilitato'}
+          onPress={() => {
+            if (stato && 'profilo' in stato) void azzeraTutorialOggi(stato.profilo.clientId).then(() => setEsito('tutorial di Oggi azzerati: ricompaiono alla prossima apertura di Oggi'));
+          }}
+        />
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { riquadroDalContenuto, riquadroNellaFinestra, stessoRiquadro } from './riquadro.ts';
+import { riquadroDalContenuto, riquadroNellaFinestra, scorrimentoPerSpazioSotto, stessoRiquadro } from './riquadro.ts';
 
 const FINESTRA = { larghezza: 402, altezza: 874 };
 
@@ -35,5 +35,21 @@ describe('tutorial: riquadro dell’elemento evidenziato', () => {
     assert.equal(stessoRiquadro(a, { ...a, y: 5 }), false);
     assert.equal(stessoRiquadro(null, null), true);
     assert.equal(stessoRiquadro(a, null), false);
+  });
+});
+
+describe('tutorial: spazio sotto l’elemento per il fumetto', () => {
+  // Card settimana alta 151; la legenda chiede 245 punti sotto.
+  it('se lo spazio c’è già non si scorre (abbonato: card a 417 come nel disegno)', () => {
+    assert.equal(scorrimentoPerSpazioSotto({ x: 20, y: 417, larghezza: 362, altezza: 151 }, FINESTRA, 245), 0);
+  });
+  it('con il promemoria in cima la card è più in basso: si scorre solo di quanto manca', () => {
+    assert.equal(scorrimentoPerSpazioSotto({ x: 20, y: 504, larghezza: 362, altezza: 151 }, FINESTRA, 245), 26);
+  });
+  it('telefono basso: mai tanto da portare la card sopra il margine alto', () => {
+    const piccola = { larghezza: 375, altezza: 667 };
+    assert.equal(scorrimentoPerSpazioSotto({ x: 20, y: 417, larghezza: 335, altezza: 151 }, piccola, 245), 146);
+    assert.equal(scorrimentoPerSpazioSotto({ x: 20, y: 417, larghezza: 335, altezza: 151 }, piccola, 245, 300), 117);
+    assert.equal(scorrimentoPerSpazioSotto({ x: 20, y: 100, larghezza: 335, altezza: 600 }, piccola, 245, 120), 0);
   });
 });

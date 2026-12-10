@@ -1,11 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { PanResponder, StyleSheet, View } from 'react-native';
+import { PanResponder, PixelRatio, StyleSheet, View } from 'react-native';
 
 import type { AndamentoSettimana } from '@/core/diario/andamento';
 import type { DiarioLocale } from '@/core/diario/bozza';
 import { etichettaData } from '@/core/diario/data';
 import { BLOCCHI, haContenuto, TITOLI_BLOCCHI, type Blocco, type Diario, type Pasto } from '@/core/diario/modello';
 import type { GiornoSettimana } from '@/core/diario/settimana';
+import { TESTO_TUTORIAL_DIARIO, type TutorialOggi } from '@/core/diario/tutorialOggi';
 import type { StatoPannello } from '@/servizi/usePannelloGiornata';
 import { BarraSuperiore } from '@/ui/BarraSuperiore';
 import type { VoceNavigazione } from '@/ui/BarraNavigazione';
@@ -14,7 +15,9 @@ import { SezioneAndamento } from '@/ui/diario/CardAndamento';
 import { CardDiario, ComandiDiario, SalutoDiario } from '@/ui/diario/CardDiario';
 import { CardSettimana } from '@/ui/diario/CardSettimana';
 import { IndicatoreAvanzamento } from '@/ui/diario/IndicatoreAvanzamento';
+import { LegendaGiornate, spazioSottoPerLegenda } from '@/ui/diario/LegendaGiornate';
 import { PannelloGiornata } from '@/ui/diario/PannelloGiornata';
+import { PromemoriaConsulenza, type PromemoriaConsulenzaProps } from '@/ui/diario/PromemoriaConsulenza';
 import { PulsanteTondo } from '@/ui/diario/PulsanteTondo';
 import { TransizioneBlocco } from '@/ui/diario/TransizioneBlocco';
 import { Icona } from '@/ui/icone';
@@ -22,7 +25,9 @@ import type { NotificaBreveProps } from '@/ui/NotificaBreve';
 import { NotificaInBasso } from '@/ui/schermate/NotificaInBasso';
 import { Pagina } from '@/ui/schermate/Pagina';
 import { BarraNavigazioneFissa, INGOMBRO_BARRA_NAVIGAZIONE } from '@/ui/schermate/SchermateTrasversali';
-import { colori, margine, spazio } from '@/ui/theme';
+import { LIMITE_INGRANDIMENTO_TESTO } from '@/ui/Testo';
+import { colori, margine, raggio, spazio } from '@/ui/theme';
+import { Tutorial, useRiquadroTutorial } from '@/ui/Tutorial';
 
 /** Azioni del pannello della giornata (tutte opzionali: senza, i giorni della settimana non si aprono). */
 export type AzioniPannelloGiornata = {
@@ -77,6 +82,16 @@ export type SchermataOggiProps = {
   /** Altri elementi sopra la pagina. */
   sovrapposti?: ReactNode;
   giornata?: AzioniPannelloGiornata;
+  /**
+   * Promemoria della consulenza in cima, prima della Card diario (Journey · 1, Figma 1043:9191): solo per chi ha la
+   * consulenza in programma e non è abbonato.
+   */
+  promemoria?: PromemoriaConsulenzaProps | null;
+  /**
+   * Tutorial di Oggi da mostrare, uno solo: "diario" sotto la Card diario (Tutorial · 8, 1073:9810), "legenda" sotto la
+   * Card settimana (Tutorial · 7, 1071:9778). Compare con la card del diario chiusa e nessun pannello aperto.
+   */
+  tutorial?: { tipo: TutorialOggi; onHoCapito: () => void } | null;
   /** Pagina di sviluppo: parte scorsa in fondo (screenshot dell'andamento). */
   scorriInFondoAllAvvio?: boolean;
 };
@@ -112,6 +127,8 @@ export function SchermataOggi({
   notifica,
   sovrapposti,
   giornata,
+  promemoria = null,
+  tutorial = null,
   scorriInFondoAllAvvio = false,
 }: SchermataOggiProps) {
   const [pastoAperto, setPastoAperto] = useState<Pasto | null>(pastoApertoIniziale);
@@ -146,9 +163,42 @@ export function SchermataOggi({
   // Con il pannello aperto la notifica sta sopra il pannello (strato successivo) e non deve evitare la barra di navigazione.
   const elementoNotifica = notifica ? <NotificaInBasso key={chiaveNotifica ?? notifica.testo} {...propsNotifica} sopra={pannelloAperto ? 0 : INGOMBRO_BARRA_NAVIGAZIONE} /> : null;
 
+  // Tutorial di Oggi: l'elemento evidenziato è la card del diario chiusa oppure la Card settimana; il fumetto sta sotto,
+  // quindi la pagina scorre prima di quanto serve per farcelo stare (useRiquadroTutorial con spazioSotto).
+  const tutorialAttivo = tutorial !== null && blocco === null && !pannelloAperto && (tutorial.tipo === 'legenda' || !condiviso) ? tutorial : null;
+  const misura = useRiquadroTutorial(tutorialAttivo !== null, { spazioSotto: tutorialAttivo?.tipo === 'legenda' ? spazioSottoPerLegenda() : spazioSottoPerDiario() });
+  const cardChiusa = (
+    <CardDiario>
+      <SalutoDiario prima="Ciao " accento={`${nome}, `} dopo="come è andata oggi?" dataEtichetta={data} />
+      <View style={stili.scelta}>
+        {inBozza ? (
+          <PulsanteTondo etichetta="Continua" colore={colori.azione.primaria} icona={<Icona misura={32} nome="Matita" colore={colori.azione.primaria} />} onPress={onScrivi} accessibilityHint="Riprende la bozza del diario" />
+        ) : (
+          <PulsanteTondo etichetta="Scrivi" icona={<Icona misura={32} nome="Matita" />} onPress={onScrivi} accessibilityHint="Compila il diario a blocchi" />
+        )}
+        <PulsanteTondo etichetta="Racconta" icona={<Icona misura={24} nome="Microfono" dimensione={32} />} onPress={onRacconta} accessibilityHint="Racconta la giornata a voce" />
+      </View>
+    </CardDiario>
+  );
+  const cardSettimana = <CardSettimana giorni={giorni} onApriGiorno={giornata?.onApriGiorno} onApriStorico={onApriStorico} />;
+  const elementoTutorial = tutorialAttivo ? (
+    <Tutorial
+      riquadro={misura.riquadro}
+      // Sopra il velo: fondo della pagina con il raggio della card ("Evidenza" nel disegno) e la copia della card.
+      elemento={<View style={stili.evidenza}>{tutorialAttivo.tipo === 'legenda' ? cardSettimana : cardChiusa}</View>}
+      testo={tutorialAttivo.tipo === 'diario' ? TESTO_TUTORIAL_DIARIO : undefined}
+      contenuto={tutorialAttivo.tipo === 'legenda' ? <LegendaGiornate /> : undefined}
+      onHoCapito={tutorialAttivo.onHoCapito}
+      disposizione="sottoASinistra"
+      distanzaSotto={DISTANZA_FUMETTO}
+    />
+  ) : null;
+
   return (
     <Pagina
       scorriInFondoAllAvvio={scorriInFondoAllAvvio}
+      collegaMisura={misura.collegaMisura}
+      collegaScorrimento={misura.collegaScorrimento}
       sovrapposti={
         <>
           <BarraNavigazioneFissa attiva="oggi" revisioneNuova={revisioneNuova} onSeleziona={onNavigazione} />
@@ -169,33 +219,21 @@ export function SchermataOggi({
           )}
           {elementoNotifica}
           {sovrapposti}
+          {elementoTutorial}
         </>
       }
     >
       <BarraSuperiore notifiche={notificheNuove ? 'conNuove' : 'campanella'} onNotifiche={onNotifiche} onAzione={onMenu} />
       <View style={stili.contenuto}>
+        {promemoria && <PromemoriaConsulenza {...promemoria} />}
         {condiviso ? (
           <CardDiario>
             <SalutoDiario prima="Hai " accento="condiviso " dopo="la giornata!" dataEtichetta={data} />
           </CardDiario>
         ) : blocco === null ? (
-          <CardDiario>
-            <SalutoDiario prima="Ciao " accento={`${nome}, `} dopo="come è andata oggi?" dataEtichetta={data} />
-            <View style={stili.scelta}>
-              {inBozza ? (
-                <PulsanteTondo
-                  etichetta="Continua"
-                  colore={colori.azione.primaria}
-                  icona={<Icona misura={32} nome="Matita" colore={colori.azione.primaria} />}
-                  onPress={onScrivi}
-                  accessibilityHint="Riprende la bozza del diario"
-                />
-              ) : (
-                <PulsanteTondo etichetta="Scrivi" icona={<Icona misura={32} nome="Matita" />} onPress={onScrivi} accessibilityHint="Compila il diario a blocchi" />
-              )}
-              <PulsanteTondo etichetta="Racconta" icona={<Icona misura={24} nome="Microfono" dimensione={32} />} onPress={onRacconta} accessibilityHint="Racconta la giornata a voce" />
-            </View>
-          </CardDiario>
+          <View ref={tutorialAttivo?.tipo === 'diario' ? misura.ref : undefined} onLayout={tutorialAttivo?.tipo === 'diario' ? misura.onLayout : undefined} collapsable={false}>
+            {cardChiusa}
+          </View>
         ) : (
           <View {...scorrimento.panHandlers}>
             <CardDiario aperta>
@@ -219,11 +257,21 @@ export function SchermataOggi({
             </CardDiario>
           </View>
         )}
-        <CardSettimana giorni={giorni} onApriGiorno={giornata?.onApriGiorno} onApriStorico={onApriStorico} />
+        <View ref={tutorialAttivo?.tipo === 'legenda' ? misura.ref : undefined} onLayout={tutorialAttivo?.tipo === 'legenda' ? misura.onLayout : undefined} collapsable={false}>
+          {cardSettimana}
+        </View>
         <SezioneAndamento andamento={andamento} />
       </View>
     </Pagina>
   );
+}
+
+/** Distanza tra l'evidenza e il fumetto dei tutorial di Oggi (Figma 1073:9962 e 1071:9950: 6 sotto la card). */
+const DISTANZA_FUMETTO = spazio[6];
+/** Fumetto del Tutorial · 8 nel disegno (150, punta compresa), più la distanza e un margine dal bordo. */
+const ALTEZZA_SUGGERIMENTO_DIARIO = 150;
+function spazioSottoPerDiario(): number {
+  return Math.ceil(ALTEZZA_SUGGERIMENTO_DIARIO * Math.min(PixelRatio.getFontScale(), LIMITE_INGRANDIMENTO_TESTO)) + spazio[12];
 }
 
 // Scorrimento: parte oltre 16 pt in orizzontale; cambia blocco oltre 60 pt o con un gesto veloce.
@@ -239,4 +287,5 @@ const stili = StyleSheet.create({
     gap: spazio[12],
   },
   scelta: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'center', gap: spazio[4] },
+  evidenza: { flex: 1, backgroundColor: colori.sfondo.pagina, borderRadius: raggio.card },
 });

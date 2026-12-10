@@ -24,3 +24,15 @@ export function stessoRiquadro(a: Riquadro | null, b: Riquadro | null): boolean 
   if (a === null || b === null) return a === b;
   return a.x === b.x && a.y === b.y && a.larghezza === b.larghezza && a.altezza === b.altezza;
 }
+
+/**
+ * Di quanto far scorrere il contenuto (verso l'alto) perché sotto il riquadro restino `spazioSotto` punti dentro la
+ * finestra: serve ai tutorial con il fumetto sotto l'elemento (legenda dei colori sotto la Card settimana), quando
+ * l'elemento è troppo in basso. 0 se lo spazio c'è già; mai più di quanto serve, e mai tanto da portare l'elemento
+ * sopra `margineAlto` (area sicura e barra superiore).
+ */
+export function scorrimentoPerSpazioSotto(r: Riquadro, finestra: Finestra, spazioSotto: number, margineAlto = 0): number {
+  const mancante = r.y + r.altezza + spazioSotto - finestra.altezza;
+  if (mancante <= 0) return 0;
+  return Math.max(0, Math.min(mancante, r.y - margineAlto));
+}

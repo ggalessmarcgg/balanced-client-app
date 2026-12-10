@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -6,7 +7,13 @@ import { Testo } from '@/ui/Testo';
 import { colori, raggio, spazio } from '@/ui/theme';
 
 export type SuggerimentoProps = {
-  testo: string;
+  /** Testo del fumetto; in alternativa `contenuto`. */
+  testo?: string;
+  /**
+   * Contenuto al posto del testo ("Suggerimento legenda" 1071:9754: titolo e righe con i pallini): il fumetto usa allora
+   * lo spazio 14 tra le parti invece di 10.
+   */
+  contenuto?: ReactNode;
   /** Indicazione del passo (Caption al 60 %, a sinistra del piede); vuota nei tutorial di Racconta. */
   passo?: string;
   onHoCapito: () => void;
@@ -41,7 +48,7 @@ function tracciatoPunta(freccia: 'sotto' | 'sopra', centroPunta: number): string
  * details su azione, il piede con il passo ("1 di 2") e l'azione ("Ho capito" o "Avanti", Link in badge/sfondo), e la
  * punta verso l'elemento evidenziato.
  */
-export function Suggerimento({ testo, passo = ' ', onHoCapito, freccia = 'sotto', centroPunta = CENTRO_PUNTA_SOPRA, azione = 'Ho capito' }: SuggerimentoProps) {
+export function Suggerimento({ testo, contenuto, passo = ' ', onHoCapito, freccia = 'sotto', centroPunta = CENTRO_PUNTA_SOPRA, azione = 'Ho capito' }: SuggerimentoProps) {
   const { hitSlop, onLayout } = useAreaToccabile();
   const punta = (
     <Svg width={LARGHEZZA_SUGGERIMENTO} height={PUNTA.riga} accessible={false} importantForAccessibility="no-hide-descendants">
@@ -51,10 +58,12 @@ export function Suggerimento({ testo, passo = ' ', onHoCapito, freccia = 'sotto'
   return (
     <View style={stili.suggerimento} accessibilityRole="alert" accessibilityLiveRegion="polite">
       {freccia === 'sopra' && punta}
-      <View style={stili.fumetto}>
-        <Testo stile="bodyDetails" colore={colori.testo.suAzione}>
-          {testo}
-        </Testo>
+      <View style={[stili.fumetto, contenuto ? stili.conContenuto : null]}>
+        {contenuto ?? (
+          <Testo stile="bodyDetails" colore={colori.testo.suAzione}>
+            {testo}
+          </Testo>
+        )}
         <View style={stili.piede}>
           <Testo stile="caption" colore={colori.testo.suAzione} style={stili.passo}>
             {passo}
@@ -74,6 +83,7 @@ export function Suggerimento({ testo, passo = ' ', onHoCapito, freccia = 'sotto'
 const stili = StyleSheet.create({
   suggerimento: { width: LARGHEZZA_SUGGERIMENTO, alignItems: 'stretch' },
   fumetto: { paddingVertical: spazio[14], paddingHorizontal: spazio[16], gap: spazio[10], backgroundColor: colori.testo.primario, borderRadius: raggio.foto, overflow: 'hidden' },
+  conContenuto: { gap: spazio[14] },
   piede: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   // Il passo è al 60 % su testo scuro: lo stesso dell'opacità del Figma (opacity-60 sul testo su azione).
   passo: { opacity: 0.6 },

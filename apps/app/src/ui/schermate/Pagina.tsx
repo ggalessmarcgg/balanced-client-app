@@ -8,7 +8,7 @@ import { useSovrappostiNelPortale } from '@/ui/schermate/Sovrapposti';
 import { colori } from '@/ui/theme';
 import { PROPRIETA_SCORRIMENTO } from '@/ui/scorrimento';
 import { ChiudiCampiAlTocco, FornitoreCampi, useScorrimentoConTastiera } from '@/ui/tastiera';
-import type { CollegaMisura, MisuraNellaFinestra } from '@/ui/Tutorial';
+import type { CollegaMisura, CollegaScorrimento, MisuraNellaFinestra, ScorriDi } from '@/ui/Tutorial';
 
 export type PaginaProps = {
   children: ReactNode;
@@ -26,6 +26,8 @@ export type PaginaProps = {
   onScorsoInFondo?: () => void;
   /** Da `useRiquadroTutorial` quando l'elemento da evidenziare sta nel contenuto scorrevole: la Pagina gli dà la sua misura. */
   collegaMisura?: CollegaMisura;
+  /** Da `useRiquadroTutorial` con `spazioSotto`: la Pagina scorre di quanto manca perché il fumetto stia sotto l'elemento. */
+  collegaScorrimento?: CollegaScorrimento;
 };
 
 /**
@@ -34,7 +36,7 @@ export type PaginaProps = {
  * comparsa della tastiera perché il campo a fuoco stia per intero subito sopra (src/ui/tastiera.tsx); lo scorrimento
  * non chiude la tastiera; un tocco fuori dai campi la chiude; il piede non sale sopra la tastiera.
  */
-export function Pagina({ children, piede, sfondo = colori.sfondo.pagina, scorrevole = true, sovrapposti, scorriInFondoAllAvvio = false, onScorsoInFondo, collegaMisura }: PaginaProps) {
+export function Pagina({ children, piede, sfondo = colori.sfondo.pagina, scorrevole = true, sovrapposti, scorriInFondoAllAvvio = false, onScorsoInFondo, collegaMisura, collegaScorrimento }: PaginaProps) {
   const insets = useSafeAreaInsets();
   const [scorsoInFondo, setScorsoInFondo] = useState(false);
   // Il piede sta sotto lo scorrimento: la tastiera copre lo scorrimento solo per la parte che supera piede e area sicura.
@@ -84,6 +86,12 @@ export function Pagina({ children, piede, sfondo = colori.sfondo.pagina, scorrev
     collegaMisura(misuraNellaFinestra);
     return () => collegaMisura(null);
   }, [collegaMisura, misuraNellaFinestra, scorrevole]);
+  const scorriDi = useCallback<ScorriDi>((delta) => scorrimento.current?.scrollTo({ y: Math.max(0, posizione.value + delta), animated: false }), [scorrimento, posizione]);
+  useEffect(() => {
+    if (!collegaScorrimento || !scorrevole) return;
+    collegaScorrimento(scorriDi);
+    return () => collegaScorrimento(null);
+  }, [collegaScorrimento, scorriDi, scorrevole]);
   return (
     // Un tocco fuori dai campi, ovunque nella pagina (contenuto o piede), chiude il campo a fuoco e la tastiera.
     <ChiudiCampiAlTocco style={[stili.pagina, { backgroundColor: sfondo }]}>

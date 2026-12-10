@@ -54,6 +54,7 @@ const PASSATE = [
 
 export type ScenarioRevisioni =
   | 'inCorso'
+  | 'primaDelPercorso'
   | 'nuova'
   | 'inPreparazione'
   | 'prima'
@@ -101,6 +102,8 @@ const nulla = () => {};
 export function RevisioniSviluppo({ scenario }: { scenario: ScenarioRevisioni }) {
   const [aperta, setAperta] = useState<string | null>(null);
 
+  // Journey · 3 (1043:9342): consulenza in programma, non abbonato.
+  if (scenario === 'primaDelPercorso') return <SchermataRevisioni attive={[]} nuove={{}} passate={[]} nuovaPresente={false} onApri={nulla} onNavigazione={nulla} primaDelPercorso={{ nutrizionista: { foto: null, iniziali: 'MC' } }} />;
   if (scenario === 'caricamento') return <SchermataCaricamento barraSuperiore="completa" barraNavigazione="revisioni" />;
   if (scenario === 'senzaConnessione') return <SchermataSenzaConnessione onRiprova={nulla} barraSuperiore="completa" barraNavigazione="revisioni" revisioneNuova />;
   if (scenario === 'errore') return <SchermataErroreCaricamento onRiprova={nulla} titolo="Revisioni" barraSuperiore="completa" barraNavigazione="revisioni" />;

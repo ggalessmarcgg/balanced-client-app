@@ -63,7 +63,7 @@ function variabile(nomi: [string, string, string, string] = ['Colazione', 'Pranz
 const NOMI_LUNGHI_FISSO: [string, string, string, string, string] = ['Colazione (salata o dolce semplice, più sostanziosa nei giorni di allenamento)', 'Spuntino di metà mattina', 'Pranzo (mensa nei giorni in ufficio)', 'Spuntino delle 17 (pre-allenamento nei giorni di palestra)', 'Cena'];
 const NOMI_LUNGHI_VARIABILE: [string, string, string, string] = ['colazione (salata o dolce, a scelta)', 'Pranzo (mensa nei giorni in ufficio)', "Cena (leggera nei giorni di riposo)", "Spuntino pomeridiano prima dell'allenamento"];
 
-export type VariantePianoSviluppo = 'fisso' | 'fisso-nomi-lunghi' | 'fisso-giorno-vuoto' | 'senza-indicazioni' | 'variabile' | 'variabile-nomi-lunghi' | 'in-elaborazione' | 'caricamento' | 'errore' | 'senza-rete' | 'senza-rete-copia' | 'indicazioni' | 'tutorial' | 'tutorial-2';
+export type VariantePianoSviluppo = 'fisso' | 'fisso-nomi-lunghi' | 'fisso-giorno-vuoto' | 'senza-indicazioni' | 'variabile' | 'variabile-nomi-lunghi' | 'in-elaborazione' | 'prima-del-percorso' | 'caricamento' | 'errore' | 'senza-rete' | 'senza-rete-copia' | 'indicazioni' | 'tutorial' | 'tutorial-2';
 
 /** Stati del pannello "Sostituisci" con dati sintetici (testi dei disegni Figma 531:3086 … 789:7865), sul fisso con "G" selezionato. */
 export type VarianteSostituzioneSviluppo = 'avvio' | 'ricerca' | 'tre' | 'una' | 'in-casa' | 'nessuna' | 'non-riconosciuto' | 'errore' | 'errore-sessione';
@@ -113,7 +113,7 @@ export function PianoSchermataSviluppo({ variante }: { variante: VariantePianoSv
   const ricette = useRicetteSviluppo();
   if (variante === 'indicazioni') return <SchermataIndicazioni indicazioni={componiPiano(fisso(() => pastiFigma()))?.indicazioni ?? []} onIndietro={() => router.back()} />;
   const fase: FasePiano =
-    variante === 'caricamento' ? { tipo: 'caricamento' } : variante === 'errore' ? { tipo: 'errore', onRiprova: nulla } : variante === 'senza-rete' ? { tipo: 'rete', onRiprova: nulla } : variante === 'in-elaborazione' ? { tipo: 'pronto', piano: null, daCache: false } : { tipo: 'pronto', piano, daCache: variante === 'senza-rete-copia' };
+    variante === 'caricamento' ? { tipo: 'caricamento' } : variante === 'errore' ? { tipo: 'errore', onRiprova: nulla } : variante === 'senza-rete' ? { tipo: 'rete', onRiprova: nulla } : variante === 'in-elaborazione' ? { tipo: 'pronto', piano: null, daCache: false } : variante === 'prima-del-percorso' ? { tipo: 'primaDelPercorso' } : { tipo: 'pronto', piano, daCache: variante === 'senza-rete-copia' };
   return (
     <SchermataPiano
       fase={fase}

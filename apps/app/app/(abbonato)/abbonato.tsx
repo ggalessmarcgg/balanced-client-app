@@ -1,16 +1,19 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
+import { promemoriaConsulenza } from '@/core/appuntamenti/appuntamenti';
 import { andamentoSettimana } from '@/core/diario/andamento';
 import { dataValida } from '@/core/diario/data';
 import { giorniSettimana } from '@/core/diario/settimana';
-import { haAppCompleta, type Profilo } from '@/core/stato/stato';
+import { settimanaConGiornateValutate } from '@/core/diario/tutorialOggi';
+import { haAppCompleta, primaDelPercorso, type Appuntamento, type Profilo } from '@/core/stato/stato';
 import { useNuovaRevisione } from '@/servizi/memoriaRevisioni';
 import { aggiornaNotifiche, useNotificheNuove } from '@/servizi/notifiche';
 import { aggiornaPiano } from '@/servizi/piano';
 import { aggiornaStatoRevisioni } from '@/servizi/revisioni';
-import { statoCorrente } from '@/servizi/statoCliente';
+import { useStatoCliente } from '@/servizi/statoCliente';
+import { useTutorialOggi } from '@/servizi/tutorialOggi';
 import { useDiario } from '@/servizi/useDiario';
 import { usePannelloGiornata } from '@/servizi/usePannelloGiornata';
 import { SchermataOggi } from '@/ui/schermate/SchermataOggi';
@@ -22,14 +25,16 @@ import { SchermataCaricamento, SchermataErroreCaricamento, SchermataSenzaConness
  * `/abbonato?giornata=YYYY-MM-DD` apre direttamente il pannello di quella giornata (per la push del commento, step 6).
  */
 export default function RottaAbbonato() {
-  const stato = statoCorrente();
+  // Osservato: dopo una rilettura in primo piano il promemoria della consulenza segue lo stato nuovo.
+  const stato = useStatoCliente();
   if (!haAppCompleta(stato)) return <Redirect href="/" />;
-  return <Oggi profilo={stato.profilo} />;
+  // Prima del percorso (consulenza in programma): promemoria in cima e tutorial del diario.
+  return <Oggi profilo={stato.profilo} primaDelPercorso={primaDelPercorso(stato)} consulenza={primaDelPercorso(stato) ? stato.appuntamento : null} />;
 }
 
 const STRUTTURA = { barraSuperiore: 'completa', barraNavigazione: 'oggi' } as const;
 
-function Oggi({ profilo }: { profilo: Profilo }) {
+function Oggi({ profilo, primaDelPercorso: prima, consulenza }: { profilo: Profilo; primaDelPercorso: boolean; consulenza: Appuntamento | null }) {
   const router = useRouter();
   // `apri` cambia a ogni apertura da una notifica (step 6): la stessa giornata si riapre anche se era già stata aperta.
   const { giornata: giornataRichiesta, apri } = useLocalSearchParams<{ giornata?: string; apri?: string }>();
@@ -69,6 +74,10 @@ function Oggi({ profilo }: { profilo: Profilo }) {
   const onMenu = useCallback(() => router.push('/menu'), [router]);
   const onNotifiche = useCallback(() => router.push('/notifiche'), [router]);
   const onApriStorico = useCallback(() => router.push('/storico'), [router]);
+  const onAppuntamenti = useCallback(() => router.push('/appuntamenti'), [router]);
+  // Tutorial di Oggi: diario prima del percorso, legenda dei colori alla prima settimana con giornate valutate.
+  const giorni = useMemo(() => (diario.locale ? giorniSettimana(diario.locale.data, diario.settimana) : []), [diario.locale, diario.settimana]);
+  const tutorial = useTutorialOggi(profilo.clientId, { primaDelPercorso: prima, giornateValutate: settimanaConGiornateValutate(giorni) });
   const { riprova: riprovaBozza } = diario;
   const { salvaModifiche } = pannello;
   const onRiprova = useCallback(() => {
@@ -96,7 +105,9 @@ function Oggi({ profilo }: { profilo: Profilo }) {
     <SchermataOggi
       nome={profilo.nome}
       locale={diario.locale}
-      giorni={giorniSettimana(diario.locale.data, diario.settimana)}
+      giorni={giorni}
+      promemoria={consulenza ? { ...promemoriaConsulenza(consulenza, new Date()), onPress: onAppuntamenti } : null}
+      tutorial={tutorial.tutorial ? { tipo: tutorial.tutorial, onHoCapito: tutorial.hoCapito } : null}
       andamento={andamentoSettimana(diario.locale.data, diario.settimana, { diario: diario.locale.diario, condiviso: diario.locale.riga.tipo === 'condiviso' })}
       blocco={diario.blocco}
       inviando={diario.inviando}

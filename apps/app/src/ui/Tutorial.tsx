@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { BackHandler, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { riquadroNellaFinestra, stessoRiquadro, type Riquadro } from '@/core/tutorial/riquadro';
+import { riquadroNellaFinestra, scorrimentoPerSpazioSotto, stessoRiquadro, type Riquadro } from '@/core/tutorial/riquadro';
 import { LARGHEZZA_SUGGERIMENTO, Suggerimento } from '@/ui/Suggerimento';
 import { colori, margine, opacita, spazio } from '@/ui/theme';
 
@@ -19,6 +20,12 @@ type Vista = ComponentRef<typeof View>;
 export type MisuraNellaFinestra = (vista: Vista, esito: (riquadro: Riquadro | null) => void) => void;
 /** Collegamento tra l'hook (nella schermata) e la Pagina, che gli dà la sua misura finché è montata (poi null). */
 export type CollegaMisura = (misura: MisuraNellaFinestra | null) => void;
+/** Scorre il contenuto della Pagina di `delta` punti (positivo = contenuto verso l'alto), senza animazione. */
+export type ScorriDi = (delta: number) => void;
+/** Come `CollegaMisura`, per lo scorrimento: serve ai tutorial con `spazioSotto`. */
+export type CollegaScorrimento = (scorri: ScorriDi | null) => void;
+/** Dopo uno scorrimento programmato la posizione arriva con qualche fotogramma di ritardo: intanto non si misura. */
+const ATTESA_DOPO_SCORRIMENTO_MS = 150;
 
 /**
  * Misura l'elemento da evidenziare: `ref` e `onLayout` vanno sul contenitore dell'elemento nella pagina; `riquadro`
@@ -26,27 +33,52 @@ export type CollegaMisura = (misura: MisuraNellaFinestra | null) => void;
  * non è attivo (in tutti questi casi il tutorial non compare). Se l'elemento sta nel contenuto scorrevole della Pagina,
  * la schermata passa `collegaMisura` alla Pagina e la misura passa da lei (vedi `MisuraNellaFinestra`); altrimenti
  * (elemento nel piede) si usa `measureInWindow`.
+ *
+ * `spazioSotto` (fumetto sotto l'elemento, es. la legenda sotto la Card settimana): se sotto l'elemento non restano quei
+ * punti, prima di mostrare il tutorial la Pagina scorre di quanto manca (una volta sola, come lo scorrimento in fondo del
+ * riepilogo di Racconta), poi si rimisura. Richiede `collegaScorrimento` sulla Pagina.
  */
-export function useRiquadroTutorial(attivo: boolean): { ref: (v: Vista | null) => void; onLayout: () => void; riquadro: RiquadroTutorial | null; collegaMisura: CollegaMisura } {
+export function useRiquadroTutorial(
+  attivo: boolean,
+  { spazioSotto = 0 }: { spazioSotto?: number } = {},
+): { ref: (v: Vista | null) => void; onLayout: () => void; riquadro: RiquadroTutorial | null; collegaMisura: CollegaMisura; collegaScorrimento: CollegaScorrimento } {
   const { width: larghezzaFinestra, height: altezzaFinestra } = useWindowDimensions();
+  const { top: margineAlto } = useSafeAreaInsets();
   const misuratore = useRef<MisuraNellaFinestra | null>(null);
+  const scorritore = useRef<ScorriDi | null>(null);
+  /** Scorrimento già fatto per questa attivazione (una volta sola) e istante fino a cui le misure non valgono. */
+  const scorso = useRef(false);
+  const inPausaFino = useRef(0);
   const vista = useRef<Vista | null>(null);
   const [riquadro, setRiquadro] = useState<RiquadroTutorial | null>(null);
   const misura = useCallback(() => {
     if (!attivo) return;
     const v = vista.current;
     if (!v) return;
+    if (Date.now() < inPausaFino.current) return;
+    const finestra = { larghezza: larghezzaFinestra, altezza: altezzaFinestra };
     const esito = (r: Riquadro | null) => {
-      const valido = r && riquadroNellaFinestra(r, { larghezza: larghezzaFinestra, altezza: altezzaFinestra }) ? r : null;
+      if (r && spazioSotto > 0 && !scorso.current && scorritore.current) {
+        const delta = scorrimentoPerSpazioSotto(r, finestra, spazioSotto, margineAlto);
+        if (delta > 0) {
+          // Si scorre e si lascia la misura ai nuovi tentativi (vedi sotto): il tutorial compare già al posto giusto.
+          scorso.current = true;
+          inPausaFino.current = Date.now() + ATTESA_DOPO_SCORRIMENTO_MS;
+          scorritore.current(delta);
+          return;
+        }
+      }
+      const valido = r && riquadroNellaFinestra(r, finestra) ? r : null;
       setRiquadro((prec) => (stessoRiquadro(prec, valido) ? prec : valido));
     };
     const dallaPagina = misuratore.current;
     if (dallaPagina) dallaPagina(v, esito);
     else v.measureInWindow((x, y, larghezza, altezza) => esito({ x, y, larghezza, altezza }));
-  }, [attivo, larghezzaFinestra, altezzaFinestra]);
+  }, [attivo, larghezzaFinestra, altezzaFinestra, spazioSotto, margineAlto]);
   useEffect(() => {
+    if (!attivo) scorso.current = false;
     misura();
-  }, [misura]);
+  }, [attivo, misura]);
   // Finché il tutorial è attivo e l'elemento non è ancora misurabile (scorrimento programmato non ancora applicato,
   // transizione di navigazione in corso, layout in arrivo) si riprova a intervalli per qualche secondo: senza, un solo
   // tentativo mancato lasciava il tutorial nascosto per sempre (difetto del 23/10/2026 al primo arrivo sul riepilogo).
@@ -65,8 +97,11 @@ export function useRiquadroTutorial(attivo: boolean): { ref: (v: Vista | null) =
   const collegaMisura = useCallback<CollegaMisura>((m) => {
     misuratore.current = m;
   }, []);
+  const collegaScorrimento = useCallback<CollegaScorrimento>((s) => {
+    scorritore.current = s;
+  }, []);
   // Da inattivo la misura non vale (l'elemento può essere cambiato): si rifà alla prossima attivazione.
-  return { ref, onLayout: misura, riquadro: attivo ? riquadro : null, collegaMisura };
+  return { ref, onLayout: misura, riquadro: attivo ? riquadro : null, collegaMisura, collegaScorrimento };
 }
 
 export type TutorialProps = {
@@ -74,7 +109,9 @@ export type TutorialProps = {
   riquadro: RiquadroTutorial | null;
   /** Copia dell'elemento evidenziato, resa sopra il velo nella stessa posizione (non toccabile). */
   elemento: ReactNode;
-  testo: string;
+  /** Testo del fumetto; in alternativa `contenuto` (legenda dei colori). */
+  testo?: string;
+  contenuto?: ReactNode;
   /** "Ho capito", e anche un tocco sul velo: il tutorial si chiude e non ricompare. */
   onHoCapito: () => void;
   /**
@@ -83,6 +120,8 @@ export type TutorialProps = {
    * sotto, allineato al margine destro con la punta sotto il centro dell'elemento (Tutorial · 2 586:5598).
    */
   disposizione?: 'sopraCentrato' | 'sottoASinistra' | 'sottoADestra';
+  /** Con il fumetto sotto a sinistra: distanza dall'evidenza (predefinita 4; 6 nei Tutorial · 7 e · 8 di Oggi). */
+  distanzaSotto?: number;
   /** Indicazione del passo nel piede del fumetto ("1 di 2"); vuota nei tutorial a un solo fumetto. */
   passo?: string;
   /** Etichetta dell'azione ("Ho capito" predefinito, "Avanti" nel primo passo). */
@@ -107,7 +146,7 @@ const DISTANZA_SOTTO_DESTRA = spazio[2];
  * "indietro" di sistema (tasto o gesto), come "Ho capito": senza, l'indietro passava alla schermata sotto il velo
  * (correzione del 30/10/2026).
  */
-export function Tutorial({ riquadro, elemento, testo, onHoCapito, disposizione = 'sopraCentrato', passo, azione }: TutorialProps) {
+export function Tutorial({ riquadro, elemento, testo, contenuto, onHoCapito, disposizione = 'sopraCentrato', distanzaSotto = DISTANZA_SOTTO, passo, azione }: TutorialProps) {
   const { width: larghezzaFinestra } = useWindowDimensions();
   const [altezzaSuggerimento, setAltezzaSuggerimento] = useState(0);
   const visibile = riquadro !== null;
@@ -122,7 +161,7 @@ export function Tutorial({ riquadro, elemento, testo, onHoCapito, disposizione =
   if (!riquadro) return null;
   const sotto = disposizione !== 'sopraCentrato';
   const sinistra = disposizione === 'sottoASinistra' ? margine.pagina : disposizione === 'sottoADestra' ? larghezzaFinestra - margine.pagina - LARGHEZZA_SUGGERIMENTO : Math.round((larghezzaFinestra - LARGHEZZA_SUGGERIMENTO) / 2);
-  const alto = disposizione === 'sottoASinistra' ? riquadro.y + riquadro.altezza + DISTANZA_SOTTO : disposizione === 'sottoADestra' ? riquadro.y + riquadro.altezza + DISTANZA_SOTTO_DESTRA : riquadro.y - DISTANZA - altezzaSuggerimento;
+  const alto = disposizione === 'sottoASinistra' ? riquadro.y + riquadro.altezza + distanzaSotto : disposizione === 'sottoADestra' ? riquadro.y + riquadro.altezza + DISTANZA_SOTTO_DESTRA : riquadro.y - DISTANZA - altezzaSuggerimento;
   const centroPunta = disposizione === 'sottoADestra' ? riquadro.x + riquadro.larghezza / 2 - sinistra : undefined;
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
@@ -131,7 +170,7 @@ export function Tutorial({ riquadro, elemento, testo, onHoCapito, disposizione =
         {elemento}
       </View>
       <View style={[stili.suggerimento, { left: sinistra, top: alto, opacity: altezzaSuggerimento > 0 ? 1 : 0 }]} onLayout={(e) => setAltezzaSuggerimento(e.nativeEvent.layout.height)}>
-        <Suggerimento testo={testo} passo={passo} azione={azione} onHoCapito={onHoCapito} freccia={sotto ? 'sopra' : 'sotto'} centroPunta={centroPunta} />
+        <Suggerimento testo={testo} contenuto={contenuto} passo={passo} azione={azione} onHoCapito={onHoCapito} freccia={sotto ? 'sopra' : 'sotto'} centroPunta={centroPunta} />
       </View>
     </View>
   );
