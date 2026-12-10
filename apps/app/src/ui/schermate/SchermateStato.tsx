@@ -13,23 +13,21 @@ function bentornata(genere: Genere | null): string {
   if (genere === 'male') return 'Bentornato ';
   return 'Ciao ';
 }
-function nonPresentata(genere: Genere | null): string {
-  if (genere === 'female') return 'sembra che tu non ti sia presentata alla consulenza.';
-  if (genere === 'male') return 'sembra che tu non ti sia presentato alla consulenza.';
-  return 'sembra che tu non abbia partecipato alla consulenza.';
-}
-
 /** Card "Il tuo account" dal profilo (nome completo e iniziali). */
 function account(profilo: Profilo): { nomeCompleto: string; iniziali: string } {
   return { nomeCompleto: profilo.nomeCompleto, iniziali: inizialiNome(profilo.nomeCompleto) };
 }
 
-/** Stati · 6 · Percorso non ancora attivo (Figma 558:4206) — stato H. */
+// Schermate bloccate della nuova journey (Figma, sezione "13 · Nuova journey · Stati e riprenotazione"). I pulsanti
+// "Riprenota la consulenza" (Journey 5 e 6) e "Scegli un nuovo orario" (Journey 8) arrivano con la Fase 4: fino ad
+// allora in fondo c'è solo "Esci". Regola degli store: in questi stati nessun riferimento al pagamento.
+
+/** Journey · 4 · Consulenza svolta, percorso da attivare (Figma 1043:9396) — stato H. */
 export function SchermataPercorsoNonAttivo({ profilo, ...azioni }: SchermataStatoProps) {
   return (
     <SchermataStatoSupporto
       titolo={<TitoloAccento prima="Ciao " accento={`${profilo.nome},`} />}
-      testo="il tuo percorso non è ancora attivo. Ti abbiamo inviato via email le indicazioni per proseguire."
+      testo="la consulenza è conclusa, ti abbiamo inviato un'email con i prossimi step."
       nutrizionista={profilo.nutrizionista}
       account={account(profilo)}
       {...azioni}
@@ -37,12 +35,12 @@ export function SchermataPercorsoNonAttivo({ profilo, ...azioni }: SchermataStat
   );
 }
 
-/** Stati · 12 · Consulenza non svolta (Figma 562:4195) — stato I. */
+/** Journey · 6 · Consulenza non svolta o annullata con meno di 24 ore (Figma 1043:9532) — stato I. */
 export function SchermataConsulenzaNonSvolta({ profilo, ...azioni }: SchermataStatoProps) {
   return (
     <SchermataStatoSupporto
       titolo={<TitoloAccento prima="Ciao " accento={`${profilo.nome},`} />}
-      testo={`${nonPresentata(profilo.genere)} Puoi prenotarne una nuova contattando il nostro supporto.`}
+      testo="sembra che la tua consulenza non si sia svolta. Puoi prenotarne una nuova con la tua nutrizionista."
       nutrizionista={profilo.nutrizionista}
       account={account(profilo)}
       {...azioni}
@@ -50,12 +48,25 @@ export function SchermataConsulenzaNonSvolta({ profilo, ...azioni }: SchermataSt
   );
 }
 
-/** Stati · 7 · Percorso concluso (Figma 558:4260) — stato K. */
+/** Journey · 8 · Consulenza annullata con preavviso (Figma 1043:9668) — stato M. */
+export function SchermataConsulenzaAnnullata({ profilo, ...azioni }: SchermataStatoProps) {
+  return (
+    <SchermataStatoSupporto
+      titolo={<TitoloAccento prima="Ciao " accento={`${profilo.nome},`} />}
+      testo="la consulenza è stata annullata. Scegli un nuovo orario con la tua nutrizionista."
+      nutrizionista={profilo.nutrizionista}
+      account={account(profilo)}
+      {...azioni}
+    />
+  );
+}
+
+/** Journey · 5 · Percorso concluso (Figma 1043:9464) — stato K. */
 export function SchermataPercorsoConcluso({ profilo, ...azioni }: SchermataStatoProps) {
   return (
     <SchermataStatoSupporto
       titolo={<TitoloAccento prima={bentornata(profilo.genere)} accento={`${profilo.nome},`} />}
-      testo="il tuo percorso si è concluso. Quando vuoi, puoi riprenderlo contattando direttamente il nostro supporto."
+      testo="il tuo percorso si è concluso. Se vuoi ripartire, prenota una nuova consulenza con la tua nutrizionista."
       nutrizionista={profilo.nutrizionista}
       account={account(profilo)}
       {...azioni}

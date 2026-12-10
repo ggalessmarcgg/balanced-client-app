@@ -16,9 +16,9 @@ export type SchermataStatoSupportoProps = {
   titolo: ReactNode;
   testo: string;
   nutrizionista?: Nutrizionista | null;
-  /** Card "Il tuo account" (Figma 840:8649, 840:8663, 840:8677; assente in Stati 11): nome e iniziali del cliente. */
+  /** Card "Il tuo account" (Figma 1043:9411; assente in Stati 11): nome e iniziali del cliente. */
   account?: { nomeCompleto: string; iniziali: string } | null;
-  /** Pulsante secondario "Account" e tocco della card (assenti in Stati 11). */
+  /** Tocco della card "Il tuo account" (assente in Stati 11). */
   onAccount?: () => void;
   onEsci: () => void;
   onEmailSupporto?: () => void;
@@ -29,9 +29,9 @@ export type SchermataStatoSupportoProps = {
 };
 
 /**
- * Schermate di stato con il blocco Supporto (Figma Stati 6, 7, 11, 12): barra superiore con le icone nascoste,
- * saluto, Supporto (righe che copiano il contatto), card della nutrizionista, card "Il tuo account" (dal 31/10/2026:
- * l'Account è raggiungibile anche prima dell'abbonamento); in fondo "Account" e "Esci".
+ * Schermate di stato con il blocco Supporto (Figma Journey 4, 5, 6, 8 e Stati 11): barra superiore con le icone
+ * nascoste, saluto, Supporto (righe che copiano il contatto), card della nutrizionista, card "Il tuo account" (dal
+ * 31/10/2026: l'Account è raggiungibile anche prima dell'abbonamento); in fondo solo "Esci" (Figma 1043:9418).
  */
 export function SchermataStatoSupporto({ titolo, testo, nutrizionista, account, onAccount, onEsci, onEmailSupporto, onTelefonoSupporto, onNutrizionista, sovrapposti }: SchermataStatoSupportoProps) {
   return (
@@ -39,7 +39,6 @@ export function SchermataStatoSupporto({ titolo, testo, nutrizionista, account, 
       sovrapposti={sovrapposti}
       piede={
         <View style={stili.comandi}>
-          {onAccount && <Pulsante etichetta="Account" livello="secondario" onPress={onAccount} />}
           <Pulsante etichetta="Esci" livello="terziario" onPress={onEsci} style={stili.centrato} />
         </View>
       }
@@ -62,7 +61,7 @@ export function SchermataStatoSupporto({ titolo, testo, nutrizionista, account, 
   );
 }
 
-// Misure da Figma 558:4206: Contenuto pt 16 / px 20, gap 24; Saluto gap 8; gruppo gap 12; Comandi pt 12 / pb 8 / px 20, gap 4.
+// Misure da Figma 1043:9396: Contenuto pt 16 / px 20, gap 24; Saluto gap 8; gruppo gap 12; Comandi pt 12 / pb 8 / px 20, gap 4.
 const stili = StyleSheet.create({
   contenuto: { flex: 1, paddingTop: spazio[16], paddingHorizontal: margine.pagina, gap: spazio[24] },
   saluto: { gap: spazio[8] },
