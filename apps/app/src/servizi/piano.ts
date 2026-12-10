@@ -9,8 +9,10 @@ import { useSyncExternalStore } from 'react';
 import { classificaErrore } from '@/core/accesso/errori';
 import { nuovaCopia, pianoDallaCopia } from '@/core/piano/copia';
 import { FUNZIONE_PIANO, interpretaRisposta, parametriVersione, type PianoServer } from '@/core/piano/tipi';
+import { leggeContenutiDelPercorso } from '@/core/stato/stato';
 import { misura } from '@/servizi/analisi';
 import { leggiFile, rimuoviFile, scriviFile } from '@/servizi/archivioFile';
+import { statoCorrente } from '@/servizi/statoCliente';
 import { supabase } from '@/servizi/supabase';
 
 export type EsitoChiamata = 'piano' | 'invariato' | 'nessun_piano' | 'rete' | 'errore' | 'nonAutenticato';
@@ -131,8 +133,12 @@ export function leggiPiano(clientId: string, opzioni: OpzioniLettura = {}): Prom
   return promessa;
 }
 
-/** All'avvio dell'app dell'abbonato e al ritorno in primo piano: la copia si aggiorna in silenzio. */
+/**
+ * All'avvio dell'app completa e al ritorno in primo piano: la copia si aggiorna in silenzio. Prima del percorso
+ * (consulenza in programma) la funzione del piano non si chiama: il piano arriva dopo la consulenza.
+ */
 export function aggiornaPiano(clientId: string): void {
+  if (!leggeContenutiDelPercorso(statoCorrente())) return;
   leggiPiano(clientId).catch(() => {});
 }
 

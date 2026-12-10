@@ -1,19 +1,43 @@
 import { StyleSheet, View } from 'react-native';
 
+import { FotoProfilo } from '@/ui/FotoProfilo';
 import { Icona } from '@/ui/icone';
 import { Testo } from '@/ui/Testo';
 import { colori, raggio, spazio } from '@/ui/theme';
 
 export type MessaggioProps = {
   testo: string;
-  /** Errore: terracotta, solo per validazione ed errori. Info: neutro su card. (Figma 419:104, "Tipo") */
-  tipo: 'errore' | 'info';
+  /**
+   * Errore: terracotta, solo per validazione ed errori. Info: neutro su card. Nutrizionista (1062:455): come Info, con
+   * la foto tonda della nutrizionista (32) al posto dell'icona, centrata sul testo; per i messaggi che parlano a suo
+   * nome. (Figma 419:104, "Tipo")
+   */
+  tipo: 'errore' | 'info' | 'nutrizionista';
   /** Icona centrata in verticale rispetto al testo su più righe (card Notifiche di Account · 2 e · 3, Figma 492:3632). */
   iconaCentrata?: boolean;
+  /** Tipo nutrizionista: foto (o iniziali finché non c'è). */
+  nutrizionista?: { foto: string | null; iniziali: string } | null;
+  /**
+   * Tipo nutrizionista dentro una card (Journey · 3, 1064:9767): niente fondo né padding propri, testo attenuato come
+   * il resto della card.
+   */
+  dentroCard?: boolean;
 };
 
+const FOTO_NUTRIZIONISTA = 32;
+
 /** Messaggio a livello di schermata: icona a 20 e testo Body details, padding verticale 12. */
-export function Messaggio({ testo, tipo, iconaCentrata = false }: MessaggioProps) {
+export function Messaggio({ testo, tipo, iconaCentrata = false, nutrizionista = null, dentroCard = false }: MessaggioProps) {
+  if (tipo === 'nutrizionista') {
+    return (
+      <View style={[stili.nutrizionista, !dentroCard && stili.base, !dentroCard && stili.riquadroNutrizionista]}>
+        <FotoProfilo misura={FOTO_NUTRIZIONISTA} foto={nutrizionista?.foto} iniziali={nutrizionista?.iniziali} />
+        <Testo stile="bodyDetails" colore={dentroCard ? colori.testo.attenuato : colori.testo.primario} style={stili.testoInfo}>
+          {testo}
+        </Testo>
+      </View>
+    );
+  }
   if (tipo === 'errore') {
     return (
       <View style={[stili.base, stili.errore]} accessibilityRole="alert">
@@ -46,5 +70,7 @@ const stili = StyleSheet.create({
     backgroundColor: colori.sfondo.card,
   },
   testoInfo: { flex: 1 },
+  nutrizionista: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: spazio[12] },
+  riquadroNutrizionista: { paddingVertical: spazio[12], paddingHorizontal: spazio[16], backgroundColor: colori.sfondo.card },
   centrato: { alignItems: 'center' },
 });

@@ -8,8 +8,10 @@ import { haTesto, SELEZIONE_STATO_REVISIONI, SELEZIONE_TESTO_REVISIONI, STATI_CO
 import { applicaModifiche, pianificaApertura, pianificaLetta, statiDiPartenza, unisciConLocale, type ModificaRevisione } from '@/core/revisioni/lettura';
 import { modificaDaCache } from '@/core/revisioni/memoria';
 import { testoRevisione, type TestoRevisione } from '@/core/revisioni/testo';
+import { leggeContenutiDelPercorso } from '@/core/stato/stato';
 import { precaricaAutori } from '@/servizi/diario';
 import { aggiornaMemoriaRevisioni, cacheRevisioni, memoriaRevisioni, persistiRevisioni } from '@/servizi/memoriaRevisioni';
+import { statoCorrente } from '@/servizi/statoCliente';
 import { supabase } from '@/servizi/supabase';
 
 export type EsitoRevisioni = { tipo: 'ok'; daCache: boolean } | { tipo: 'nonAutenticato' } | { tipo: 'rete' } | { tipo: 'errore'; messaggio: string };
@@ -102,8 +104,13 @@ export async function caricaRevisioni(clientId: string, nutrizionistaFoto: strin
 // Una sola lettura leggera alla volta: chi la chiede mentre è in corso riusa quella (Oggi e Account all'avvio).
 let letturaStatoInCorso: { clientId: string; promessa: Promise<unknown> } | null = null;
 
-/** Solo lo stato leggero (pallino della barra, contatore dell'Account): all'avvio dell'app dell'abbonato, al rientro, dopo la condivisione di un diario. */
+/**
+ * Solo lo stato leggero (pallino della barra, contatore dell'Account): all'avvio dell'app completa, al rientro, dopo la
+ * condivisione di un diario. Prima del percorso (consulenza in programma) le revisioni non si leggono: unico punto del
+ * controllo, vale per tutti i chiamanti (Oggi, Account, condivisione, notifiche).
+ */
 export function aggiornaStatoRevisioni(clientId: string): void {
+  if (!leggeContenutiDelPercorso(statoCorrente())) return;
   if (letturaStatoInCorso?.clientId === clientId) return;
   const promessa = caricaRevisioni(clientId, null, { soloStato: true })
     .catch(() => {})

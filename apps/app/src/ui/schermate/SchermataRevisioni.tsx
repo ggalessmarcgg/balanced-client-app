@@ -5,6 +5,7 @@ import type { CardRevisione as DatiCard } from '@/core/revisioni/stato';
 import type { NuovaPerSchermata, PassataPerSchermata } from '@/servizi/useRevisioni';
 import { BarraSuperiore } from '@/ui/BarraSuperiore';
 import type { VoceNavigazione } from '@/ui/BarraNavigazione';
+import { CardPrimaDelPercorso, type CardPrimaDelPercorsoProps } from '@/ui/revisioni/CardPrimaDelPercorso';
 import { CardRevisione } from '@/ui/revisioni/CardRevisione';
 import { ElencoRevisioni } from '@/ui/revisioni/ElencoRevisioni';
 import { Pagina } from '@/ui/schermate/Pagina';
@@ -24,6 +25,11 @@ export type SchermataRevisioniProps = {
   /** Pallino rosso sulla campanella (notifiche non ancora viste). */
   notificheNuove?: boolean;
   sovrapposti?: ReactNode;
+  /**
+   * Prima del percorso (Journey · 3, Figma 1043:9342): una sola card "Le revisioni partono con il percorso" al posto
+   * delle card attive e dell'elenco; le revisioni non si leggono.
+   */
+  primaDelPercorso?: CardPrimaDelPercorsoProps | null;
 };
 
 /**
@@ -31,7 +37,7 @@ export type SchermataRevisioniProps = {
  * margini 20, gap 24), poi il contenitore con spazio 12: card attive (avanzamento, In elaborazione, Nuove) ed elenco
  * delle revisioni passate. Barra di navigazione con Revisioni attiva.
  */
-export function SchermataRevisioni({ attive, nuove, passate, nuovaPresente, onApri, onNavigazione, onNotifiche, onMenu, notificheNuove = false, sovrapposti }: SchermataRevisioniProps) {
+export function SchermataRevisioni({ attive, nuove, passate, nuovaPresente, onApri, onNavigazione, onNotifiche, onMenu, notificheNuove = false, sovrapposti, primaDelPercorso = null }: SchermataRevisioniProps) {
   return (
     <Pagina
       sovrapposti={
@@ -46,17 +52,21 @@ export function SchermataRevisioni({ attive, nuove, passate, nuovaPresente, onAp
         <Testo stile="accentoSerif" accessibilityRole="header">
           Revisioni
         </Testo>
-        <View style={stili.card}>
-          {attive.map((c) => {
-            if (c.tipo === 'nuova') {
-              const n = nuove[c.id];
-              return <CardRevisione key={c.id} stato="nuova" numero={c.numero} autore={n?.autore ?? null} anteprima={n?.anteprima ?? ''} onLeggi={() => onApri(c.id)} />;
-            }
-            if (c.tipo === 'inElaborazione') return <CardRevisione key={c.id} stato="inElaborazione" numero={c.numero} diari={c.diari} />;
-            return <CardRevisione key={c.id ?? 'inizia'} stato={c.tipo} numero={c.numero} diari={c.diari} primaRevisione={c.primaRevisione} />;
-          })}
-          <ElencoRevisioni voci={passate.map((p) => ({ id: p.id, titolo: p.titolo, incipit: p.incipit }))} onApri={onApri} />
-        </View>
+        {primaDelPercorso ? (
+          <CardPrimaDelPercorso {...primaDelPercorso} />
+        ) : (
+          <View style={stili.card}>
+            {attive.map((c) => {
+              if (c.tipo === 'nuova') {
+                const n = nuove[c.id];
+                return <CardRevisione key={c.id} stato="nuova" numero={c.numero} autore={n?.autore ?? null} anteprima={n?.anteprima ?? ''} onLeggi={() => onApri(c.id)} />;
+              }
+              if (c.tipo === 'inElaborazione') return <CardRevisione key={c.id} stato="inElaborazione" numero={c.numero} diari={c.diari} />;
+              return <CardRevisione key={c.id ?? 'inizia'} stato={c.tipo} numero={c.numero} diari={c.diari} primaRevisione={c.primaRevisione} />;
+            })}
+            <ElencoRevisioni voci={passate.map((p) => ({ id: p.id, titolo: p.titolo, incipit: p.incipit }))} onApri={onApri} />
+          </View>
+        )}
       </View>
     </Pagina>
   );

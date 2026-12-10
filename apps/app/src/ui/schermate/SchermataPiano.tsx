@@ -53,7 +53,9 @@ import { Tutorial, useRiquadroTutorial, type MisuraNellaFinestra } from "@/ui/Tu
 export type FasePiano =
   | { tipo: "caricamento" }
   | { tipo: "rete" | "errore"; onRiprova: () => void }
-  | { tipo: "pronto"; piano: PianoComposto | null; daCache: boolean };
+  | { tipo: "pronto"; piano: PianoComposto | null; daCache: boolean }
+  /** Consulenza in programma, non abbonato (Journey · 2, Figma 1043:9304): il piano arriva dopo la consulenza, nessuna lettura. */
+  | { tipo: "primaDelPercorso" };
 
 /** Pannello "Sostituisci" (step 9): stato e azioni dall'hook useSostituzione; "La tua nutrizionista" chiude e apre il menu. */
 export type SostituzionePiano = {
@@ -115,6 +117,12 @@ const TESTO_IN_ELABORAZIONE = {
   titolo: "Piano in elaborazione",
   testo:
     "La tua nutrizionista te lo consegnerà presto. Riceverai una notifica quando il piano è pronto.",
+};
+/** Journey · 2 (1043:9304). Frase neutra per tutti, senza declinazione per genere (decisione del 10/12/2026). */
+const TESTO_PRIMA_DEL_PERCORSO = {
+  titolo: "Il tuo piano arriverà dopo la consulenza",
+  testo:
+    "La tua nutrizionista lo preparerà dopo la videochiamata con te. Riceverai una notifica quando sarà pronto.",
 };
 const DESCRIZIONE_ERRORE =
   "Non riusciamo a caricare il tuo piano. Riprova tra poco.";
@@ -190,8 +198,10 @@ export function SchermataPiano({
           {...cornice}
         />
       ) : (
-        <InElaborazione {...cornice} />
+        <InElaborazione testi={TESTO_IN_ELABORAZIONE} {...cornice} />
       );
+    case "primaDelPercorso":
+      return <InElaborazione testi={TESTO_PRIMA_DEL_PERCORSO} {...cornice} />;
   }
 }
 
@@ -273,18 +283,21 @@ function Caricamento(cornice: Cornice) {
   );
 }
 
-/** Piano · 3 (527:3174): titolo, poi la card sfondo/card (padding 32, gap 16) con Heading e Body details attenuato; contenuto con gap 16. */
-function InElaborazione(cornice: Cornice) {
+/**
+ * Piano · 3 (527:3174) e Journey · 2 (1043:9304): titolo, poi la card sfondo/card (padding 32, gap 16) con Heading e
+ * Body details attenuato; contenuto con gap 16.
+ */
+function InElaborazione({ testi, ...cornice }: Cornice & { testi: { titolo: string; testo: string } }) {
   return (
     <Impalcatura scorrevole {...cornice}>
       <View style={stili.contenutoInElaborazione}>
         <Titolo />
         <View style={stili.card}>
           <Testo stile="heading" accessibilityRole="header">
-            {TESTO_IN_ELABORAZIONE.titolo}
+            {testi.titolo}
           </Testo>
           <Testo stile="bodyDetails" colore={colori.testo.attenuato}>
-            {TESTO_IN_ELABORAZIONE.testo}
+            {testi.testo}
           </Testo>
         </View>
       </View>

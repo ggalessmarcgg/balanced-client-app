@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 
-import { haAppCompleta, type Profilo } from '@/core/stato/stato';
+import { haAppCompleta, primaDelPercorso, type Profilo } from '@/core/stato/stato';
 import { misura } from '@/servizi/analisi';
 import { useNuovaRevisione } from '@/servizi/memoriaRevisioni';
 import { useNotificheNuove } from '@/servizi/notifiche';
@@ -11,11 +11,25 @@ import { useRicette } from '@/servizi/useRicette';
 import { useSostituzione, useTutorialPiano } from '@/servizi/useSostituzione';
 import { SchermataPiano, type FasePiano } from '@/ui/schermate/SchermataPiano';
 
-/** Scheda Piano (step 8): il piano corrente dell'abbonato, letto all'apertura e al ritorno in primo piano. Solo per lo stato J. */
+/**
+ * Scheda Piano (step 8): il piano corrente, letto all'apertura e al ritorno in primo piano. Con la consulenza in
+ * programma (prima del percorso) nessuna lettura: "Il tuo piano arriverà dopo la consulenza".
+ */
 export default function RottaPiano() {
   const stato = statoCorrente();
   if (!haAppCompleta(stato)) return <Redirect href="/" />;
+  if (primaDelPercorso(stato)) return <PianoPrimaDelPercorso />;
   return <Piano profilo={stato.profilo} />;
+}
+
+const FASE_PRIMA_DEL_PERCORSO: FasePiano = { tipo: 'primaDelPercorso' };
+
+function PianoPrimaDelPercorso() {
+  const router = useRouter();
+  const notificheNuove = useNotificheNuove();
+  const onMenu = useCallback(() => router.push('/menu'), [router]);
+  const onNotifiche = useCallback(() => router.push('/notifiche'), [router]);
+  return <SchermataPiano fase={FASE_PRIMA_DEL_PERCORSO} onMenu={onMenu} onNotifiche={onNotifiche} notificheNuove={notificheNuove} />;
 }
 
 function Piano({ profilo }: { profilo: Profilo }) {
