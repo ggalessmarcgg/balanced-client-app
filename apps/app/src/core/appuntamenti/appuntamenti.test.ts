@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { appuntamenti, DURATA_VISITA_MINUTI, etichettaOrario, etichettaPassato, etichettaQuando, etichettaVideochiamata, fasciaOraria, oraPiuMinuti, type RigaAppuntamenti } from './appuntamenti.ts';
+import { appuntamenti, DURATA_VISITA_MINUTI, etichettaOrario, etichettaPassato, etichettaQuando, etichettaVideochiamata, fasciaOraria, oraPiuMinuti, promemoriaConsulenza, visitaDaConsulenza, type RigaAppuntamenti } from './appuntamenti.ts';
 
 // Giovedì 15 ottobre 2026, 12:00 a Roma (ora legale).
 const ADESSO = new Date('2026-10-15T10:00:00.000Z');
@@ -74,5 +74,28 @@ describe('durate e fasce (decisione del 22/10/2026)', () => {
     assert.equal(oraPiuMinuti('23:50', 20), '00:10');
     assert.equal(oraPiuMinuti('08:05:00', 55), '09:00');
     assert.equal(oraPiuMinuti('x', 10), 'x');
+  });
+});
+
+describe('promemoria della consulenza in Oggi (consulenza in programma, da stato_accesso)', () => {
+  // Giovedì 22 ottobre 2026, 18:30 a Roma; il blocco in calendario dura un'ora.
+  const consulenza = { id: 'a1', data: '2026-10-22', ora: '18:30', fine: '19:30', istante: new Date('2026-10-22T16:30:00.000Z'), stato: 'scheduled' as const, linkVideochiamata: null };
+
+  it('stesse etichette di Menu · Appuntamenti: giorno con il mese minuscolo e orario = inizio + 40 minuti', () => {
+    assert.deepEqual(promemoriaConsulenza(consulenza, ADESSO), { giorno: 'Giovedì 22 ottobre', orario: '18:30 – 19:10' });
+  });
+
+  it('il giorno stesso (ora italiana) il giorno è "Oggi"', () => {
+    assert.deepEqual(promemoriaConsulenza(consulenza, new Date('2026-10-22T07:00:00.000Z')), { giorno: 'Oggi', orario: '18:30 – 19:10' });
+    // Le 23:30 del 21 a Roma sono ancora il giorno prima.
+    assert.equal(promemoriaConsulenza(consulenza, new Date('2026-10-21T21:30:00.000Z')).giorno, 'Giovedì 22 ottobre');
+  });
+
+  it('visita: prima visita di 40 minuti; la fine del blocco serve solo a sapere se è in corso', () => {
+    const v = visitaDaConsulenza(consulenza);
+    assert.equal(v.tipo, 'prima');
+    assert.equal(v.fine, '19:10');
+    assert.equal(v.istanteFine.toISOString(), '2026-10-22T17:30:00.000Z');
+    assert.equal(visitaDaConsulenza({ ...consulenza, fine: null }).istanteFine.toISOString(), '2026-10-22T16:30:00.000Z');
   });
 });

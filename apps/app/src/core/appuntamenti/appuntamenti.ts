@@ -4,6 +4,7 @@
 // trigger del calendario (meeting_url può arrivare qualche secondo dopo la creazione).
 import { etichettaData, etichettaGiornoMese } from '../diario/data.ts';
 import { dataOraRoma, istanteRoma } from '../stato/orarioRoma.ts';
+import type { Appuntamento } from '../stato/stato.ts';
 
 export const SELEZIONE_APPUNTAMENTI = [
   'id',
@@ -113,6 +114,25 @@ export function appuntamenti(riga: RigaAppuntamenti | null, adesso: Date): Appun
 /** "Oggi" se la visita è oggi in ora italiana, altrimenti "Giovedì 15 ottobre". */
 export function etichettaQuando(visita: Visita, adesso: Date): string {
   return visita.data === dataOraRoma(adesso).data ? 'Oggi' : etichettaData(visita.data);
+}
+
+/**
+ * La consulenza in programma dello stato (da `stato_accesso.consulenza`, nessuna lettura in più) come prima visita: la
+ * durata mostrata è quella della visita, la fine reale del blocco decide solo se è in corso.
+ */
+export function visitaDaConsulenza(a: Appuntamento): Visita {
+  const durataMinuti = DURATA_VISITA_MINUTI.prima;
+  const istanteFine = (a.fine ? istanteRoma(a.data, a.fine) : null) ?? a.istante;
+  return { id: a.id, tipo: 'prima', data: a.data, inizio: a.ora, fine: oraPiuMinuti(a.ora, durataMinuti), durataMinuti, linkVideochiamata: a.linkVideochiamata, istanteInizio: a.istante, istanteFine };
+}
+
+/**
+ * Promemoria della consulenza in cima a Oggi (Figma 1062:462): le stesse etichette della card di Menu · Appuntamenti
+ * ("Giovedì 15 ottobre" oppure "Oggi", "18:30 – 19:10"), così le due schermate coincidono.
+ */
+export function promemoriaConsulenza(a: Appuntamento, adesso: Date): { giorno: string; orario: string } {
+  const visita = visitaDaConsulenza(a);
+  return { giorno: etichettaQuando(visita, adesso), orario: etichettaOrario(visita) };
 }
 
 /** "18:30 – 19:10" (fine = inizio + durata della visita). */

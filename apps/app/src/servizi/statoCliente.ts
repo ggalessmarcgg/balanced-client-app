@@ -1,6 +1,8 @@
 // Lettura dello stato del cliente: una sola richiesta (clients per user_id con le tabelle collegate e il campo calcolato
 // `stato_accesso`), all'avvio e a ogni ritorno in primo piano, mai due insieme; risultato tenuto in memoria per la
 // sessione e salvato nel portachiavi per ripartire anche senza rete.
+import { useSyncExternalStore } from 'react';
+
 import { classificaErrore } from '@/core/accesso/errori';
 import type { DatiAccount } from '@/core/account/account';
 import { datiDaRiga, SELEZIONE_STATO, TABELLA_STATO, type RigaStato } from '@/core/stato/letture';
@@ -27,13 +29,40 @@ let generazione = 0;
 /** Solo in sviluppo: situazione forzata al posto di quella letta (pagina /sviluppo/situazione). */
 let forzata: SituazioneForzata | null = null;
 
+const ascoltatori = new Set<() => void>();
+
+/**
+ * Mette lo stato in memoria e avvisa chi lo osserva, solo se è cambiato davvero (una rilettura identica tiene lo stesso
+ * oggetto: nessun nuovo disegno delle schermate).
+ */
+function memorizza(stato: StatoCliente | null): StatoCliente | null {
+  if (stato !== null && inMemoria !== null && JSON.stringify(stato) === JSON.stringify(inMemoria)) return inMemoria;
+  if (stato === inMemoria) return inMemoria;
+  inMemoria = stato;
+  ascoltatori.forEach((a) => a());
+  return inMemoria;
+}
+
+function osserva(ascoltatore: () => void): () => void {
+  ascoltatori.add(ascoltatore);
+  return () => ascoltatori.delete(ascoltatore);
+}
+
 /** Stato già letto in questa sessione dell'app (null se non ancora letto o dopo l'uscita). */
 export function statoCorrente(): StatoCliente | null {
   return inMemoria;
 }
 
+/**
+ * Come `statoCorrente`, ma la schermata si ridisegna quando lo stato cambia (rilettura al ritorno in primo piano): per
+ * ciò che mostra dati dello stato, come il promemoria della consulenza in Oggi.
+ */
+export function useStatoCliente(): StatoCliente | null {
+  return useSyncExternalStore(osserva, statoCorrente, statoCorrente);
+}
+
 export function svuotaStatoInMemoria(): void {
-  inMemoria = null;
+  memorizza(null);
   ultimaCache = null;
   generazione += 1;
 }
@@ -65,7 +94,7 @@ function statoDi(riga: RigaStato | null): StatoCliente {
  */
 export function aggiornaAccountInMemoria(modifica: Partial<DatiAccount>, colonne: Record<string, boolean | string | null>): void {
   if (inMemoria && 'profilo' in inMemoria) {
-    inMemoria = { ...inMemoria, profilo: { ...inMemoria.profilo, account: { ...inMemoria.profilo.account, ...modifica } } };
+    memorizza({ ...inMemoria, profilo: { ...inMemoria.profilo, account: { ...inMemoria.profilo.account, ...modifica } } });
   }
   if (ultimaCache?.riga) {
     ultimaCache = { ...ultimaCache, riga: { ...ultimaCache.riga, ...colonne } };
@@ -80,7 +109,7 @@ export function aggiornaAccountInMemoria(modifica: Partial<DatiAccount>, colonne
  */
 export function impostaStatoConfermato(appuntamento: Appuntamento): boolean {
   if (!inMemoria || !('profilo' in inMemoria)) return false;
-  inMemoria = { codice: 'G', profilo: inMemoria.profilo, appuntamento };
+  memorizza({ codice: 'G', profilo: inMemoria.profilo, appuntamento });
   return true;
 }
 
@@ -115,26 +144,22 @@ async function leggiDalServer(): Promise<EsitoStato> {
       // Senza rete: l'ultimo stato ricevuto, così com'è (nessun ricalcolo con l'ora corrente).
       const salvata = await cacheDi(userId);
       if (salvata !== undefined) {
-        const stato = statoDi(salvata);
-        if (partenza === generazione) {
-          ultimaCache = { userId, riga: salvata, letto: new Date().toISOString() };
-          inMemoria = stato;
-        }
-        return { tipo: 'ok', stato, daCache: true };
+        const letto = statoDi(salvata);
+        if (partenza !== generazione) return { tipo: 'ok', stato: letto, daCache: true };
+        ultimaCache = { userId, riga: salvata, letto: new Date().toISOString() };
+        return { tipo: 'ok', stato: memorizza(letto) ?? letto, daCache: true };
       }
       return { tipo: 'rete' };
     }
     return { tipo: 'errore', messaggio: error.message };
   }
 
-  const stato = statoDi(data);
-  if (partenza === generazione) {
-    inMemoria = stato;
-    const cache: Cache = { userId, riga: data, letto: new Date().toISOString() };
-    ultimaCache = cache;
-    scrivi(CHIAVE_CACHE, JSON.stringify(cache)).catch(() => {});
-  }
-  return { tipo: 'ok', stato, daCache: false };
+  const letto = statoDi(data);
+  if (partenza !== generazione) return { tipo: 'ok', stato: letto, daCache: false };
+  const cache: Cache = { userId, riga: data, letto: new Date().toISOString() };
+  ultimaCache = cache;
+  scrivi(CHIAVE_CACHE, JSON.stringify(cache)).catch(() => {});
+  return { tipo: 'ok', stato: memorizza(letto) ?? letto, daCache: false };
 }
 
 /**
