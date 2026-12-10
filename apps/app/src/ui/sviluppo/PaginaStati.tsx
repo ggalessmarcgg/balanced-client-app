@@ -60,6 +60,7 @@ export const STATI_SVILUPPO = [
   ['journey-3-revisioni', 'F · Journey 3 · Revisioni prima del percorso (1043:9342)'],
   ['journey-12', 'O · Journey 12 · Situazione non riconosciuta (1076:9957)'],
   ['tutorial-7-legenda', 'Tutorial 7 · Oggi · colori delle giornate (1071:9778)'],
+  ['tutorial-7-legenda-promemoria', 'F · Tutorial 7 con il promemoria in cima: la pagina scorre per far stare la legenda sotto la card'],
   ['tutorial-8-diario', 'F · Tutorial 8 · Oggi · diario prima del percorso (1073:9810)'],
   ['J', 'J · Oggi · 1 · Diario da iniziare (444:1103)'],
   ['oggi-2-pasti', 'Oggi · 2 · Diario aperto · Pasti (444:1539)'],
@@ -364,6 +365,8 @@ export function SchermataSviluppo({ chiave }: { chiave: ChiaveStatoSviluppo }) {
       return <SchermataSituazioneNonRiconosciuta profilo={PROFILO} onAccount={nulla} onEsci={nulla} />;
     case 'tutorial-7-legenda':
       return <OggiSviluppo scenario="tutorial7" />;
+    case 'tutorial-7-legenda-promemoria':
+      return <OggiSviluppo scenario="tutorial7ConPromemoria" />;
     case 'tutorial-8-diario':
       return <OggiSviluppo scenario="tutorial8" />;
     case 'J':

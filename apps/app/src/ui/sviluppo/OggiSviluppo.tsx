@@ -120,7 +120,9 @@ export type ScenarioOggi =
   // Nuova journey, lotto 2: consulenza in programma (promemoria in cima), tutorial del diario e legenda dei colori.
   | 'journey1'
   | 'tutorial8'
-  | 'tutorial7';
+  | 'tutorial7'
+  // Legenda con il promemoria in cima: la Card settimana è più in basso e la pagina scorre per far stare il fumetto.
+  | 'tutorial7ConPromemoria';
 
 // Scenario "avanzamento": i blocchi cambiano da soli ogni 3 s (avanti e poi indietro) per verificare l'indicatore.
 const CICLO_BLOCCHI: Blocco[] = ['pasti', 'valori', 'sport', 'commento', 'sport', 'valori', 'pasti'];
@@ -150,6 +152,7 @@ function iniziale(scenario: ScenarioOggi): Iniziale {
     case 'tutorial8':
       return { ...base, locale: daIniziare, ...(scenario === 'daIniziare' ? {} : { settimana: [] }) };
     case 'tutorial7':
+    case 'tutorial7ConPromemoria':
       // Legenda: giornate valutate nei giorni passati, oggi ancora da iniziare.
       return { ...base, locale: daIniziare, settimana: SETTIMANA_VALUTAZIONI.filter((r) => r.submission_date !== OGGI) };
     case 'valoriVuoti':
@@ -278,7 +281,7 @@ export function OggiSviluppo({ scenario }: { scenario: ScenarioOggi }) {
   const [settimana, setSettimana] = useState(stato.settimana);
   const [blocco, setBlocco] = useState<Blocco | null>(stato.blocco);
   const [pannello, setPannello] = useState<StatoPannello | null>(stato.pannello);
-  const [tutorial, setTutorial] = useState<'diario' | 'legenda' | null>(scenario === 'tutorial8' ? 'diario' : scenario === 'tutorial7' ? 'legenda' : null);
+  const [tutorial, setTutorial] = useState<'diario' | 'legenda' | null>(scenario === 'tutorial8' ? 'diario' : scenario === 'tutorial7' || scenario === 'tutorial7ConPromemoria' ? 'legenda' : null);
   const [notifica, setNotifica] = useState<'errore' | 'condiviso' | null>(scenario === 'erroreSalvataggio' ? 'errore' : scenario === 'condivisoNotifica' ? 'condiviso' : null);
 
   useEffect(() => {
@@ -339,7 +342,7 @@ export function OggiSviluppo({ scenario }: { scenario: ScenarioOggi }) {
       commentoAFuoco={stato.commentoAFuoco}
       scorriInFondoAllAvvio={scorri === 'fondo'}
       notifica={propsNotifica}
-      promemoria={scenario === 'journey1' || scenario === 'tutorial8' ? PROMEMORIA_FIGMA : null}
+      promemoria={scenario === 'journey1' || scenario === 'tutorial8' || scenario === 'tutorial7ConPromemoria' ? PROMEMORIA_FIGMA : null}
       tutorial={tutorial ? { tipo: tutorial, onHoCapito: () => setTutorial(null) } : null}
       giornata={{
         pannello,

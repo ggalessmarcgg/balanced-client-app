@@ -335,7 +335,8 @@ npx expo install --fix                   # riallinea versioni alla SDK
   costanti della funzione SQL): `calcolaStato` traduce la situazione con `CODICE_PER_SITUAZIONE` (`abbonato` → J,
   `consulenza_in_programma` → F, `da_confermare` → C, `da_confermare_orario_passato` → D, `consulenza_svolta` → H,
   `percorso_concluso` ed `ex_abbonato` → K, `consulenza_non_svolta` e `annullata_tardi` → I, `annullata_con_preavviso` → M,
-  `sconosciuta`, valore non riconosciuto o riga assente → L). Una situazione nuova nel database va aggiunta lì (e al test).
+  riga assente → L; situazione non riconosciuta → N o O, vedi il lotto 2). Una situazione nuova nel database va aggiunta lì
+  (e al test).
   Lo stesso campo lo legge il server degli agenti (`balanced-client-agents/src/shared/identita.js`).
 - **Unica regola "app completa"**: `haAppCompleta(stato)` in `src/core/stato/stato.ts` (J oppure F). La usano le dieci
   rotte riservate, la barra di navigazione (`app/(abbonato)/_layout.tsx`), il menu e `aperturaNotifiche.ts`. Mai più
@@ -360,6 +361,41 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - Sviluppo: `/sviluppo/situazione` (solo `__DEV__`) forza la situazione dell'account in sessione (`forzaSituazione`, anche
   `riga_assente` per L) senza scrivere dati: vale per le riletture in primo piano, sparisce al riavvio. Pagina degli
   stati: `/sviluppo/stati?stato=H|I|K|M|L`.
+
+## Nuova customer journey · Fase 1, lotto 2 (10/12/2026): prima del percorso, tutorial di Oggi, situazione sconosciuta
+
+- **"Prima del percorso" = stato F** (consulenza in programma, non abbonato): unica regola `primaDelPercorso(stato)` in
+  `src/core/stato/stato.ts`. Piano e revisioni si leggono solo con `leggeContenutiDelPercorso(stato)` (J e N): il
+  controllo sta in un solo punto per servizio (`aggiornaPiano` in `src/servizi/piano.ts`, `aggiornaStatoRevisioni` in
+  `src/servizi/revisioni.ts`) e le rotte di F non montano `usePiano` né `useRevisioni`. L'abbonato resta invariato.
+- **Oggi**: `PromemoriaConsulenza` (`src/ui/diario/`, Figma 1062:462, vetro, icona Calendario semplice) in cima, prima della
+  Card diario, con i dati di `stato_accesso.consulenza` già nello stato (nessuna lettura in più): `promemoriaConsulenza` in
+  `src/core/appuntamenti/appuntamenti.ts` dà le stesse etichette di Menu · Appuntamenti (mese minuscolo, "Oggi" il giorno
+  stesso, orario = inizio + 40 minuti). Tocco → `/appuntamenti`. La rotta osserva lo stato con `useStatoCliente` (notifica
+  solo se cambia). L'andamento resta come per l'abbonato.
+- **Piano** (Journey 2, 1043:9304): fase `primaDelPercorso` di `SchermataPiano`, "Il tuo piano arriverà dopo la consulenza"
+  con la frase neutra "La tua nutrizionista lo preparerà dopo la videochiamata con te." (nessuna declinazione per genere).
+  **Revisioni** (Journey 3, 1043:9342): `CardPrimaDelPercorso` (`src/ui/revisioni/`) al posto della card "Inizia", con il
+  `Messaggio` tipo `nutrizionista` (1062:455; `dentroCard` = senza fondo, testo attenuato). Account di F: "Revisioni
+  ricevute" a 0 senza lettura.
+- **Tutorial di Oggi** (regole pure in `src/core/diario/tutorialOggi.ts`, servizio e hook `src/servizi/tutorialOggi.ts`,
+  chiave nel portachiavi `balanced.oggi.tutorial.<client_id>` = `{ diario, legenda }`, resta dopo "Esci"): "diario" sotto la
+  Card diario solo per F (Tutorial 8, 1073:9810); "legenda" sotto la Card settimana per tutti (Tutorial 7, 1071:9778,
+  `LegendaGiornate` in `src/ui/diario/`), la prima volta che la settimana ha un giorno diverso da oggi approvato o da
+  rivedere. **Uno solo per apertura di Oggi**: se spettano entrambi prima il diario, la legenda all'apertura successiva.
+  Compaiono con la card del diario chiusa e nessun pannello aperto. `Suggerimento` e `Tutorial` accettano `contenuto` al
+  posto del testo.
+- **Fumetto sotto l'elemento**: `useRiquadroTutorial(attivo, { spazioSotto })` con `collegaScorrimento` sulla `Pagina` scorre
+  di quanto manca prima di mostrare il tutorial (`scorrimentoPerSpazioSotto` in `src/core/tutorial/riquadro.ts`, sopra
+  l'area sicura inferiore); se il fumetto misurato esce ancora dal fondo (testo di sistema ingrandito), `Tutorial adatta`
+  scorre di nuovo, al massimo due volte. Nessuna variante con la punta in basso.
+- **Situazione sconosciuta**: una situazione che questa versione non conosce (compresa `sconosciuta`) non porta più a L:
+  decide `stato_accesso.app_completa` → **N** (app completa con i contenuti normali; `eAbbonato` da `clients.status`) oppure
+  **O** (Journey 12, 1076:9957, rotta `/stato/situazione-non-riconosciuta`). L resta solo per la riga clients assente.
+- Sviluppo: `/sviluppo/situazione` ha anche `sconosciuta_app_completa`, `sconosciuta_bloccata` e "Azzera i tutorial di Oggi";
+  pagina degli stati `journey-1-oggi|journey-2-piano|journey-3-revisioni|journey-12|tutorial-7-legenda|tutorial-7-legenda-promemoria|tutorial-8-diario`.
+  Modificare un file con l'app aperta fa ripartire i moduli (Fast Refresh) e toglie la forzatura. Confronti in
+  `~/Desktop/censimenti-app/journey-fase1-lotto2/`.
 
 ## Diario (step 5, lotto 1)
 

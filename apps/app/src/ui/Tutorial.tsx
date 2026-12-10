@@ -24,6 +24,13 @@ export type CollegaMisura = (misura: MisuraNellaFinestra | null) => void;
 export type ScorriDi = (delta: number) => void;
 /** Come `CollegaMisura`, per lo scorrimento: serve ai tutorial con `spazioSotto`. */
 export type CollegaScorrimento = (scorri: ScorriDi | null) => void;
+/**
+ * Dal Tutorial all'hook: il fumetto, misurato, esce dal fondo della finestra di `eccesso` punti (la stima di `spazioSotto`
+ * non bastava, es. testo di sistema ingrandito che manda a capo le righe): si scorre ancora e si rimisura.
+ */
+export type AdattaTutorial = (eccesso: number) => void;
+/** Correzioni dopo la misura vera del fumetto: al massimo due, poi il tutorial resta dov'è (si chiude anche dal velo). */
+const MASSIMO_CORREZIONI = 2;
 /** Dopo uno scorrimento programmato la posizione arriva con qualche fotogramma di ritardo: intanto non si misura. */
 const ATTESA_DOPO_SCORRIMENTO_MS = 150;
 
@@ -41,14 +48,15 @@ const ATTESA_DOPO_SCORRIMENTO_MS = 150;
 export function useRiquadroTutorial(
   attivo: boolean,
   { spazioSotto = 0 }: { spazioSotto?: number } = {},
-): { ref: (v: Vista | null) => void; onLayout: () => void; riquadro: RiquadroTutorial | null; collegaMisura: CollegaMisura; collegaScorrimento: CollegaScorrimento } {
+): { ref: (v: Vista | null) => void; onLayout: () => void; riquadro: RiquadroTutorial | null; collegaMisura: CollegaMisura; collegaScorrimento: CollegaScorrimento; adatta: AdattaTutorial } {
   const { width: larghezzaFinestra, height: altezzaFinestra } = useWindowDimensions();
-  const { top: margineAlto } = useSafeAreaInsets();
+  const { top: margineAlto, bottom: areaSicuraSotto } = useSafeAreaInsets();
   const misuratore = useRef<MisuraNellaFinestra | null>(null);
   const scorritore = useRef<ScorriDi | null>(null);
   /** Scorrimento già fatto per questa attivazione (una volta sola) e istante fino a cui le misure non valgono. */
   const scorso = useRef(false);
   const inPausaFino = useRef(0);
+  const correzioni = useRef(0);
   const vista = useRef<Vista | null>(null);
   const [riquadro, setRiquadro] = useState<RiquadroTutorial | null>(null);
   const misura = useCallback(() => {
@@ -59,7 +67,8 @@ export function useRiquadroTutorial(
     const finestra = { larghezza: larghezzaFinestra, altezza: altezzaFinestra };
     const esito = (r: Riquadro | null) => {
       if (r && spazioSotto > 0 && !scorso.current && scorritore.current) {
-        const delta = scorrimentoPerSpazioSotto(r, finestra, spazioSotto, margineAlto);
+        // Il fumetto deve stare sopra l'area sicura inferiore (indicatore home).
+        const delta = scorrimentoPerSpazioSotto(r, { larghezza: larghezzaFinestra, altezza: altezzaFinestra - areaSicuraSotto }, spazioSotto, margineAlto);
         if (delta > 0) {
           // Si scorre e si lascia la misura ai nuovi tentativi (vedi sotto): il tutorial compare già al posto giusto.
           scorso.current = true;
@@ -74,9 +83,12 @@ export function useRiquadroTutorial(
     const dallaPagina = misuratore.current;
     if (dallaPagina) dallaPagina(v, esito);
     else v.measureInWindow((x, y, larghezza, altezza) => esito({ x, y, larghezza, altezza }));
-  }, [attivo, larghezzaFinestra, altezzaFinestra, spazioSotto, margineAlto]);
+  }, [attivo, larghezzaFinestra, altezzaFinestra, spazioSotto, margineAlto, areaSicuraSotto]);
   useEffect(() => {
-    if (!attivo) scorso.current = false;
+    if (!attivo) {
+      scorso.current = false;
+      correzioni.current = 0;
+    }
     misura();
   }, [attivo, misura]);
   // Finché il tutorial è attivo e l'elemento non è ancora misurabile (scorrimento programmato non ancora applicato,
@@ -100,8 +112,21 @@ export function useRiquadroTutorial(
   const collegaScorrimento = useCallback<CollegaScorrimento>((s) => {
     scorritore.current = s;
   }, []);
+  const adatta = useCallback<AdattaTutorial>(
+    (eccesso) => {
+      if (!riquadro || !scorritore.current || correzioni.current >= MASSIMO_CORREZIONI) return;
+      const delta = Math.min(eccesso, riquadro.y - margineAlto);
+      if (delta <= 0) return;
+      correzioni.current += 1;
+      inPausaFino.current = Date.now() + ATTESA_DOPO_SCORRIMENTO_MS;
+      scorritore.current(delta);
+      // Il riquadro di prima non vale più: i nuovi tentativi di misura lo rimettono alla posizione scorsa.
+      setRiquadro(null);
+    },
+    [riquadro, margineAlto],
+  );
   // Da inattivo la misura non vale (l'elemento può essere cambiato): si rifà alla prossima attivazione.
-  return { ref, onLayout: misura, riquadro: attivo ? riquadro : null, collegaMisura, collegaScorrimento };
+  return { ref, onLayout: misura, riquadro: attivo ? riquadro : null, collegaMisura, collegaScorrimento, adatta };
 }
 
 export type TutorialProps = {
@@ -120,6 +145,8 @@ export type TutorialProps = {
    * sotto, allineato al margine destro con la punta sotto il centro dell'elemento (Tutorial · 2 586:5598).
    */
   disposizione?: 'sopraCentrato' | 'sottoASinistra' | 'sottoADestra';
+  /** Da `useRiquadroTutorial`: chiamata se il fumetto sotto l'elemento, una volta misurato, esce dal fondo della finestra. */
+  adatta?: AdattaTutorial;
   /** Con il fumetto sotto a sinistra: distanza dall'evidenza (predefinita 4; 6 nei Tutorial · 7 e · 8 di Oggi). */
   distanzaSotto?: number;
   /** Indicazione del passo nel piede del fumetto ("1 di 2"); vuota nei tutorial a un solo fumetto. */
@@ -136,6 +163,8 @@ const DURATA_RIMISURA_MS = 4000;
 const DISTANZA = spazio[8];
 /** Con il fumetto sotto: 4 tra l'evidenza e la riga della punta (Figma 586:5457: evidenza fino a 356, suggerimento da 360). */
 const DISTANZA_SOTTO = spazio[4];
+/** Margine tra il fumetto sotto l'elemento e il fondo utile della finestra. */
+const MARGINE_FONDO = spazio[8];
 /** Tutorial · 2 (586:5598): evidenza fino a 285, suggerimento da 287. */
 const DISTANZA_SOTTO_DESTRA = spazio[2];
 
@@ -146,8 +175,9 @@ const DISTANZA_SOTTO_DESTRA = spazio[2];
  * "indietro" di sistema (tasto o gesto), come "Ho capito": senza, l'indietro passava alla schermata sotto il velo
  * (correzione del 30/10/2026).
  */
-export function Tutorial({ riquadro, elemento, testo, contenuto, onHoCapito, disposizione = 'sopraCentrato', distanzaSotto = DISTANZA_SOTTO, passo, azione }: TutorialProps) {
-  const { width: larghezzaFinestra } = useWindowDimensions();
+export function Tutorial({ riquadro, elemento, testo, contenuto, onHoCapito, disposizione = 'sopraCentrato', distanzaSotto = DISTANZA_SOTTO, adatta, passo, azione }: TutorialProps) {
+  const { width: larghezzaFinestra, height: altezzaFinestra } = useWindowDimensions();
+  const { bottom: areaSicuraSotto } = useSafeAreaInsets();
   const [altezzaSuggerimento, setAltezzaSuggerimento] = useState(0);
   const visibile = riquadro !== null;
   useEffect(() => {
@@ -158,6 +188,12 @@ export function Tutorial({ riquadro, elemento, testo, contenuto, onHoCapito, dis
     });
     return () => sub.remove();
   }, [visibile, onHoCapito]);
+  // Fumetto sotto l'elemento: se, misurato, esce dal fondo (area sicura e un margine), l'hook scorre ancora la pagina.
+  const fondoFumetto = riquadro && disposizione !== 'sopraCentrato' && altezzaSuggerimento > 0 ? riquadro.y + riquadro.altezza + (disposizione === 'sottoASinistra' ? distanzaSotto : DISTANZA_SOTTO_DESTRA) + altezzaSuggerimento : 0;
+  const eccesso = Math.ceil(fondoFumetto + MARGINE_FONDO - (altezzaFinestra - areaSicuraSotto));
+  useEffect(() => {
+    if (eccesso > 0 && fondoFumetto > 0) adatta?.(eccesso);
+  }, [eccesso, fondoFumetto, adatta]);
   if (!riquadro) return null;
   const sotto = disposizione !== 'sopraCentrato';
   const sinistra = disposizione === 'sottoASinistra' ? margine.pagina : disposizione === 'sottoADestra' ? larghezzaFinestra - margine.pagina - LARGHEZZA_SUGGERIMENTO : Math.round((larghezzaFinestra - LARGHEZZA_SUGGERIMENTO) / 2);

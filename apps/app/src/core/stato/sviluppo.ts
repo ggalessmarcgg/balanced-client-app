@@ -15,8 +15,8 @@ export const SITUAZIONI_FORZABILI: SituazioneForzata[] = [...(Object.keys(CODICE
 const GIORNO_MS = 86_400_000;
 
 /**
- * `stato_accesso` con la situazione forzata. Per la consulenza in programma senza una consulenza vera se ne aggiunge
- * una finta, domani alla stessa ora (solo in memoria), così le schermate hanno una data da mostrare.
+ * `stato_accesso` con la situazione forzata. Per la consulenza in programma senza una consulenza vera ancora da svolgere
+ * se ne aggiunge una finta, domani alla stessa ora (solo in memoria), così le schermate hanno una data da mostrare.
  */
 export function accessoForzato(situazione: Exclude<SituazioneForzata, 'riga_assente'>, letto: StatoAccessoRiga | null | undefined, adesso: Date): StatoAccessoRiga {
   const consulenza = letto?.consulenza ?? null;
@@ -33,7 +33,7 @@ export function accessoForzato(situazione: Exclude<SituazioneForzata, 'riga_asse
     situazione,
     app_completa: true,
     consulenza:
-      consulenza?.stato === 'scheduled'
+      consulenza?.stato === 'scheduled' && new Date(consulenza.inizio).getTime() > adesso.getTime()
         ? consulenza
         : { id: 'consulenza-di-sviluppo', data: inizio.toISOString().slice(0, 10), ora_inizio: ora(inizio), ora_fine: ora(fine), inizio: inizio.toISOString(), fine: fine.toISOString(), stato: 'scheduled', link: null, annullata_il: null },
     calcolata_il: adesso.toISOString(),

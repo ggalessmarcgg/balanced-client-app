@@ -191,6 +191,7 @@ export function SchermataOggi({
       onHoCapito={tutorialAttivo.onHoCapito}
       disposizione="sottoASinistra"
       distanzaSotto={DISTANZA_FUMETTO}
+      adatta={misura.adatta}
     />
   ) : null;
 
