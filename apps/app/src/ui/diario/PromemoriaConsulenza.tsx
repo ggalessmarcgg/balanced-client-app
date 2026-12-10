@@ -16,7 +16,7 @@ export type PromemoriaConsulenzaProps = {
 
 /**
  * Promemoria consulenza (Figma 1062:462): card in vetro in cima a Oggi per chi non è abbonato e ha la consulenza in
- * programma. Icona calendario, giorno (H2) e orario (Body large all'80 %) con gli stessi stili della card appuntamento,
+ * programma. Icona Calendario semplice (Lucide calendar), giorno (H2) e orario (Body large all'80 %) con gli stessi stili della card appuntamento,
  * freccia. Padding 20 / 20 / 20 / 24, gap 16; tra giorno e orario 2.
  */
 export function PromemoriaConsulenza({ giorno, orario, onPress }: PromemoriaConsulenzaProps) {
@@ -30,7 +30,7 @@ export function PromemoriaConsulenza({ giorno, orario, onPress }: PromemoriaCons
         accessibilityLabel={`La tua consulenza: ${giorno}, ${orario}`}
         accessibilityHint={onPress ? 'Apre gli appuntamenti' : undefined}
       >
-        <Icona misura={24} nome="Calendario" />
+        <Icona misura={24} nome="Calendario semplice" />
         <View style={stili.quando}>
           <Testo stile="h2">{giorno}</Testo>
           <Testo stile="bodyLarge" colore={colori.testo.corpoAttenuato}>
