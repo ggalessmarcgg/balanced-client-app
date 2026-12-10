@@ -75,6 +75,7 @@ function RootLayout() {
         <Stack.Screen name="stato/percorso-non-attivo" />
         <Stack.Screen name="stato/consulenza-non-svolta" />
         <Stack.Screen name="stato/consulenza-annullata" />
+        <Stack.Screen name="stato/situazione-non-riconosciuta" />
         <Stack.Screen name="stato/percorso-concluso" />
         <Stack.Screen name="stato/account-non-collegato" />
         {/* Schede dell'app completa (Oggi, Piano, Revisioni, Account): una sola barra di navigazione persistente nel layout del gruppo. */}

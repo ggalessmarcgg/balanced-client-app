@@ -61,6 +61,22 @@ export function SchermataConsulenzaAnnullata({ profilo, ...azioni }: SchermataSt
   );
 }
 
+/**
+ * Journey · 12 · Situazione non riconosciuta (Figma 1076:9957) — stato O: il database dichiara una situazione che questa
+ * versione dell'app non conosce e non dà l'app completa. Stesso impianto delle altre schermate bloccate.
+ */
+export function SchermataSituazioneNonRiconosciuta({ profilo, ...azioni }: SchermataStatoProps) {
+  return (
+    <SchermataStatoSupporto
+      titolo={<TitoloAccento prima="Ciao " accento={`${profilo.nome},`} />}
+      testo="per qualsiasi informazione sul tuo percorso scrivici, ti rispondiamo noi."
+      nutrizionista={profilo.nutrizionista}
+      account={account(profilo)}
+      {...azioni}
+    />
+  );
+}
+
 /** Journey · 5 · Percorso concluso (Figma 1043:9464) — stato K. */
 export function SchermataPercorsoConcluso({ profilo, ...azioni }: SchermataStatoProps) {
   return (

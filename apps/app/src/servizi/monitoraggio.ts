@@ -63,7 +63,7 @@ export function segnalaErrore(errore: unknown, etichette: Record<string, unknown
   Sentry.captureException(errore, { tags: etichetteSicure(etichette) });
 }
 
-/** Lo stato del cliente (codice A-M, mai l'identità) come etichetta di ogni evento successivo. */
+/** Lo stato del cliente (codice A-O, mai l'identità) come etichetta di ogni evento successivo. */
 export function impostaStatoCliente(codice: string | null): void {
   if (!MONITORAGGIO_ATTIVO) return;
   Sentry.setTag('stato_cliente', codice ?? undefined);

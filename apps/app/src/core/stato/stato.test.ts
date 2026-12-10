@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { calcolaStato, CODICE_PER_SITUAZIONE, eAbbonato, haAppCompleta, primoNome, situazioneDi, type ClienteRiga, type ConsulenzaAccesso, type DatiStato, type Situazione, type StatoAccessoRiga } from './stato.ts';
+import { calcolaStato, CODICE_PER_SITUAZIONE, eAbbonato, haAppCompleta, leggeContenutiDelPercorso, primaDelPercorso, primoNome, situazioneDi, type ClienteRiga, type ConsulenzaAccesso, type DatiStato, type Situazione, type StatoAccessoRiga } from './stato.ts';
 
 const CLIENTE: ClienteRiga = {
   id: 'c1',
@@ -47,7 +47,6 @@ describe('calcolaStato', () => {
       consulenza_non_svolta: 'I',
       annullata_tardi: 'I',
       annullata_con_preavviso: 'M',
-      sconosciuta: 'L',
     };
     assert.deepEqual(CODICE_PER_SITUAZIONE, attesi);
     for (const [situazione, codice] of Object.entries(attesi)) {
@@ -59,13 +58,34 @@ describe('calcolaStato', () => {
     assert.deepEqual(calcolaStato(dati('abbonato', { cliente: null })), { codice: 'L' });
   });
 
-  it('L: situazione assente (copia salvata prima della regola), sconosciuta o di un tipo inatteso', () => {
-    assert.deepEqual(calcolaStato(dati(null)), { codice: 'L' });
-    assert.deepEqual(calcolaStato(dati('sconosciuta')), { codice: 'L' });
-    assert.deepEqual(calcolaStato(dati('valore_futuro')), { codice: 'L' });
-    assert.equal(situazioneDi({ ...accesso('abbonato'), situazione: 3 as unknown as string }), 'sconosciuta');
-    // Nomi ereditati dagli oggetti non valgono come situazioni.
-    assert.equal(situazioneDi(accesso('toString')), 'sconosciuta');
+  it('situazione non riconosciuta: non è mai L; decide app_completa del database', () => {
+    const nuova = (app_completa: boolean, status = 'booked') => calcolaStato(dati(null, { cliente: { ...CLIENTE, status }, accesso: { ...accesso('valore_futuro'), app_completa } }));
+    // app_completa vero → N: app completa; "abbonato" resta legato a clients.status.
+    const completa = nuova(true);
+    assert.equal(completa.codice, 'N');
+    assert.equal(completa.codice === 'N' && completa.abbonato, false);
+    assert.equal(completa.codice === 'N' && completa.profilo.nome, 'Giulia');
+    const completaAbbonata = nuova(true, 'subscribed');
+    assert.equal(completaAbbonata.codice === 'N' && completaAbbonata.abbonato, true);
+    // app_completa falso → O: schermata di supporto (Journey 12), con il profilo.
+    const bloccata = nuova(false);
+    assert.equal(bloccata.codice, 'O');
+    assert.deepEqual(Object.keys(bloccata).sort(), ['codice', 'profilo']);
+    assert.equal(nuova(false, 'subscribed').codice, 'O');
+  });
+
+  it('O: `sconosciuta` del database, stato_accesso assente o fuori formato (app_completa non vero)', () => {
+    assert.equal(calcolaStato(dati('sconosciuta')).codice, 'O');
+    assert.equal(calcolaStato(dati(null)).codice, 'O');
+    assert.equal(calcolaStato(dati(null, { accesso: { ...accesso('valore_futuro'), app_completa: 'true' as unknown as boolean } })).codice, 'O');
+    assert.equal(calcolaStato(dati(null, { accesso: { ...accesso('abbonato'), situazione: 3 as unknown as string, app_completa: false } })).codice, 'O');
+  });
+
+  it('situazioneDi: null per i valori che l\'app non conosce, anche per i nomi ereditati dagli oggetti', () => {
+    assert.equal(situazioneDi(accesso('abbonato')), 'abbonato');
+    assert.equal(situazioneDi(accesso('valore_futuro')), null);
+    assert.equal(situazioneDi(accesso('toString')), null);
+    assert.equal(situazioneDi(null), null);
   });
 
   it('lo stato non dipende da clients.status né dall\'ora: decide solo la situazione', () => {
@@ -182,6 +202,25 @@ describe('haAppCompleta ed eAbbonato', () => {
     assert.equal(eAbbonato(calcolaStato(dati('abbonato'))), true);
     assert.equal(eAbbonato(calcolaStato(dati('consulenza_in_programma'))), false);
     assert.equal(eAbbonato(null), false);
+  });
+
+  it('situazione non riconosciuta con app completa (N): app completa, contenuti normali, abbonato secondo lo status', () => {
+    const n = (status: string) => calcolaStato(dati(null, { cliente: { ...CLIENTE, status }, accesso: { ...accesso('valore_futuro'), app_completa: true } }));
+    assert.equal(haAppCompleta(n('booked')), true);
+    assert.equal(leggeContenutiDelPercorso(n('booked')), true);
+    assert.equal(primaDelPercorso(n('booked')), false);
+    assert.equal(eAbbonato(n('booked')), false);
+    assert.equal(eAbbonato(n('subscribed')), true);
+    const o = calcolaStato(dati('valore_futuro'));
+    assert.equal(haAppCompleta(o), false);
+    assert.equal(eAbbonato(o), false);
+  });
+
+  it('prima del percorso: solo F; piano e revisioni si leggono per J e N, mai per F né per gli stati bloccati', () => {
+    const per = (s: string) => calcolaStato(dati(s, { lead: LEAD }));
+    assert.deepEqual(Object.keys(CODICE_PER_SITUAZIONE).filter((s) => primaDelPercorso(per(s))), ['consulenza_in_programma']);
+    assert.deepEqual(Object.keys(CODICE_PER_SITUAZIONE).filter((s) => leggeContenutiDelPercorso(per(s))), ['abbonato']);
+    assert.equal(leggeContenutiDelPercorso(null), false);
   });
 });
 

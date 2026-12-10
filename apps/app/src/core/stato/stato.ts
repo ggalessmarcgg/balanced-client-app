@@ -1,4 +1,4 @@
-// Smistamento per stato del cliente (mappa dell'app, stati A–M). Funzione pura: riceve la riga letta dal database e
+// Smistamento per stato del cliente (mappa dell'app, stati A–O). Funzione pura: riceve la riga letta dal database e
 // restituisce lo stato da mostrare. Dalla nuova customer journey (10/12/2026) la regola di accesso sta nel database
 // (campo calcolato `stato_accesso` di clients, migrazione 20261210195301_stato_accesso_cliente): qui si traduce soltanto
 // la `situazione` nel codice dello stato. Nessun calcolo su appuntamenti, orari o soglie.
@@ -8,7 +8,10 @@ import { istanteRoma } from './orarioRoma.ts';
 /** Valori di appointments.status (CHECK appointments_status_check). */
 export type StatoAppuntamentoDb = 'scheduled' | 'completed' | 'cancelled' | 'no_show';
 
-/** Valori di `stato_accesso.situazione` → codice dello stato dell'app. Un valore nuovo del database va aggiunto qui. */
+/**
+ * Valori di `stato_accesso.situazione` → codice dello stato dell'app. Una situazione che questa versione non conosce
+ * (aggiunta dopo nel database) non blocca nessuno: decide `stato_accesso.app_completa` (stati N e O, vedi `calcolaStato`).
+ */
 export const CODICE_PER_SITUAZIONE = {
   abbonato: 'J',
   consulenza_in_programma: 'F',
@@ -20,7 +23,6 @@ export const CODICE_PER_SITUAZIONE = {
   consulenza_non_svolta: 'I',
   annullata_tardi: 'I',
   annullata_con_preavviso: 'M',
-  sconosciuta: 'L',
 } as const;
 export type Situazione = keyof typeof CODICE_PER_SITUAZIONE;
 
@@ -72,7 +74,9 @@ export type Appuntamento = Slot & { id: string; fine: string | null; stato: Stat
 /**
  * Stati della mappa. A (non autenticato) e B (email non confermata) non nascono dai dati ma dalla sessione
  * e dall'errore di login; E (orario non più disponibile) e G (appena prenotata) sono stati di interfaccia.
- * F e J hanno l'app completa (`haAppCompleta`); H, I, K, M sono le schermate bloccate della nuova journey.
+ * F e J hanno l'app completa (`haAppCompleta`); H, I, K, M sono le schermate bloccate della nuova journey. N e O
+ * sono le due uscite per una situazione che l'app non conosce: N con l'app completa (`abbonato` da clients.status),
+ * O con la schermata di supporto (Journey 12). L resta solo per la riga clients assente o invisibile.
  */
 export type StatoCliente =
   | { codice: 'A' }
@@ -86,7 +90,9 @@ export type StatoCliente =
   | { codice: 'J'; profilo: Profilo }
   | { codice: 'K'; profilo: Profilo }
   | { codice: 'L' }
-  | { codice: 'M'; profilo: Profilo };
+  | { codice: 'M'; profilo: Profilo }
+  | { codice: 'N'; profilo: Profilo; abbonato: boolean }
+  | { codice: 'O'; profilo: Profilo };
 export type CodiceStato = StatoCliente['codice'];
 
 export const NOMI_STATI: Record<CodiceStato, string> = {
@@ -102,22 +108,40 @@ export const NOMI_STATI: Record<CodiceStato, string> = {
   K: 'Percorso concluso',
   L: 'Account non collegato',
   M: 'Consulenza annullata con preavviso',
+  N: 'Situazione non riconosciuta, app completa',
+  O: 'Situazione non riconosciuta, supporto',
 };
 
-/** Stati con l'app completa: abbonato oppure non abbonato con la consulenza in programma. */
-export type StatoAppCompleta = Extract<StatoCliente, { codice: 'J' | 'F' }>;
+/** Stati con l'app completa: abbonato, consulenza in programma, oppure situazione nuova che il database dichiara completa. */
+export type StatoAppCompleta = Extract<StatoCliente, { codice: 'J' | 'F' | 'N' }>;
 
 /**
  * Unica regola "app completa" dell'app (Oggi, Piano, Revisioni, Account con la barra, menu intero, notifiche):
  * vale per l'abbonato e per chi ha la consulenza in programma, come `stato_accesso.app_completa` nel database.
  */
 export function haAppCompleta(stato: StatoCliente | null | undefined): stato is StatoAppCompleta {
-  return stato?.codice === 'J' || stato?.codice === 'F';
+  return stato?.codice === 'J' || stato?.codice === 'F' || stato?.codice === 'N';
 }
 
-/** Abbonamento attivo (stato J): contatto diretto della nutrizionista e card dell'abbonamento. Non è "app completa". */
-export function eAbbonato(stato: StatoCliente | null | undefined): stato is Extract<StatoCliente, { codice: 'J' }> {
-  return stato?.codice === 'J';
+/**
+ * Abbonamento attivo: contatto diretto della nutrizionista e card dell'abbonamento. Non è "app completa". Per una
+ * situazione non riconosciuta con l'app completa (N) resta legato a clients.status.
+ */
+export function eAbbonato(stato: StatoCliente | null | undefined): boolean {
+  return stato?.codice === 'J' || (stato?.codice === 'N' && stato.abbonato);
+}
+
+/**
+ * Prima del percorso (stato F: consulenza in programma, non abbonato): promemoria della consulenza in Oggi, "Il tuo piano
+ * arriverà dopo la consulenza", "Le revisioni partono con il percorso", tutorial del diario. Unico punto della regola.
+ */
+export function primaDelPercorso(stato: StatoCliente | null | undefined): stato is Extract<StatoCliente, { codice: 'F' }> {
+  return stato?.codice === 'F';
+}
+
+/** Piano e revisioni si leggono dal server solo con l'app completa e il percorso avviato: mai prima del percorso. */
+export function leggeContenutiDelPercorso(stato: StatoCliente | null | undefined): boolean {
+  return haAppCompleta(stato) && !primaDelPercorso(stato);
 }
 
 /** Primo nome dal nome completo (per i saluti "Ciao Giulia,"). */
@@ -173,24 +197,30 @@ export function appuntamentoDaConsulenza(c: ConsulenzaAccesso | null | undefined
   return { id: c.id, data: c.data, ora: c.ora_inizio.slice(0, 5), fine: typeof c.ora_fine === 'string' ? c.ora_fine.slice(0, 5) : null, istante, stato, linkVideochiamata: typeof c.link === 'string' ? c.link : null };
 }
 
-/** Situazione dichiarata dal database; assente o non riconosciuta → `sconosciuta`. */
-export function situazioneDi(accesso: StatoAccessoRiga | null | undefined): Situazione {
+/** Situazione dichiarata dal database, se questa versione dell'app la conosce; altrimenti null. */
+export function situazioneDi(accesso: StatoAccessoRiga | null | undefined): Situazione | null {
   const valore = accesso?.situazione;
-  return typeof valore === 'string' && Object.hasOwn(CODICE_PER_SITUAZIONE, valore) ? (valore as Situazione) : 'sconosciuta';
+  return typeof valore === 'string' && Object.hasOwn(CODICE_PER_SITUAZIONE, valore) ? (valore as Situazione) : null;
 }
+
+/** clients.status dell'abbonato: usato solo per la situazione non riconosciuta (N), dove la situazione non lo dice. */
+const STATUS_ABBONATO = 'subscribed';
 
 /**
  * Stato del cliente dalla riga letta (o dall'ultima salvata, senza rete): solo traduzione di `stato_accesso.situazione`.
- * - riga clients assente (o invisibile per ruolo mancante), situazione assente o sconosciuta → L;
+ * - riga clients assente (o invisibile per ruolo mancante) → L;
+ * - situazione assente o non riconosciuta (compresa `sconosciuta`): decide `app_completa` del database → N se vero
+ *   (app completa con i contenuti normali), altrimenti O (schermata di supporto);
  * - C e D portano lo slot desiderato del lead che serve alla schermata; C senza slot leggibile → D;
  * - F porta la consulenza in programma (promemoria e link), quando è leggibile.
  */
 export function calcolaStato(dati: DatiStato): StatoCliente {
   const { cliente } = dati;
   if (!cliente) return { codice: 'L' };
-  const codice = CODICE_PER_SITUAZIONE[situazioneDi(dati.accesso)];
-  if (codice === 'L') return { codice };
   const profilo = profiloDi(cliente, dati.nutrizionista);
+  const situazione = situazioneDi(dati.accesso);
+  if (!situazione) return dati.accesso?.app_completa === true ? { codice: 'N', profilo, abbonato: cliente.status === STATUS_ABBONATO } : { codice: 'O', profilo };
+  const codice = CODICE_PER_SITUAZIONE[situazione];
   switch (codice) {
     case 'C': {
       const slot = slotDiLead(dati.lead);

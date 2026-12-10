@@ -15,6 +15,9 @@ export const ROTTA_PER_STATO = {
   K: '/stato/percorso-concluso',
   L: '/stato/account-non-collegato',
   M: '/stato/consulenza-annullata',
+  // Situazione che questa versione non conosce: app completa se il database la dichiara, altrimenti supporto.
+  N: '/abbonato',
+  O: '/stato/situazione-non-riconosciuta',
 } as const satisfies Record<CodiceStato, string>;
 
 export function rottaPerStato(codice: CodiceStato): (typeof ROTTA_PER_STATO)[CodiceStato] {
