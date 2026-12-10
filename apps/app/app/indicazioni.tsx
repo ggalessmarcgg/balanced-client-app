@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 
 import { componiPiano } from '@/core/piano/composizione';
 import { useMemoriaPiano } from '@/servizi/piano';
+import { haAppCompleta } from '@/core/stato/stato';
 import { statoCorrente } from '@/servizi/statoCliente';
 import { SchermataIndicazioni } from '@/ui/schermate/SchermataIndicazioni';
 
@@ -13,6 +14,6 @@ export default function RottaIndicazioni() {
   const memoria = useMemoriaPiano();
   const piano = useMemo(() => (memoria.piano ? componiPiano(memoria.piano) : null), [memoria.piano]);
   const onIndietro = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/piano')), [router]);
-  if (stato?.codice !== 'J' || !piano) return <Redirect href="/" />;
+  if (!haAppCompleta(stato) || !piano) return <Redirect href="/" />;
   return <SchermataIndicazioni indicazioni={piano.indicazioni} onIndietro={onIndietro} />;
 }

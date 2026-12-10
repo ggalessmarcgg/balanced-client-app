@@ -3,20 +3,23 @@ import { useCallback } from 'react';
 import { Linking } from 'react-native';
 
 import { linkWhatsApp } from '@/core/nutrizionista/profilo';
+import { eAbbonato } from '@/core/stato/stato';
 import { statoCorrente } from '@/servizi/statoCliente';
 import { useNutrizionista } from '@/servizi/useMenu';
 import { SchermataNutrizionista } from '@/ui/schermate/SchermataNutrizionista';
 
 /**
  * La tua nutrizionista (step 11): dal menu dell'abbonato e dalla card degli stati. Il contatto diretto si vede solo
- * con il percorso attivo (stato J); negli altri stati è oscurato come in Figma 514:2530.
+ * all'abbonato (stato J); negli altri stati, anche con l'app completa prima dell'abbonamento, è oscurato come in
+ * Figma 514:2530.
  */
 export default function RottaNutrizionista() {
   const router = useRouter();
   const stato = statoCorrente();
+  const abbonato = eAbbonato(stato);
   const onIndietro = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/')), [router]);
   if (!stato || !('profilo' in stato)) return <Redirect href="/" />;
-  return <Nutrizionista clientId={stato.profilo.clientId} contatto={stato.codice === 'J' ? 'visibile' : 'oscurato'} onIndietro={onIndietro} />;
+  return <Nutrizionista clientId={stato.profilo.clientId} contatto={abbonato ? 'visibile' : 'oscurato'} onIndietro={onIndietro} />;
 }
 
 function Nutrizionista({ clientId, contatto, onIndietro }: { clientId: string; contatto: 'visibile' | 'oscurato'; onIndietro: () => void }) {

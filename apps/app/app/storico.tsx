@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 
-import type { Profilo } from '@/core/stato/stato';
+import { haAppCompleta, type Profilo } from '@/core/stato/stato';
 import { statoCorrente } from '@/servizi/statoCliente';
 import { usePannelloGiornata, type NotificaDiario } from '@/servizi/usePannelloGiornata';
 import { useStorico } from '@/servizi/useStorico';
@@ -12,7 +12,7 @@ import { SchermataStorico } from '@/ui/schermate/SchermataStorico';
 /** Storico delle giornate (step 5, lotto 3): dall'icona Calendario della Card settimana; i giorni condivisi aprono il pannello della giornata. */
 export default function RottaStorico() {
   const stato = statoCorrente();
-  if (stato?.codice !== 'J') return <Redirect href="/" />;
+  if (!haAppCompleta(stato)) return <Redirect href="/" />;
   return <Storico profilo={stato.profilo} />;
 }
 

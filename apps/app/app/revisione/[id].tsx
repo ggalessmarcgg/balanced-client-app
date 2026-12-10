@@ -1,7 +1,7 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 
-import type { Profilo } from '@/core/stato/stato';
+import { haAppCompleta, type Profilo } from '@/core/stato/stato';
 import { statoCorrente } from '@/servizi/statoCliente';
 import { useLetturaRevisione } from '@/servizi/useLetturaRevisione';
 import { SchermataLetturaRevisione } from '@/ui/schermate/SchermataLetturaRevisione';
@@ -14,7 +14,7 @@ import { SchermataLetturaRevisione } from '@/ui/schermate/SchermataLetturaRevisi
 export default function RottaLetturaRevisione() {
   const stato = statoCorrente();
   const { id } = useLocalSearchParams<{ id: string }>();
-  if (stato?.codice !== 'J') return <Redirect href="/" />;
+  if (!haAppCompleta(stato)) return <Redirect href="/" />;
   if (!id) return <Redirect href="/revisioni" />;
   return <Lettura id={id} profilo={stato.profilo} />;
 }

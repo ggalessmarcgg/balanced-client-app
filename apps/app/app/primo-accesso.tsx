@@ -20,15 +20,15 @@ const TESTO_ERRORE_CONSENSO = 'Non siamo riusciti a salvare il consenso. Riprova
 /**
  * Carosello del primo accesso (step 6, contratto §7): dopo il login e prima della schermata dello stato, una volta
  * per telefono. "Accetto" scrive il consenso (§8) e passa alla pagina 5; "Attiva le notifiche" chiede il permesso di
- * sistema e aggiorna la riga del telefono; alla fine si va alla rotta dello stato già letto.
+ * sistema e aggiorna la riga del telefono; alla fine si va alla rotta dello stato corrente.
  */
 export default function RottaPrimoAccesso() {
   const stato = statoCorrente();
   if (!stato || !('profilo' in stato)) return <Redirect href="/" />;
-  return <PrimoAccesso clientId={stato.profilo.clientId} nutrizionista={autoreRevisione(null, stato.profilo.nutrizionista)} rottaFinale={rottaPerStato(stato.codice)} />;
+  return <PrimoAccesso clientId={stato.profilo.clientId} nutrizionista={autoreRevisione(null, stato.profilo.nutrizionista)} />;
 }
 
-function PrimoAccesso({ clientId, nutrizionista, rottaFinale }: { clientId: string; nutrizionista: AutoreRevisione | null; rottaFinale: string }) {
+function PrimoAccesso({ clientId, nutrizionista }: { clientId: string; nutrizionista: AutoreRevisione | null }) {
   const router = useRouter();
   const [pagina, setPagina] = useState<number>(PAGINA.benvenuto);
   const [accettoInCorso, setAccettoInCorso] = useState(false);
@@ -38,8 +38,10 @@ function PrimoAccesso({ clientId, nutrizionista, rottaFinale }: { clientId: stri
   const fine = useCallback(() => {
     segnaPrimoAccessoVisto();
     misura('carosello_completato', {});
-    router.replace(rottaFinale as never);
-  }, [router, rottaFinale]);
+    // Lo stato può essere stato riletto durante il carosello (ritorno in primo piano): vale quello corrente.
+    const stato = statoCorrente();
+    router.replace(stato ? rottaPerStato(stato.codice) : '/');
+  }, [router]);
 
   const applica = useCallback(
     (evento: EventoCarosello) => {

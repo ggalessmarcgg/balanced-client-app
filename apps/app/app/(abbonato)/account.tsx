@@ -3,7 +3,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { ABBONAMENTO_NON_ATTIVO, cambiaPromemoria, inizialiNome, revisioniRicevute, URL_PRIVACY, URL_TERMINI, type Promemoria } from '@/core/account/account';
-import type { Profilo } from '@/core/stato/stato';
+import { eAbbonato, haAppCompleta, type Profilo } from '@/core/stato/stato';
 import { esci } from '@/servizi/accesso';
 import { apriPaginaWeb, leggiAbbonamento, scriviPromemoria } from '@/servizi/account';
 import { richiediEliminazione } from '@/servizi/eliminazioneAccount';
@@ -26,7 +26,8 @@ const TESTO_ERRORE_CONSENSO = 'Non siamo riusciti a salvare la scelta sulle funz
 const DURATA_NOTIFICA_ELIMINAZIONE_MS = 6000;
 
 /**
- * Account · 1 (step 11): scheda della barra per l'abbonato, pulsante "Account" degli stati H e K (senza barra).
+ * Account · 1 (step 11): scheda della barra con l'app completa (abbonato o consulenza in programma), card
+ * "Il tuo account" degli altri stati (senza barra).
  * Profilo e statistiche dallo stato già letto; abbonamento dalla function (una volta l'ora); promemoria scritti su
  * clients; eliminazione dell'account con la richiesta al server degli agenti (contratto eliminazione account v0.1 §2):
  * dopo l'esito positivo lo stesso percorso di "Esci" e la conferma nella schermata di accesso.
@@ -34,7 +35,7 @@ const DURATA_NOTIFICA_ELIMINAZIONE_MS = 6000;
 export default function RottaAccount() {
   const stato = statoCorrente();
   if (!stato || !('profilo' in stato)) return <Redirect href="/" />;
-  return <Account profilo={stato.profilo} abbonato={stato.codice === 'J'} />;
+  return <Account profilo={stato.profilo} abbonato={eAbbonato(stato)} appCompleta={haAppCompleta(stato)} />;
 }
 
 /**
@@ -42,7 +43,7 @@ export default function RottaAccount() {
  * degli stati, abbonamento "Non attivo" senza interrogare la function, statistiche a zero, tutto il resto uguale
  * (notifiche, supporto, Privacy e dati con il consenso AI ed "Elimina account": stessa rotta e stessa uscita).
  */
-function Account({ profilo, abbonato }: { profilo: Profilo; abbonato: boolean }) {
+function Account({ profilo, abbonato, appCompleta }: { profilo: Profilo; abbonato: boolean; appCompleta: boolean }) {
   const router = useRouter();
   const conBarra = useBarraPersistente();
   const { onEsci, onNutrizionista, onNotifiche, onEmailSupporto, onTelefonoSupporto, sovrapposti } = useAzioniStato({ sopraLaBarra: conBarra });
@@ -77,8 +78,8 @@ function Account({ profilo, abbonato }: { profilo: Profilo; abbonato: boolean })
   // "Revisioni ricevute": una lettura leggera dello stato all'apertura (una per montaggio, mai innescata dal
   // proprio risultato: l'effetto dipende solo dal cliente). Il valore in memoria si mostra subito.
   useEffect(() => {
-    if (abbonato) aggiornaStatoRevisioni(profilo.clientId);
-  }, [profilo.clientId, abbonato]);
+    if (appCompleta) aggiornaStatoRevisioni(profilo.clientId);
+  }, [profilo.clientId, appCompleta]);
 
   useEffect(() => {
     if (!abbonato) return undefined;
@@ -118,8 +119,8 @@ function Account({ profilo, abbonato }: { profilo: Profilo; abbonato: boolean })
       nomeCompleto={profilo.nomeCompleto}
       iniziali={inizialiNome(profilo.nomeCompleto)}
       email={profilo.account.email}
-      giornateCondivise={abbonato ? profilo.account.giornateCondivise : 0}
-      revisioniRicevute={abbonato ? revisioniRicevute(revisioni.clientId === profilo.clientId ? (revisioni.righe ?? []) : []) : 0}
+      giornateCondivise={appCompleta ? profilo.account.giornateCondivise : 0}
+      revisioniRicevute={appCompleta ? revisioniRicevute(revisioni.clientId === profilo.clientId ? (revisioni.righe ?? []) : []) : 0}
       nutrizionista={profilo.nutrizionista}
       promemoria={promemoria}
       abbonamento={abbonamento}

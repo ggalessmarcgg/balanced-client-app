@@ -5,6 +5,7 @@ import { TESTI_RICETTE_SALVATE } from '@/core/ricette/salvate';
 import { misura } from '@/servizi/analisi';
 import { segnalaRicettaMostrata, useRicettaPronta } from '@/servizi/ricette';
 import { salvaRicetta } from '@/servizi/ricetteSalvate';
+import { haAppCompleta } from '@/core/stato/stato';
 import { statoCorrente } from '@/servizi/statoCliente';
 import type { NotificaPiano } from '@/servizi/useSostituzione';
 import { SchermataRicetta, type AzioneRicetta } from '@/ui/schermate/SchermataRicetta';
@@ -18,6 +19,7 @@ export default function RottaRicetta() {
   const router = useRouter();
   const navigation = useNavigation();
   const stato = statoCorrente();
+  const appCompleta = haAppCompleta(stato);
   const pronta = useRicettaPronta();
   // Analisi anonima (step 4, lotto 2): la pagina della ricetta appena preparata, una volta per apertura.
   const apertaMisurata = useRef(false);
@@ -53,7 +55,7 @@ export default function RottaRicetta() {
     });
   }, [pronta, clientId]);
   const chiudiNotifica = useCallback(() => setNotifica(null), []);
-  if (stato?.codice !== 'J' || !pronta) return <Redirect href="/piano" />;
+  if (!appCompleta || !pronta) return <Redirect href="/piano" />;
   return (
     <SchermataRicetta
       ricetta={pronta.ricetta}

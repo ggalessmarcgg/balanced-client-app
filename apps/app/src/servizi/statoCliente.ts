@@ -1,9 +1,11 @@
-// Lettura dello stato del cliente: una sola richiesta all'avvio (clients per user_id con le tabelle collegate),
-// risultato tenuto in memoria per la sessione e salvato nel portachiavi per ripartire anche senza rete.
+// Lettura dello stato del cliente: una sola richiesta (clients per user_id con le tabelle collegate e il campo calcolato
+// `stato_accesso`), all'avvio e a ogni ritorno in primo piano, mai due insieme; risultato tenuto in memoria per la
+// sessione e salvato nel portachiavi per ripartire anche senza rete.
 import { classificaErrore } from '@/core/accesso/errori';
 import type { DatiAccount } from '@/core/account/account';
 import { datiDaRiga, SELEZIONE_STATO, TABELLA_STATO, type RigaStato } from '@/core/stato/letture';
-import { calcolaStato, type Appuntamento, type StatoCliente } from '@/core/stato/stato';
+import { calcolaStato, type Appuntamento, type CodiceStato, type StatoCliente } from '@/core/stato/stato';
+import { accessoForzato, type SituazioneForzata } from '@/core/stato/sviluppo';
 import { leggi, rimuovi, scrivi } from '@/servizi/archivio';
 import { supabase } from '@/servizi/supabase';
 
@@ -18,6 +20,12 @@ type Cache = { userId: string; riga: RigaStato | null; letto: string };
 
 let inMemoria: StatoCliente | null = null;
 let ultimaCache: Cache | null = null;
+/** Lettura in corso: chi chiede intanto riceve la stessa (mai due letture insieme). */
+let inCorso: Promise<EsitoStato> | null = null;
+/** Cambia a ogni svuotamento: una lettura partita prima dell'uscita non rimette lo stato in memoria. */
+let generazione = 0;
+/** Solo in sviluppo: situazione forzata al posto di quella letta (pagina /sviluppo/situazione). */
+let forzata: SituazioneForzata | null = null;
 
 /** Stato già letto in questa sessione dell'app (null se non ancora letto o dopo l'uscita). */
 export function statoCorrente(): StatoCliente | null {
@@ -27,12 +35,28 @@ export function statoCorrente(): StatoCliente | null {
 export function svuotaStatoInMemoria(): void {
   inMemoria = null;
   ultimaCache = null;
+  generazione += 1;
 }
 
 export async function svuotaCacheStato(): Promise<void> {
-  inMemoria = null;
-  ultimaCache = null;
+  svuotaStatoInMemoria();
   await rimuovi(CHIAVE_CACHE);
+}
+
+/** Solo in sviluppo: forza la situazione delle prossime letture (null la toglie). Nelle versioni per i clienti non fa nulla. */
+export function forzaSituazione(situazione: SituazioneForzata | null): void {
+  if (__DEV__) forzata = situazione;
+}
+
+export function situazioneForzata(): SituazioneForzata | null {
+  return __DEV__ ? forzata : null;
+}
+
+/** Stato dalla riga letta o salvata; in sviluppo con la situazione forzata (la copia salvata resta quella vera). */
+function statoDi(riga: RigaStato | null): StatoCliente {
+  if (!__DEV__ || !forzata) return calcolaStato(datiDaRiga(riga));
+  if (forzata === 'riga_assente' || !riga) return calcolaStato(datiDaRiga(null));
+  return calcolaStato(datiDaRiga({ ...riga, stato_accesso: accessoForzato(forzata, riga.stato_accesso, new Date()) }));
 }
 
 /**
@@ -51,8 +75,8 @@ export function aggiornaAccountInMemoria(modifica: Partial<DatiAccount>, colonne
 
 /**
  * Dopo `confirmed` (step 12): lo stato in memoria diventa G con l'appuntamento appena creato, così la rotta
- * /stato/prenotato mostra la schermata di conferma. G non si salva nel portachiavi: "Torna alla home" rilegge lo
- * stato dal server (che intanto è `booked`), e all'avvio successivo si riparte da F.
+ * /stato/consulenza-confermata mostra la schermata di conferma. G non si salva nel portachiavi: "Torna alla home"
+ * rilegge lo stato dal server (consulenza in programma) e porta all'app completa.
  */
 export function impostaStatoConfermato(appuntamento: Appuntamento): boolean {
   if (!inMemoria || !('profilo' in inMemoria)) return false;
@@ -60,24 +84,24 @@ export function impostaStatoConfermato(appuntamento: Appuntamento): boolean {
   return true;
 }
 
+/**
+ * Copia salvata per questo utente. Le copie di prima della nuova journey (senza `stato_accesso`) non si usano: lo stato
+ * non si ricalcola sul telefono, quindi senza rete vale solo l'ultimo stato ricevuto dal database.
+ */
 async function cacheDi(userId: string): Promise<RigaStato | null | undefined> {
   try {
     const testo = await leggi(CHIAVE_CACHE);
     if (!testo) return undefined;
     const cache = JSON.parse(testo) as Cache;
-    return cache.userId === userId ? cache.riga : undefined;
+    if (cache.userId !== userId) return undefined;
+    return cache.riga === null || cache.riga.stato_accesso ? cache.riga : undefined;
   } catch {
     return undefined;
   }
 }
 
-/**
- * Legge lo stato. `forza` ignora la copia in memoria (ma non la rete: se manca, usa la cache salvata).
- * Senza sessione → nonAutenticato. Errore di rete senza cache → rete. Altro errore → errore.
- */
-export async function leggiStato({ forza = false } = {}): Promise<EsitoStato> {
-  if (inMemoria && !forza) return { tipo: 'ok', stato: inMemoria, daCache: false };
-
+async function leggiDalServer(): Promise<EsitoStato> {
+  const partenza = generazione;
   const { data: sessione, error: erroreSessione } = await supabase.auth.getSession();
   if (erroreSessione) return { tipo: 'errore', messaggio: erroreSessione.message };
   const userId = sessione.session?.user.id;
@@ -88,20 +112,55 @@ export async function leggiStato({ forza = false } = {}): Promise<EsitoStato> {
     const tipo = classificaErrore(error);
     const rete = tipo === 'rete' || error.code === '' || /network|fetch/i.test(error.message);
     if (rete) {
+      // Senza rete: l'ultimo stato ricevuto, così com'è (nessun ricalcolo con l'ora corrente).
       const salvata = await cacheDi(userId);
       if (salvata !== undefined) {
-        ultimaCache = { userId, riga: salvata, letto: new Date().toISOString() };
-        inMemoria = calcolaStato(datiDaRiga(salvata), new Date());
-        return { tipo: 'ok', stato: inMemoria, daCache: true };
+        const stato = statoDi(salvata);
+        if (partenza === generazione) {
+          ultimaCache = { userId, riga: salvata, letto: new Date().toISOString() };
+          inMemoria = stato;
+        }
+        return { tipo: 'ok', stato, daCache: true };
       }
       return { tipo: 'rete' };
     }
     return { tipo: 'errore', messaggio: error.message };
   }
 
-  inMemoria = calcolaStato(datiDaRiga(data), new Date());
-  const cache: Cache = { userId, riga: data, letto: new Date().toISOString() };
-  ultimaCache = cache;
-  scrivi(CHIAVE_CACHE, JSON.stringify(cache)).catch(() => {});
-  return { tipo: 'ok', stato: inMemoria, daCache: false };
+  const stato = statoDi(data);
+  if (partenza === generazione) {
+    inMemoria = stato;
+    const cache: Cache = { userId, riga: data, letto: new Date().toISOString() };
+    ultimaCache = cache;
+    scrivi(CHIAVE_CACHE, JSON.stringify(cache)).catch(() => {});
+  }
+  return { tipo: 'ok', stato, daCache: false };
+}
+
+/**
+ * Legge lo stato. `forza` ignora la copia in memoria (ma non la rete: se manca, usa la cache salvata).
+ * Senza sessione → nonAutenticato. Errore di rete senza cache → rete. Altro errore → errore.
+ * Una sola lettura alla volta: se ce n'è una in corso, si attende quella.
+ */
+export function leggiStato({ forza = false } = {}): Promise<EsitoStato> {
+  if (inMemoria && !forza) return Promise.resolve({ tipo: 'ok', stato: inMemoria, daCache: false });
+  if (!inCorso) {
+    inCorso = leggiDalServer().finally(() => {
+      inCorso = null;
+    });
+  }
+  return inCorso;
+}
+
+/**
+ * Ritorno in primo piano: rilegge lo stato e restituisce il codice nuovo solo se è cambiato (null = nessuna navigazione).
+ * Non parte senza uno stato già letto (login, avvio ancora in corso: ci pensa la lettura di avvio) né sulla schermata
+ * della consulenza appena confermata (G vive solo in memoria: "Torna alla home" rilegge lo stato).
+ */
+export async function rileggiStatoInPrimoPiano(): Promise<CodiceStato | null> {
+  const prima = inMemoria;
+  if (!prima || prima.codice === 'G') return null;
+  const esito = await leggiStato({ forza: true });
+  if (esito.tipo !== 'ok' || inMemoria !== esito.stato) return null;
+  return esito.stato.codice !== prima.codice ? esito.stato.codice : null;
 }

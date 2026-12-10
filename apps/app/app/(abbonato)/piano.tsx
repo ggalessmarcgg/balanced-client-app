@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 
-import type { Profilo } from '@/core/stato/stato';
+import { haAppCompleta, type Profilo } from '@/core/stato/stato';
 import { misura } from '@/servizi/analisi';
 import { useNuovaRevisione } from '@/servizi/memoriaRevisioni';
 import { useNotificheNuove } from '@/servizi/notifiche';
@@ -14,7 +14,7 @@ import { SchermataPiano, type FasePiano } from '@/ui/schermate/SchermataPiano';
 /** Scheda Piano (step 8): il piano corrente dell'abbonato, letto all'apertura e al ritorno in primo piano. Solo per lo stato J. */
 export default function RottaPiano() {
   const stato = statoCorrente();
-  if (stato?.codice !== 'J') return <Redirect href="/" />;
+  if (!haAppCompleta(stato)) return <Redirect href="/" />;
   return <Piano profilo={stato.profilo} />;
 }
 

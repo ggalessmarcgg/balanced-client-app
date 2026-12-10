@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 
-import type { Profilo } from '@/core/stato/stato';
+import { haAppCompleta, type Profilo } from '@/core/stato/stato';
 import { useNotificheNuove } from '@/servizi/notifiche';
 import { statoCorrente } from '@/servizi/statoCliente';
 import { useRevisioni } from '@/servizi/useRevisioni';
@@ -11,7 +11,7 @@ import { SchermataCaricamento, SchermataErroreCaricamento, SchermataSenzaConness
 /** Sezione Revisioni (step 7): card di avanzamento, revisioni Nuove ed elenco delle passate. Solo per l'abbonato (stato J). */
 export default function RottaRevisioni() {
   const stato = statoCorrente();
-  if (stato?.codice !== 'J') return <Redirect href="/" />;
+  if (!haAppCompleta(stato)) return <Redirect href="/" />;
   return <Revisioni profilo={stato.profilo} />;
 }
 

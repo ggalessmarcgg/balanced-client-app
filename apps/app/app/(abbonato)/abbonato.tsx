@@ -5,7 +5,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { andamentoSettimana } from '@/core/diario/andamento';
 import { dataValida } from '@/core/diario/data';
 import { giorniSettimana } from '@/core/diario/settimana';
-import type { Profilo } from '@/core/stato/stato';
+import { haAppCompleta, type Profilo } from '@/core/stato/stato';
 import { useNuovaRevisione } from '@/servizi/memoriaRevisioni';
 import { aggiornaNotifiche, useNotificheNuove } from '@/servizi/notifiche';
 import { aggiornaPiano } from '@/servizi/piano';
@@ -17,13 +17,13 @@ import { SchermataOggi } from '@/ui/schermate/SchermataOggi';
 import { SchermataCaricamento, SchermataErroreCaricamento, SchermataSenzaConnessione } from '@/ui/schermate/SchermateTrasversali';
 
 /**
- * Stato J: app dell'abbonato, pagina Oggi (step 5). La barra di navigazione (e il passaggio tra le schede) è del layout
+ * App completa (abbonato o consulenza in programma), pagina Oggi (step 5). La barra di navigazione (e il passaggio tra le schede) è del layout
  * del gruppo app/(abbonato); Piano, campanella e menu restano segnaposti.
  * `/abbonato?giornata=YYYY-MM-DD` apre direttamente il pannello di quella giornata (per la push del commento, step 6).
  */
 export default function RottaAbbonato() {
   const stato = statoCorrente();
-  if (stato?.codice !== 'J') return <Redirect href="/" />;
+  if (!haAppCompleta(stato)) return <Redirect href="/" />;
   return <Oggi profilo={stato.profilo} />;
 }
 

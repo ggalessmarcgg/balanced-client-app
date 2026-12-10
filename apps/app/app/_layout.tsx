@@ -8,6 +8,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { avviaAnalisi } from '@/servizi/analisi';
 import { avviaAscoltoNotifiche } from '@/servizi/aperturaNotifiche';
 import { avviaMonitoraggio, avvolgiErrorBoundary, avvolgiRadice } from '@/servizi/monitoraggio';
+import { useStatoInPrimoPiano } from '@/servizi/useStatoInPrimoPiano';
 import { SchermataErrore } from '@/ui/schermate/SchermataErrore';
 import { colori, useFontTema } from '@/ui/theme';
 
@@ -48,6 +49,8 @@ function RootLayout() {
   useEffect(() => {
     if (fontPronti || erroreFont) SplashScreen.hideAsync();
   }, [fontPronti, erroreFont]);
+  // Nuova journey: lo stato del cliente si rilegge a ogni ritorno in primo piano, in tutti gli stati.
+  useStatoInPrimoPiano();
   // Notifiche push (step 6): ascolto delle notifiche ricevute e toccate, compresa quella che ha avviato l'app da chiusa.
   useEffect(() => {
     avviaAscoltoNotifiche();
@@ -68,12 +71,13 @@ function RootLayout() {
         <Stack.Screen name="primo-accesso" options={{ contentStyle: { backgroundColor: colori.sfondo.card }, gestureEnabled: false }} />
         {/* Stati del cliente e app dell'abbonato. */}
         <Stack.Screen name="stato/prenotazione" />
-        <Stack.Screen name="stato/prenotato" />
+        <Stack.Screen name="stato/consulenza-confermata" />
         <Stack.Screen name="stato/percorso-non-attivo" />
         <Stack.Screen name="stato/consulenza-non-svolta" />
+        <Stack.Screen name="stato/consulenza-annullata" />
         <Stack.Screen name="stato/percorso-concluso" />
         <Stack.Screen name="stato/account-non-collegato" />
-        {/* Schede dell'abbonato (Oggi, Piano, Revisioni, Account): una sola barra di navigazione persistente nel layout del gruppo. */}
+        {/* Schede dell'app completa (Oggi, Piano, Revisioni, Account): una sola barra di navigazione persistente nel layout del gruppo. */}
         <Stack.Screen name="(abbonato)" />
         <Stack.Screen name="revisione/[id]" options={OPZIONI_PAGINA_INTERNA} />
         {/* Indicazioni del piano e ricetta appena preparata: stesse opzioni delle pagine del menu. */}
@@ -102,6 +106,7 @@ function RootLayout() {
           <Stack.Screen name="sviluppo/prova-accesso" />
           <Stack.Screen name="sviluppo/titoli" />
           <Stack.Screen name="sviluppo/notifiche-prova" />
+          <Stack.Screen name="sviluppo/situazione" />
         </Stack.Protected>
         <Stack.Protected guard={PAGINA_MONITORAGGIO}>
           <Stack.Screen name="sviluppo/monitoraggio" />

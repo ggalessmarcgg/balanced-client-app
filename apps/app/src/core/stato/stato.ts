@@ -1,13 +1,43 @@
-// Smistamento per stato del cliente (mappa dell'app, stati A–L). Funzione pura: riceve le righe lette dal
-// database e l'istante corrente, restituisce lo stato da mostrare. Regole dal censimento dello step 3
-// (~/Desktop/censimenti-app/step3-censimento-accesso.md, §3), identiche alla web app dove la web app decide.
+// Smistamento per stato del cliente (mappa dell'app, stati A–M). Funzione pura: riceve la riga letta dal database e
+// restituisce lo stato da mostrare. Dalla nuova customer journey (10/12/2026) la regola di accesso sta nel database
+// (campo calcolato `stato_accesso` di clients, migrazione 20261210195301_stato_accesso_cliente): qui si traduce soltanto
+// la `situazione` nel codice dello stato. Nessun calcolo su appuntamenti, orari o soglie.
 import { datiAccount, type DatiAccount, type RigaAccount } from '../account/account.ts';
 import { istanteRoma } from './orarioRoma.ts';
 
-/** Valori di clients.status (CHECK clients_status_check). */
-export type StatoClienteDb = 'not_confirmed' | 'booked' | 'subscribed' | 'churned';
 /** Valori di appointments.status (CHECK appointments_status_check). */
 export type StatoAppuntamentoDb = 'scheduled' | 'completed' | 'cancelled' | 'no_show';
+
+/** Valori di `stato_accesso.situazione` → codice dello stato dell'app. Un valore nuovo del database va aggiunto qui. */
+export const CODICE_PER_SITUAZIONE = {
+  abbonato: 'J',
+  consulenza_in_programma: 'F',
+  da_confermare: 'C',
+  da_confermare_orario_passato: 'D',
+  consulenza_svolta: 'H',
+  percorso_concluso: 'K',
+  ex_abbonato: 'K',
+  consulenza_non_svolta: 'I',
+  annullata_tardi: 'I',
+  annullata_con_preavviso: 'M',
+  sconosciuta: 'L',
+} as const;
+export type Situazione = keyof typeof CODICE_PER_SITUAZIONE;
+
+/** Ultima consulenza lunga dentro `stato_accesso` (orari "da orologio" italiani più gli istanti già calcolati). */
+export type ConsulenzaAccesso = {
+  id: string;
+  data: string;
+  ora_inizio: string;
+  ora_fine: string | null;
+  inizio: string;
+  fine: string | null;
+  stato: string;
+  link: string | null;
+  annullata_il: string | null;
+};
+/** Campo calcolato `stato_accesso` di clients, così come arriva (forma verificata da `calcolaStato`). */
+export type StatoAccessoRiga = { situazione: string; app_completa: boolean; consulenza: ConsulenzaAccesso | null; calcolata_il: string };
 
 /** Riga di clients letta per user_id = auth.uid(): le colonne dello smistamento più quelle dell'Account (step 11). */
 export type ClienteRiga = {
@@ -22,16 +52,14 @@ export type ClienteRiga = {
 } & Partial<RigaAccount>;
 /** Slot desiderato in consultation_leads_v2: solo colonne concesse al ruolo authenticated (mai nutritionist_id). */
 export type LeadSlotRiga = { desired_date: string | null; desired_start_time: string | null };
-/** Riga di appointments, già filtrata per client_id (end_time dallo step 12, opzionale per le cache salvate prima). */
-export type AppuntamentoRiga = { id: string; appointment_date: string; start_time: string; end_time?: string | null; status: string; meeting_url: string | null };
 /** Riga di nutritionist_profiles (mai profile_image_url: è in base64); specializzazione e numero d'ordine dallo step 12. */
 export type NutrizionistaRiga = { id: string; full_name: string | null; title: string | null; app_square_photo_url: string | null; expertise?: string | null; registration_number?: string | null };
 
 export type DatiStato = {
   cliente: ClienteRiga | null;
   lead: LeadSlotRiga | null;
-  appuntamenti: AppuntamentoRiga[];
   nutrizionista: NutrizionistaRiga | null;
+  accesso: StatoAccessoRiga | null;
 };
 
 export type Genere = 'female' | 'male' | 'other';
@@ -44,6 +72,7 @@ export type Appuntamento = Slot & { id: string; fine: string | null; stato: Stat
 /**
  * Stati della mappa. A (non autenticato) e B (email non confermata) non nascono dai dati ma dalla sessione
  * e dall'errore di login; E (orario non più disponibile) e G (appena prenotata) sono stati di interfaccia.
+ * F e J hanno l'app completa (`haAppCompleta`); H, I, K, M sono le schermate bloccate della nuova journey.
  */
 export type StatoCliente =
   | { codice: 'A' }
@@ -56,26 +85,40 @@ export type StatoCliente =
   | { codice: 'I'; profilo: Profilo }
   | { codice: 'J'; profilo: Profilo }
   | { codice: 'K'; profilo: Profilo }
-  | { codice: 'L' };
+  | { codice: 'L' }
+  | { codice: 'M'; profilo: Profilo };
 export type CodiceStato = StatoCliente['codice'];
-
-/** Dopo la consulenza: scheduled con inizio + 45 minuti passato (stessa euristica della web app). */
-export const MINUTI_DOPO_INIZIO_CONSULENZA = 45;
-const MINUTO_MS = 60_000;
 
 export const NOMI_STATI: Record<CodiceStato, string> = {
   A: 'Non autenticato',
   B: 'Email non confermata',
   C: 'Consulenza da confermare',
   D: 'Orario passato senza conferma',
-  F: 'Prenotato, prima della consulenza',
+  F: 'Consulenza in programma (app completa, non abbonato)',
   G: 'Appena prenotata',
-  H: 'Dopo la consulenza, non abbonato',
-  I: 'Consulenza non svolta (no-show)',
+  H: 'Consulenza svolta, percorso da attivare',
+  I: 'Consulenza non svolta o annullata tardi',
   J: 'Abbonato',
   K: 'Percorso concluso',
   L: 'Account non collegato',
+  M: 'Consulenza annullata con preavviso',
 };
+
+/** Stati con l'app completa: abbonato oppure non abbonato con la consulenza in programma. */
+export type StatoAppCompleta = Extract<StatoCliente, { codice: 'J' | 'F' }>;
+
+/**
+ * Unica regola "app completa" dell'app (Oggi, Piano, Revisioni, Account con la barra, menu intero, notifiche):
+ * vale per l'abbonato e per chi ha la consulenza in programma, come `stato_accesso.app_completa` nel database.
+ */
+export function haAppCompleta(stato: StatoCliente | null | undefined): stato is StatoAppCompleta {
+  return stato?.codice === 'J' || stato?.codice === 'F';
+}
+
+/** Abbonamento attivo (stato J): contatto diretto della nutrizionista e card dell'abbonamento. Non è "app completa". */
+export function eAbbonato(stato: StatoCliente | null | undefined): stato is Extract<StatoCliente, { codice: 'J' }> {
+  return stato?.codice === 'J';
+}
 
 /** Primo nome dal nome completo (per i saluti "Ciao Giulia,"). */
 export function primoNome(nomeCompleto: string | null | undefined): string {
@@ -117,57 +160,49 @@ function slotDiLead(lead: LeadSlotRiga | null): Slot | null {
   return { data: lead.desired_date, ora: lead.desired_start_time.slice(0, 5), istante };
 }
 
-function appuntamentoDi(riga: AppuntamentoRiga): Appuntamento | null {
-  const istante = istanteRoma(riga.appointment_date, riga.start_time);
-  if (!istante) return null;
-  const stato = riga.status as StatoAppuntamentoDb;
-  if (stato !== 'scheduled' && stato !== 'completed' && stato !== 'cancelled' && stato !== 'no_show') return null;
-  return { id: riga.id, data: riga.appointment_date, ora: riga.start_time.slice(0, 5), fine: riga.end_time ? riga.end_time.slice(0, 5) : null, istante, stato, linkVideochiamata: riga.meeting_url };
+function statoAppuntamento(valore: string): StatoAppuntamentoDb | null {
+  return valore === 'scheduled' || valore === 'completed' || valore === 'cancelled' || valore === 'no_show' ? valore : null;
+}
+
+/** Consulenza di `stato_accesso` nel modello dell'app; null se manca o è fuori formato. */
+export function appuntamentoDaConsulenza(c: ConsulenzaAccesso | null | undefined): Appuntamento | null {
+  if (!c || typeof c.id !== 'string' || typeof c.data !== 'string' || typeof c.ora_inizio !== 'string' || typeof c.stato !== 'string') return null;
+  const stato = statoAppuntamento(c.stato);
+  const istante = typeof c.inizio === 'string' ? new Date(c.inizio) : null;
+  if (!stato || !istante || Number.isNaN(istante.getTime())) return null;
+  return { id: c.id, data: c.data, ora: c.ora_inizio.slice(0, 5), fine: typeof c.ora_fine === 'string' ? c.ora_fine.slice(0, 5) : null, istante, stato, linkVideochiamata: typeof c.link === 'string' ? c.link : null };
+}
+
+/** Situazione dichiarata dal database; assente o non riconosciuta → `sconosciuta`. */
+export function situazioneDi(accesso: StatoAccessoRiga | null | undefined): Situazione {
+  const valore = accesso?.situazione;
+  return typeof valore === 'string' && Object.hasOwn(CODICE_PER_SITUAZIONE, valore) ? (valore as Situazione) : 'sconosciuta';
 }
 
 /**
- * Stato del cliente dai dati letti all'avvio.
- * - riga clients assente (o invisibile per ruolo mancante) → L;
- * - not_confirmed: slot desiderato futuro → C, altrimenti (passato o assente) → D;
- * - booked: come la web app, la fase viene dal più vecchio appuntamento scheduled|completed: completed, oppure
- *   scheduled con inizio + 45 minuti passato → H; altrimenti F con card del primo scheduled futuro;
- *   nessun scheduled|completed: un no_show → I; solo cancellati o nessun appuntamento → F senza card (come oggi);
- * - subscribed → J; churned → K.
+ * Stato del cliente dalla riga letta (o dall'ultima salvata, senza rete): solo traduzione di `stato_accesso.situazione`.
+ * - riga clients assente (o invisibile per ruolo mancante), situazione assente o sconosciuta → L;
+ * - C e D portano lo slot desiderato del lead che serve alla schermata; C senza slot leggibile → D;
+ * - F porta la consulenza in programma (promemoria e link), quando è leggibile.
  */
-export function calcolaStato(dati: DatiStato, adesso: Date): StatoCliente {
+export function calcolaStato(dati: DatiStato): StatoCliente {
   const { cliente } = dati;
   if (!cliente) return { codice: 'L' };
+  const codice = CODICE_PER_SITUAZIONE[situazioneDi(dati.accesso)];
+  if (codice === 'L') return { codice };
   const profilo = profiloDi(cliente, dati.nutrizionista);
-  const ora = adesso.getTime();
-
-  switch (cliente.status as StatoClienteDb) {
-    case 'not_confirmed': {
+  switch (codice) {
+    case 'C': {
       const slot = slotDiLead(dati.lead);
-      if (slot && slot.istante.getTime() > ora) return { codice: 'C', profilo, slot };
-      return { codice: 'D', profilo, slot };
+      return slot ? { codice, profilo, slot } : { codice: 'D', profilo, slot };
     }
-    case 'booked': {
-      const appuntamenti = dati.appuntamenti
-        .map(appuntamentoDi)
-        .filter((a): a is Appuntamento => a !== null)
-        .sort((a, b) => a.istante.getTime() - b.istante.getTime());
-      const attivi = appuntamenti.filter((a) => a.stato === 'scheduled' || a.stato === 'completed');
-      const perFase = attivi[0];
-      if (perFase) {
-        const dopo = perFase.stato === 'completed' || perFase.istante.getTime() + MINUTI_DOPO_INIZIO_CONSULENZA * MINUTO_MS <= ora;
-        if (dopo) return { codice: 'H', profilo };
-        const futuro = attivi.find((a) => a.stato === 'scheduled' && a.istante.getTime() > ora) ?? null;
-        return { codice: 'F', profilo, appuntamento: futuro };
-      }
-      if (appuntamenti.some((a) => a.stato === 'no_show')) return { codice: 'I', profilo };
-      return { codice: 'F', profilo, appuntamento: null };
+    case 'D':
+      return { codice, profilo, slot: slotDiLead(dati.lead) };
+    case 'F': {
+      const appuntamento = appuntamentoDaConsulenza(dati.accesso?.consulenza);
+      return { codice, profilo, appuntamento: appuntamento?.stato === 'scheduled' ? appuntamento : null };
     }
-    case 'subscribed':
-      return { codice: 'J', profilo };
-    case 'churned':
-      return { codice: 'K', profilo };
     default:
-      // Impossibile per il CHECK clients_status_check: trattato come riga non collegata.
-      return { codice: 'L' };
+      return { codice, profilo };
   }
 }

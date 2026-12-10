@@ -2,7 +2,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 
 import type { Notifica } from '@/core/notifiche/notifiche';
-import type { Profilo } from '@/core/stato/stato';
+import { haAppCompleta, type Profilo } from '@/core/stato/stato';
 import { statoCorrente } from '@/servizi/statoCliente';
 import { useNotifiche } from '@/servizi/useNotifiche';
 import { SchermataNotifiche } from '@/ui/schermate/SchermataNotifiche';
@@ -10,7 +10,7 @@ import { SchermataNotifiche } from '@/ui/schermate/SchermataNotifiche';
 /** Menu · 2 · Notifiche (step 11): dalla campanella della barra superiore dell'abbonato. */
 export default function RottaNotifiche() {
   const stato = statoCorrente();
-  if (stato?.codice !== 'J') return <Redirect href="/" />;
+  if (!haAppCompleta(stato)) return <Redirect href="/" />;
   return <Notifiche profilo={stato.profilo} />;
 }
 

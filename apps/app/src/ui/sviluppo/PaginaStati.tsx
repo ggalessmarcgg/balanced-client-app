@@ -10,7 +10,7 @@ import { NotificaBreve } from '@/ui/NotificaBreve';
 import { NotificaInBasso } from '@/ui/schermate/NotificaInBasso';
 import { SchermataAccesso, type VarianteAccesso } from '@/ui/schermate/SchermataAccesso';
 import { SchermataRecupero } from '@/ui/schermate/SchermataRecupero';
-import { SchermataAccountNonCollegato, SchermataConsulenzaNonSvolta, SchermataPercorsoConcluso, SchermataPercorsoNonAttivo } from '@/ui/schermate/SchermateStato';
+import { SchermataAccountNonCollegato, SchermataConsulenzaAnnullata, SchermataConsulenzaNonSvolta, SchermataPercorsoConcluso, SchermataPercorsoNonAttivo } from '@/ui/schermate/SchermateStato';
 import { SchermataErrore } from '@/ui/schermate/SchermataErrore';
 import { SchermataCaricamento, SchermataErroreCaricamento, SchermataSenzaConnessione } from '@/ui/schermate/SchermateTrasversali';
 import { AccountSviluppo } from '@/ui/sviluppo/AccountSviluppo';
@@ -41,9 +41,6 @@ export const STATI_SVILUPPO = [
   ['stati-1-da-confermare', 'C · Stati 1 · Consulenza da confermare (550:3636)'],
   ['stati-1-conferma-caricamento', 'C · "Conferma la consulenza" in caricamento'],
   ['stati-1-errore', 'C · Notifica breve di errore dopo una conferma non riuscita'],
-  ['stati-2-prima', 'F · Stati 2 · Prima della consulenza (550:3694)'],
-  ['stati-2-link-in-arrivo', 'F · Prima della consulenza senza link ("Link in arrivo")'],
-  ['stati-2-senza-appuntamento', 'F · Prenotato senza una visita in programma (solo cancellate)'],
   ['stati-3-orario-passato', 'D · Stati 3 · Orario passato senza conferma (550:3754)'],
   ['stati-3-orario-assente', 'D · Lead senza orario (card senza "Quando")'],
   ['stati-4-scegli', 'Stati 4 · Orario passato · scegli un nuovo orario (556:3756)'],
@@ -55,8 +52,9 @@ export const STATI_SVILUPPO = [
   ['stati-4-errore', 'Pannello scelta orario senza connessione (Riprova)'],
   ['stati-4-molti-orari', 'Pannello scelta orario con molti orari: la griglia scorre, le azioni restano fisse'],
   ['stati-5-confermata', 'G · Stati 5 · Consulenza prenotata (550:3890)'],
-  ['H', 'H · Stati 6 · Percorso non ancora attivo (558:4206)'],
-  ['I', 'I · Stati 12 · Consulenza non svolta (562:4195)'],
+  ['H', 'H · Journey 4 · Consulenza svolta, percorso da attivare (1043:9396)'],
+  ['I', 'I · Journey 6 · Consulenza non svolta o annullata tardi (1043:9532)'],
+  ['M', 'M · Journey 8 · Consulenza annullata con preavviso (1043:9668)'],
   ['J', 'J · Oggi · 1 · Diario da iniziare (444:1103)'],
   ['oggi-2-pasti', 'Oggi · 2 · Diario aperto · Pasti (444:1539)'],
   ['oggi-2-pasti-spuntini', 'Oggi · 2 · Pasti con Spuntini aperto (verifica della tastiera: il campo sta sopra la tastiera)'],
@@ -143,7 +141,7 @@ export const STATI_SVILUPPO = [
   ['revisioni-caricamento', 'Revisioni · sezione in caricamento'],
   ['revisioni-senza-connessione', 'Revisioni · sezione senza connessione, con il pallino sulla barra'],
   ['revisioni-errore', 'Revisioni · sezione con errore di caricamento'],
-  ['K', 'K · Stati 7 · Percorso concluso (558:4260)'],
+  ['K', 'K · Journey 5 · Percorso concluso (1043:9464)'],
   ['L', 'L · Stati 11 · Account non collegato (558:4316)'],
   ['caricamento', "Caricamento all'avvio (senza barra di navigazione)"],
   ['senza-connessione', "Senza connessione all'avvio (senza barra)"],
@@ -322,12 +320,6 @@ export function SchermataSviluppo({ chiave }: { chiave: ChiaveStatoSviluppo }) {
       return <StatiSviluppo scenario="daConfermareCaricamento" />;
     case 'stati-1-errore':
       return <StatiSviluppo scenario="daConfermareErrore" />;
-    case 'stati-2-prima':
-      return <StatiSviluppo scenario="prima" />;
-    case 'stati-2-link-in-arrivo':
-      return <StatiSviluppo scenario="primaLinkInArrivo" />;
-    case 'stati-2-senza-appuntamento':
-      return <StatiSviluppo scenario="primaSenzaAppuntamento" />;
     case 'stati-3-orario-passato':
       return <StatiSviluppo scenario="orarioPassato" />;
     case 'stati-3-orario-assente':
@@ -354,6 +346,8 @@ export function SchermataSviluppo({ chiave }: { chiave: ChiaveStatoSviluppo }) {
       return <SchermataPercorsoNonAttivo profilo={PROFILO} onAccount={nulla} onEsci={nulla} />;
     case 'I':
       return <SchermataConsulenzaNonSvolta profilo={PROFILO} onAccount={nulla} onEsci={nulla} />;
+    case 'M':
+      return <SchermataConsulenzaAnnullata profilo={PROFILO} onAccount={nulla} onEsci={nulla} />;
     case 'J':
       return <OggiSviluppo scenario="daIniziare" />;
     case 'oggi-2-pasti':

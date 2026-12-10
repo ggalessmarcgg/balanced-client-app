@@ -6,13 +6,15 @@ export const ROTTA_PER_STATO = {
   B: '/accesso',
   C: '/stato/prenotazione',
   D: '/stato/prenotazione',
-  F: '/stato/prenotato',
-  G: '/stato/prenotato',
+  // Consulenza in programma: app completa come l'abbonato (nuova journey).
+  F: '/abbonato',
+  G: '/stato/consulenza-confermata',
   H: '/stato/percorso-non-attivo',
   I: '/stato/consulenza-non-svolta',
   J: '/abbonato',
   K: '/stato/percorso-concluso',
   L: '/stato/account-non-collegato',
+  M: '/stato/consulenza-annullata',
 } as const satisfies Record<CodiceStato, string>;
 
 export function rottaPerStato(codice: CodiceStato): (typeof ROTTA_PER_STATO)[CodiceStato] {

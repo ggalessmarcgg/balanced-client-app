@@ -4,6 +4,7 @@ import { useCallback, useEffect } from 'react';
 import { URL_PRIVACY } from '@/core/account/account';
 import { gestoIndietroDisattivato } from '@/core/racconta/flusso';
 import { apriPaginaWeb } from '@/servizi/account';
+import { haAppCompleta } from '@/core/stato/stato';
 import { statoCorrente } from '@/servizi/statoCliente';
 import { misura } from '@/servizi/analisi';
 import { useConsensoAI } from '@/servizi/useConsensoAI';
@@ -21,7 +22,7 @@ const TITOLO_CONSENSO = 'Racconta la tua giornata';
  */
 export default function RottaRacconta() {
   const stato = statoCorrente();
-  if (stato?.codice !== 'J') return <Redirect href="/" />;
+  if (!haAppCompleta(stato)) return <Redirect href="/" />;
   return <Racconta clientId={stato.profilo.clientId} />;
 }
 

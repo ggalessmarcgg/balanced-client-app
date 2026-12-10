@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { calcolaStato, primoNome, type AppuntamentoRiga, type ClienteRiga, type DatiStato } from './stato.ts';
-
-// 19 ottobre 2026, 12:00 a Roma (ora legale, UTC+2).
-const ADESSO = new Date('2026-10-19T10:00:00.000Z');
+import { calcolaStato, CODICE_PER_SITUAZIONE, eAbbonato, haAppCompleta, primoNome, situazioneDi, type ClienteRiga, type ConsulenzaAccesso, type DatiStato, type Situazione, type StatoAccessoRiga } from './stato.ts';
 
 const CLIENTE: ClienteRiga = {
   id: 'c1',
@@ -16,27 +13,68 @@ const CLIENTE: ClienteRiga = {
 };
 const NUTRIZIONISTA = { id: 'n1', full_name: 'Margherita Chiadò', title: 'Dott.ssa', app_square_photo_url: 'https://x/foto.jpg' };
 
-function dati(parziale: Partial<DatiStato> & { status?: string }): DatiStato {
-  const { status, ...resto } = parziale;
-  return {
-    cliente: { ...CLIENTE, status: status ?? CLIENTE.status },
-    lead: null,
-    appuntamenti: [],
-    nutrizionista: NUTRIZIONISTA,
-    ...resto,
-  };
+// Consulenza del 22 ottobre 2026 alle 18:30 a Roma (ora legale, UTC+2), come la restituisce stato_accesso.
+const CONSULENZA: ConsulenzaAccesso = {
+  id: 'a1',
+  data: '2026-10-22',
+  ora_inizio: '18:30:00',
+  ora_fine: '19:30:00',
+  inizio: '2026-10-22T16:30:00+00:00',
+  fine: '2026-10-22T17:30:00+00:00',
+  stato: 'scheduled',
+  link: 'https://meet.example/abc',
+  annullata_il: null,
+};
+
+function accesso(situazione: string, consulenza: ConsulenzaAccesso | null = null): StatoAccessoRiga {
+  return { situazione, app_completa: situazione === 'abbonato' || situazione === 'consulenza_in_programma', consulenza, calcolata_il: '2026-10-19T10:00:00+00:00' };
 }
-function app(status: string, data: string, ora: string, id = 'a'): AppuntamentoRiga {
-  return { id, appointment_date: data, start_time: ora, status, meeting_url: null };
+function dati(situazione: string | null, parziale: Partial<DatiStato> = {}): DatiStato {
+  return { cliente: CLIENTE, lead: null, nutrizionista: NUTRIZIONISTA, accesso: situazione === null ? null : accesso(situazione), ...parziale };
 }
+const LEAD = { desired_date: '2026-10-19', desired_start_time: '12:30:00' };
 
 describe('calcolaStato', () => {
-  it('L: nessuna riga clients', () => {
-    assert.deepEqual(calcolaStato(dati({ cliente: null }), ADESSO), { codice: 'L' });
+  it('ogni situazione del database ha il suo stato (tabella completa)', () => {
+    const attesi: Record<Situazione, string> = {
+      abbonato: 'J',
+      consulenza_in_programma: 'F',
+      da_confermare: 'C',
+      da_confermare_orario_passato: 'D',
+      consulenza_svolta: 'H',
+      percorso_concluso: 'K',
+      ex_abbonato: 'K',
+      consulenza_non_svolta: 'I',
+      annullata_tardi: 'I',
+      annullata_con_preavviso: 'M',
+      sconosciuta: 'L',
+    };
+    assert.deepEqual(CODICE_PER_SITUAZIONE, attesi);
+    for (const [situazione, codice] of Object.entries(attesi)) {
+      assert.equal(calcolaStato(dati(situazione, { lead: LEAD })).codice, codice, situazione);
+    }
+  });
+
+  it('L: nessuna riga clients, anche se arrivasse una situazione', () => {
+    assert.deepEqual(calcolaStato(dati('abbonato', { cliente: null })), { codice: 'L' });
+  });
+
+  it('L: situazione assente (copia salvata prima della regola), sconosciuta o di un tipo inatteso', () => {
+    assert.deepEqual(calcolaStato(dati(null)), { codice: 'L' });
+    assert.deepEqual(calcolaStato(dati('sconosciuta')), { codice: 'L' });
+    assert.deepEqual(calcolaStato(dati('valore_futuro')), { codice: 'L' });
+    assert.equal(situazioneDi({ ...accesso('abbonato'), situazione: 3 as unknown as string }), 'sconosciuta');
+    // Nomi ereditati dagli oggetti non valgono come situazioni.
+    assert.equal(situazioneDi(accesso('toString')), 'sconosciuta');
+  });
+
+  it('lo stato non dipende da clients.status né dall\'ora: decide solo la situazione', () => {
+    assert.equal(calcolaStato(dati('consulenza_svolta', { cliente: { ...CLIENTE, status: 'subscribed' } })).codice, 'H');
+    assert.equal(calcolaStato(dati('abbonato', { cliente: { ...CLIENTE, status: 'booked' } })).codice, 'J');
   });
 
   it('profilo: primo nome, genere, nutrizionista con titolo', () => {
-    const s = calcolaStato(dati({ status: 'subscribed' }), ADESSO);
+    const s = calcolaStato(dati('abbonato'));
     assert.equal(s.codice, 'J');
     if (s.codice !== 'J') return;
     assert.equal(s.profilo.nome, 'Giulia');
@@ -45,26 +83,22 @@ describe('calcolaStato', () => {
     assert.equal(s.profilo.telefono, null);
   });
 
-  it('profilo (step 12): telefono del cliente, specializzazione e numero d\'ordine della nutrizionista; fine del blocco dell\'appuntamento', () => {
+  it('profilo (step 12): telefono del cliente, specializzazione e numero d\'ordine della nutrizionista', () => {
     const s = calcolaStato(
-      dati({
-        status: 'booked',
+      dati('consulenza_svolta', {
         cliente: { ...CLIENTE, phone_number: ' 333 1234567 ' },
         nutrizionista: { ...NUTRIZIONISTA, expertise: 'Biologa nutrizionista', registration_number: 'PLV_A4044' },
-        appuntamenti: [{ ...app('scheduled', '2026-10-22', '18:30:00'), end_time: '19:30:00' }],
       }),
-      ADESSO,
     );
-    assert.equal(s.codice, 'F');
-    if (s.codice !== 'F') return;
+    assert.equal(s.codice, 'H');
+    if (s.codice !== 'H') return;
     assert.equal(s.profilo.telefono, '333 1234567');
     assert.equal(s.profilo.nutrizionista?.specializzazione, 'Biologa nutrizionista');
     assert.equal(s.profilo.nutrizionista?.numeroAlbo, 'PLV_A4044');
-    assert.equal(s.appuntamento?.fine, '19:30');
   });
 
   it('profilo: nome completo e dati dell\'Account dalla stessa riga', () => {
-    const s = calcolaStato(dati({ status: 'subscribed', cliente: { ...CLIENTE, status: 'subscribed', email: 'giulia.rossi@email.it', total_submissions: 142, diary_reminder_enabled: true, diary_reminder_weekend_enabled: false, stripe_customer_id: 'cus_1' } }), ADESSO);
+    const s = calcolaStato(dati('abbonato', { cliente: { ...CLIENTE, status: 'subscribed', email: 'giulia.rossi@email.it', total_submissions: 142, diary_reminder_enabled: true, diary_reminder_weekend_enabled: false, stripe_customer_id: 'cus_1' } }));
     assert.equal(s.codice, 'J');
     if (s.codice !== 'J') return;
     assert.equal(s.profilo.nomeCompleto, 'Giulia Rossi');
@@ -72,81 +106,82 @@ describe('calcolaStato', () => {
   });
 
   it('profilo: nutrizionista ignorata se non è quella di clients.nutritionist_id', () => {
-    const s = calcolaStato(dati({ status: 'subscribed', nutrizionista: { ...NUTRIZIONISTA, id: 'altra' } }), ADESSO);
+    const s = calcolaStato(dati('abbonato', { nutrizionista: { ...NUTRIZIONISTA, id: 'altra' } }));
     assert.equal(s.codice === 'J' && s.profilo.nutrizionista, null);
   });
 
-  it('C: not_confirmed con slot desiderato futuro (ora italiana)', () => {
-    const s = calcolaStato(dati({ status: 'not_confirmed', lead: { desired_date: '2026-10-19', desired_start_time: '12:30:00' } }), ADESSO);
+  it('C: da confermare con lo slot desiderato del lead', () => {
+    const s = calcolaStato(dati('da_confermare', { lead: LEAD }));
     assert.equal(s.codice, 'C');
     if (s.codice === 'C') assert.deepEqual({ data: s.slot.data, ora: s.slot.ora }, { data: '2026-10-19', ora: '12:30' });
   });
 
-  it('D: not_confirmed con slot passato (anche di pochi minuti)', () => {
-    const s = calcolaStato(dati({ status: 'not_confirmed', lead: { desired_date: '2026-10-19', desired_start_time: '11:59:00' } }), ADESSO);
-    assert.equal(s.codice, 'D');
-    if (s.codice === 'D') assert.equal(s.slot?.ora, '11:59');
-  });
-
-  it('D: not_confirmed senza lead o senza slot', () => {
-    assert.equal(calcolaStato(dati({ status: 'not_confirmed', lead: null }), ADESSO).codice, 'D');
-    const s = calcolaStato(dati({ status: 'not_confirmed', lead: { desired_date: null, desired_start_time: null } }), ADESSO);
+  it('C senza slot leggibile → D senza slot (la schermata C ha bisogno dell\'orario)', () => {
+    const s = calcolaStato(dati('da_confermare', { lead: null }));
     assert.equal(s.codice, 'D');
     if (s.codice === 'D') assert.equal(s.slot, null);
   });
 
-  it('F: booked con consulenza futura, card del primo scheduled futuro', () => {
-    const s = calcolaStato(dati({ appuntamenti: [app('scheduled', '2026-10-21', '10:00:00', 'a2'), app('scheduled', '2026-10-20', '09:00:00', 'a1')] }), ADESSO);
+  it('D: orario passato con lo slot del lead, oppure senza lead o senza slot', () => {
+    const s = calcolaStato(dati('da_confermare_orario_passato', { lead: { desired_date: '2026-10-19', desired_start_time: '11:59:00' } }));
+    assert.equal(s.codice, 'D');
+    if (s.codice === 'D') assert.equal(s.slot?.ora, '11:59');
+    const senza = calcolaStato(dati('da_confermare_orario_passato', { lead: { desired_date: null, desired_start_time: null } }));
+    assert.equal(senza.codice === 'D' && senza.slot, null);
+  });
+
+  it('F: consulenza in programma con la consulenza restituita dal database', () => {
+    const s = calcolaStato(dati(null, { accesso: accesso('consulenza_in_programma', CONSULENZA) }));
     assert.equal(s.codice, 'F');
-    if (s.codice === 'F') assert.equal(s.appuntamento?.id, 'a1');
+    if (s.codice !== 'F') return;
+    assert.deepEqual(s.appuntamento, { id: 'a1', data: '2026-10-22', ora: '18:30', fine: '19:30', istante: new Date('2026-10-22T16:30:00.000Z'), stato: 'scheduled', linkVideochiamata: 'https://meet.example/abc' });
   });
 
-  it('F: booked con consulenza iniziata da meno di 45 minuti (fase pre, nessuna card futura)', () => {
-    const s = calcolaStato(dati({ appuntamenti: [app('scheduled', '2026-10-19', '11:30:00')] }), ADESSO);
-    assert.equal(s.codice, 'F');
-    if (s.codice === 'F') assert.equal(s.appuntamento, null);
+  it('F: consulenza assente o fuori formato → app completa senza i dati della consulenza', () => {
+    for (const consulenza of [null, { ...CONSULENZA, inizio: 'ieri' }, { ...CONSULENZA, stato: 'altro' }, { ...CONSULENZA, stato: 'completed' }]) {
+      const s = calcolaStato(dati(null, { accesso: accesso('consulenza_in_programma', consulenza) }));
+      assert.equal(s.codice === 'F' && s.appuntamento, null);
+    }
   });
 
-  it('H: booked con scheduled iniziato da 45 minuti esatti', () => {
-    assert.equal(calcolaStato(dati({ appuntamenti: [app('scheduled', '2026-10-19', '11:15:00')] }), ADESSO).codice, 'H');
+  it('F: consulenza senza link e senza fine', () => {
+    const s = calcolaStato(dati(null, { accesso: accesso('consulenza_in_programma', { ...CONSULENZA, link: null, ora_fine: null }) }));
+    assert.equal(s.codice === 'F' && s.appuntamento?.linkVideochiamata, null);
+    assert.equal(s.codice === 'F' && s.appuntamento?.fine, null);
   });
 
-  it('H: booked con completed', () => {
-    assert.equal(calcolaStato(dati({ appuntamenti: [app('completed', '2026-07-23', '16:00:00')] }), ADESSO).codice, 'H');
+  it('H, I, K, M: solo il profilo (la consulenza non entra nello stato)', () => {
+    for (const situazione of ['consulenza_svolta', 'consulenza_non_svolta', 'annullata_tardi', 'percorso_concluso', 'ex_abbonato', 'annullata_con_preavviso']) {
+      const s = calcolaStato(dati(null, { accesso: accesso(situazione, { ...CONSULENZA, stato: 'cancelled' }) }));
+      assert.deepEqual(Object.keys(s).sort(), ['codice', 'profilo'], situazione);
+    }
+  });
+});
+
+describe('haAppCompleta ed eAbbonato', () => {
+  it('app completa: abbonato e consulenza in programma, nessun altro stato', () => {
+    const completi = Object.keys(CODICE_PER_SITUAZIONE).filter((s) => haAppCompleta(calcolaStato(dati(s, { lead: LEAD }))));
+    assert.deepEqual(completi, ['abbonato', 'consulenza_in_programma']);
+    assert.equal(haAppCompleta(null), false);
+    assert.equal(haAppCompleta({ codice: 'A' }), false);
   });
 
-  it('H: più appuntamenti, la fase viene dal più vecchio scheduled|completed anche se ce n è uno futuro', () => {
-    const s = calcolaStato(dati({ appuntamenti: [app('scheduled', '2026-11-02', '10:00:00', 'futuro'), app('completed', '2026-09-01', '10:00:00', 'vecchio')] }), ADESSO);
-    assert.equal(s.codice, 'H');
+  it('la regola dell\'app coincide con app_completa del database per ogni situazione', () => {
+    for (const situazione of Object.keys(CODICE_PER_SITUAZIONE)) {
+      assert.equal(haAppCompleta(calcolaStato(dati(situazione, { lead: LEAD }))), accesso(situazione).app_completa, situazione);
+    }
   });
 
-  it('I: booked con solo no_show', () => {
-    assert.equal(calcolaStato(dati({ appuntamenti: [app('no_show', '2026-09-01', '10:00:00')] }), ADESSO).codice, 'I');
+  it('G (consulenza appena confermata) non ha l\'app completa finché "Torna alla home" non rilegge lo stato', () => {
+    const f = calcolaStato(dati(null, { accesso: accesso('consulenza_in_programma', CONSULENZA) }));
+    if (f.codice !== 'F' || !f.appuntamento) return assert.fail('atteso F con la consulenza');
+    assert.equal(haAppCompleta({ codice: 'G', profilo: f.profilo, appuntamento: f.appuntamento }), false);
   });
 
-  it('I: no_show più un cancellato resta I; no_show più uno scheduled futuro è F', () => {
-    assert.equal(calcolaStato(dati({ appuntamenti: [app('no_show', '2026-09-01', '10:00:00', 'a'), app('cancelled', '2026-09-08', '10:00:00', 'b')] }), ADESSO).codice, 'I');
-    assert.equal(calcolaStato(dati({ appuntamenti: [app('no_show', '2026-09-01', '10:00:00', 'a'), app('scheduled', '2026-11-08', '10:00:00', 'b')] }), ADESSO).codice, 'F');
-  });
-
-  it('F senza card: booked con sole consulenze cancellate o senza appuntamenti (come oggi)', () => {
-    const s1 = calcolaStato(dati({ appuntamenti: [app('cancelled', '2026-09-01', '10:00:00')] }), ADESSO);
-    assert.equal(s1.codice, 'F');
-    if (s1.codice === 'F') assert.equal(s1.appuntamento, null);
-    assert.equal(calcolaStato(dati({ appuntamenti: [] }), ADESSO).codice, 'F');
-  });
-
-  it('J e K', () => {
-    assert.equal(calcolaStato(dati({ status: 'subscribed' }), ADESSO).codice, 'J');
-    assert.equal(calcolaStato(dati({ status: 'churned' }), ADESSO).codice, 'K');
-  });
-
-  it('stato sconosciuto (impossibile per il CHECK) → L', () => {
-    assert.equal(calcolaStato(dati({ status: 'altro' }), ADESSO).codice, 'L');
-  });
-
-  it('appuntamenti con data non valida vengono ignorati', () => {
-    assert.equal(calcolaStato(dati({ appuntamenti: [app('completed', 'ieri', '10:00:00')] }), ADESSO).codice, 'F');
+  it('abbonato: solo J (contatto diretto e abbonamento), non chi ha la consulenza in programma', () => {
+    assert.equal(eAbbonato(calcolaStato(dati('abbonato'))), true);
+    assert.equal(eAbbonato(calcolaStato(dati('consulenza_in_programma'))), false);
+    assert.equal(eAbbonato(null), false);
   });
 });
 

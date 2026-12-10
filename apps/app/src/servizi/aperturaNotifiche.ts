@@ -7,6 +7,7 @@ import { PERCORSO_PER_VOCE } from '@/core/navigazione/voci';
 import { contaMontaggio, gruppoMontato } from '@/core/notifiche/montaggio';
 import { destinazioneDaDati, leggiDatiPush, rottaDestinazione, type DestinazionePush } from '@/core/notifiche/push';
 import { tipoNotifica } from '@/core/analisi/eventi';
+import { haAppCompleta } from '@/core/stato/stato';
 import { misura } from '@/servizi/analisi';
 import { leggiGiornata } from '@/servizi/diario';
 import { memoriaDiario } from '@/servizi/memoriaDiario';
@@ -90,7 +91,7 @@ function gestisciRisposta(r: RispostaNotifica): void {
   if (!d) return;
   // Analisi anonima (step 4, lotto 2): il tipo della notifica toccata (mai il riferimento).
   misura('notifica_aperta', { tipo: tipoNotifica(dati.tipo), origine: 'sistema' });
-  if (abbonatoMontato() && statoCorrente()?.codice === 'J') void apriDestinazione(d, dati.notificaId);
+  if (abbonatoMontato() && haAppCompleta(statoCorrente())) void apriDestinazione(d, dati.notificaId);
   else inAttesa = { destinazione: d, notificaId: dati.notificaId };
 }
 
@@ -104,7 +105,7 @@ export function avviaAscoltoNotifiche(): void {
   ascoltaRicevute(() => {
     aggiornaNotifiche();
     const stato = statoCorrente();
-    if (stato?.codice === 'J') aggiornaStatoRevisioni(stato.profilo.clientId);
+    if (haAppCompleta(stato)) aggiornaStatoRevisioni(stato.profilo.clientId);
   });
   ascoltaRisposte(gestisciRisposta);
   ultimaRisposta().then((r) => {
@@ -121,7 +122,7 @@ export function avviaAscoltoNotifiche(): void {
 export function segnalaAbbonatoMontato(montato: boolean): void {
   layoutMontati = contaMontaggio(layoutMontati, montato);
   annota(`layout dell'abbonato ${montato ? 'montato' : 'smontato'}: istanze ${layoutMontati}${inAttesa ? `, in attesa ${inAttesa.destinazione.tipo}` : ''}`);
-  if (!montato || !inAttesa || statoCorrente()?.codice !== 'J') return;
+  if (!montato || !inAttesa || !haAppCompleta(statoCorrente())) return;
   const a = inAttesa;
   inAttesa = null;
   annota(`abbonato montato: apro la destinazione in attesa (${a.destinazione.tipo})`);

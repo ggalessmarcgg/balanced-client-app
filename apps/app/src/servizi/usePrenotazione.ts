@@ -110,7 +110,7 @@ export function usePrenotazione(statoCliente: StatoPrenotazione): Prenotazione {
         // Schermata G, poi le due email della web app in sottofondo (una sola volta per appuntamento).
         impostaStatoConfermato(esito.appuntamento);
         inviaEmailConferma(esito.appuntamento.id);
-        router.replace('/stato/prenotato');
+        router.replace('/stato/consulenza-confermata');
         return;
       case 'giaConfermata':
       case 'statoNonValido':

@@ -1,6 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 
+import { haAppCompleta } from '@/core/stato/stato';
 import { statoCorrente } from '@/servizi/statoCliente';
 import { useRiepilogo } from '@/servizi/useRiepilogo';
 import { SchermataRiepilogo } from '@/ui/schermate/SchermataRiepilogo';
@@ -11,7 +12,7 @@ import { SchermataRiepilogo } from '@/ui/schermate/SchermataRiepilogo';
  */
 export default function RottaRiepilogo() {
   const stato = statoCorrente();
-  if (stato?.codice !== 'J') return <Redirect href="/" />;
+  if (!haAppCompleta(stato)) return <Redirect href="/" />;
   return <Riepilogo />;
 }
 
