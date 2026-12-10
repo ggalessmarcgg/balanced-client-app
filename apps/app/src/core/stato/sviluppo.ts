@@ -1,0 +1,33 @@
+// Solo per le versioni di sviluppo: situazione forzata al posto di quella letta dal database, per vedere ogni stato sul
+// simulatore senza scrivere dati. La riga del cliente resta quella vera; cambia solo il campo `stato_accesso`.
+import { CODICE_PER_SITUAZIONE, type Situazione, type StatoAccessoRiga } from './stato.ts';
+
+/** `riga_assente` simula l'account senza riga in clients (stato L). */
+export type SituazioneForzata = Situazione | 'riga_assente';
+
+export const SITUAZIONI_FORZABILI: SituazioneForzata[] = [...(Object.keys(CODICE_PER_SITUAZIONE) as Situazione[]), 'riga_assente'];
+
+const GIORNO_MS = 86_400_000;
+
+/**
+ * `stato_accesso` con la situazione forzata. Per la consulenza in programma senza una consulenza vera se ne aggiunge
+ * una finta, domani alla stessa ora (solo in memoria), così le schermate hanno una data da mostrare.
+ */
+export function accessoForzato(situazione: Situazione, letto: StatoAccessoRiga | null | undefined, adesso: Date): StatoAccessoRiga {
+  const consulenza = letto?.consulenza ?? null;
+  if (situazione !== 'consulenza_in_programma') {
+    return { situazione, app_completa: situazione === 'abbonato', consulenza, calcolata_il: adesso.toISOString() };
+  }
+  const inizio = new Date(adesso.getTime() + GIORNO_MS);
+  const fine = new Date(inizio.getTime() + GIORNO_MS / 24);
+  const ora = (d: Date) => `${d.toISOString().slice(11, 16)}:00`;
+  return {
+    situazione,
+    app_completa: true,
+    consulenza:
+      consulenza?.stato === 'scheduled'
+        ? consulenza
+        : { id: 'consulenza-di-sviluppo', data: inizio.toISOString().slice(0, 10), ora_inizio: ora(inizio), ora_fine: ora(fine), inizio: inizio.toISOString(), fine: fine.toISOString(), stato: 'scheduled', link: null, annullata_il: null },
+    calcolata_il: adesso.toISOString(),
+  };
+}
