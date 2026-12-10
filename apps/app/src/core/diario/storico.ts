@@ -55,6 +55,17 @@ export function mesiStorico(primoDiario: string | null, oggi: string): Mese[] {
 }
 
 /**
+ * Primo diario dopo la condivisione di una giornata. Se l'app non l'ha ancora letto (undefined) resta sconosciuto: lo
+ * storico lo leggerà dal database alla prima apertura. Impostarlo qui alla data condivisa faceva sparire dallo storico
+ * i mesi precedenti quando si condivideva prima di aprirlo. Si imposta solo se l'app sa già che il cliente non aveva
+ * diari (null), oppure se la giornata condivisa precede il primo diario noto.
+ */
+export function primoDiarioDopoCondivisione(noto: string | null | undefined, dataCondivisa: string): string | null | undefined {
+  if (noto === undefined) return undefined;
+  return noto === null || dataCondivisa < noto ? dataCondivisa : noto;
+}
+
+/**
  * Per il mese corrente: la parte del mese che precede la settimana corrente (già in cache dalla pagina Oggi), da
  * leggere a parte; null se la settimana corrente comincia nel mese o prima (nulla da leggere).
  */

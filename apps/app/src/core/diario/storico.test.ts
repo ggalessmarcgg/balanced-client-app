@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { etichettaCondivise, etichettaMese, giorniMese, intervalloMese, intervalloMeseFuoriSettimana, meseSuccessivo, mesiStorico, settimaneDelMese } from './storico.ts';
+import { etichettaCondivise, etichettaMese, giorniMese, intervalloMese, intervalloMeseFuoriSettimana, meseSuccessivo, mesiStorico, primoDiarioDopoCondivisione, settimaneDelMese } from './storico.ts';
 
 describe('mesi dello storico', () => {
   it('dal mese corrente indietro fino al mese del primo diario', () => {
@@ -75,5 +75,26 @@ describe('giorni del mese', () => {
     assert.equal(etichettaCondivise(0), 'Nessuna giornata condivisa');
     assert.equal(etichettaCondivise(1), '1 giornata condivisa');
     assert.equal(etichettaCondivise(6), '6 giornate condivise');
+  });
+});
+
+describe('primo diario dopo una condivisione', () => {
+  const OGGI = '2026-12-10';
+
+  it('condivisione prima di aprire lo storico: il primo diario resta sconosciuto e lo storico lo legge dal database', () => {
+    const dopo = primoDiarioDopoCondivisione(undefined, OGGI);
+    assert.equal(dopo, undefined);
+    // Lo storico, letto il vero primo diario (marzo), mostra tutti i mesi: con la data di oggi ne avrebbe mostrato uno solo.
+    assert.equal(mesiStorico('2026-03-02', OGGI).length, 10);
+    assert.deepEqual(mesiStorico(OGGI, OGGI), ['2026-12']);
+  });
+
+  it('l\'app sa già che il cliente non aveva diari: il primo diario è la giornata condivisa', () => {
+    assert.equal(primoDiarioDopoCondivisione(null, OGGI), OGGI);
+  });
+
+  it('primo diario già noto: resta quello, salvo una giornata condivisa che lo precede', () => {
+    assert.equal(primoDiarioDopoCondivisione('2026-03-02', OGGI), '2026-03-02');
+    assert.equal(primoDiarioDopoCondivisione('2026-12-11', OGGI), OGGI);
   });
 });

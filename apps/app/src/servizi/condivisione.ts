@@ -3,6 +3,7 @@
 // rileggere (oggi diventa un giorno condiviso della settimana) e si rilegge solo lo stato leggero delle revisioni.
 import { blocchiCompilati, type ModoDiario } from '@/core/analisi/eventi';
 import type { RigaSettimana } from '@/core/diario/letture';
+import { primoDiarioDopoCondivisione } from '@/core/diario/storico';
 import { misura } from '@/servizi/analisi';
 import { condividiDiario, type EsitoScrittura } from '@/servizi/diario';
 import { accodaScrittura, aggiornaMemoria, memoriaDiario, persistiMemoria } from '@/servizi/memoriaDiario';
@@ -44,7 +45,7 @@ export function condividiOggi(modo: ModoDiario): Promise<EsitoScrittura | null> 
       aggiornaMemoria({
         settimana: [...m.settimana.filter((r) => r.submission_date !== dopo.data), rigaOggi].sort((a, b) => (a.submission_date < b.submission_date ? -1 : 1)),
         giornate,
-        primoDiario: m.primoDiario ?? dopo.data,
+        primoDiario: primoDiarioDopoCondivisione(m.primoDiario, dopo.data),
       });
       persistiMemoria();
       // Il trigger del diario ha fatto avanzare (o sbloccato) la revisione: si rilegge solo lo stato leggero.
