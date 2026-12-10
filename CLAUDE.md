@@ -317,13 +317,49 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - **Barra di navigazione**: al cambio di voce l'evidenza scorre e i colori si
   dissolvono in 300 ms ease-out (`TRANSIZIONI.tacchetteMs`, come le tacchette del
   diario); con "Riduci movimento" l'evidenza salta e resta una dissolvenza breve.
-- Smistamento: una sola lettura all'avvio (`clients` per `user_id` con lead,
-  appuntamenti e nutrizionista incorporati, colonne esplicite in
-  `src/core/stato/letture.ts`) → `calcolaStato` (`src/core/stato/stato.ts`,
-  stati A–L, orari in Europe/Rome senza dipendenze) → rotta in
+- Smistamento: una sola lettura (`clients` per `user_id` con lead, nutrizionista e il campo calcolato
+  `stato_accesso`, colonne esplicite in `src/core/stato/letture.ts`) → `calcolaStato` (`src/core/stato/stato.ts`,
+  stati A–M: dal 10/12/2026 traduce soltanto `stato_accesso.situazione`, vedi «Nuova customer journey») → rotta in
   `src/servizi/rotte.ts`. Mai `select *`, mai `nutritionist_id` dal lead.
 - Account di prova: tabella in `docs/account-prova.md` (senza password); le
   scritture le applica la chat di progetto.
+
+## Nuova customer journey · Fase 1, lotto 1 (10/12/2026): regola di accesso e stati
+
+- Riferimenti: censimento `~/Desktop/censimenti-app/censimento-fase1-accesso-stati.md`; migrazioni
+  `supabase/migrations/20261210195215_consulenze_momento_annullamento.sql` (`appointments.cancelled_at`) e
+  `20261210195301_stato_accesso_cliente.sql` (funzione `public.stato_accesso(clients)`), applicate dalla chat di progetto.
+- **La regola di accesso sta nel database, in un solo punto.** `stato_accesso` è un campo calcolato di PostgREST: si legge
+  nella stessa select su `clients` (`SELEZIONE_STATO`) e restituisce `{ situazione, app_completa, consulenza, calcolata_il }`.
+  L'app non calcola nulla su appuntamenti, orari o soglie (paracadute 24 ore, blocco 30 giorni, preavviso 24 ore sono
+  costanti della funzione SQL): `calcolaStato` traduce la situazione con `CODICE_PER_SITUAZIONE` (`abbonato` → J,
+  `consulenza_in_programma` → F, `da_confermare` → C, `da_confermare_orario_passato` → D, `consulenza_svolta` → H,
+  `percorso_concluso` ed `ex_abbonato` → K, `consulenza_non_svolta` e `annullata_tardi` → I, `annullata_con_preavviso` → M,
+  `sconosciuta`, valore non riconosciuto o riga assente → L). Una situazione nuova nel database va aggiunta lì (e al test).
+  Lo stesso campo lo legge il server degli agenti (`balanced-client-agents/src/shared/identita.js`).
+- **Unica regola "app completa"**: `haAppCompleta(stato)` in `src/core/stato/stato.ts` (J oppure F). La usano le dieci
+  rotte riservate, la barra di navigazione (`app/(abbonato)/_layout.tsx`), il menu e `aperturaNotifiche.ts`. Mai più
+  `codice === 'J'` per decidere l'accesso. `eAbbonato(stato)` (solo J) resta per ciò che dipende dall'abbonamento:
+  contatto diretto della nutrizionista e card dell'abbonamento dell'Account (per F: "Non attivo" senza chiamare
+  `get-client-subscription`, statistiche vere, barra come l'abbonato).
+- **F = consulenza in programma, app completa** (rotta `/abbonato`); porta `appuntamento` dalla consulenza di
+  `stato_accesso` (per il promemoria del lotto 2). G resta in memoria dopo la conferma nell'app (rotta
+  `/stato/consulenza-confermata`): "Torna alla home" rilegge lo stato e porta all'app completa.
+- **Stato riletto a ogni ritorno in primo piano, in tutti gli stati**: `useStatoInPrimoPiano` nel layout radice →
+  `rileggiStatoInPrimoPiano` (`src/servizi/statoCliente.ts`). Una sola lettura alla volta (`leggiStato` condivide quella
+  in corso); se il codice cambia si chiudono le pagine sopra e si va alla rotta dello stato nuovo, altrimenti nessuna
+  navigazione. Non parte senza uno stato già letto, né in G; durante il carosello aggiorna lo stato senza navigare.
+- **Senza rete** vale l'ultimo stato ricevuto così com'è (la riga salvata in `balanced.stato` contiene `stato_accesso`):
+  nessun ricalcolo con l'ora corrente. Le copie salvate prima del 10/12/2026 (senza `stato_accesso`) non si usano.
+- **Schermate bloccate** (Figma, sezione "13 · Nuova journey · Stati e riprenotazione"; `src/ui/schermate/SchermateStato.tsx`
+  su `SchermataStatoSupporto`): H Journey 4 `1043:9396`, K Journey 5 `1043:9464`, I Journey 6 `1043:9532`, M Journey 8
+  `1043:9668` (rotta `/stato/consulenza-annullata`). In fondo solo "Esci"; i pulsanti "Riprenota la consulenza" e "Scegli
+  un nuovo orario" arrivano con la Fase 4. **Regola degli store: in questi stati nessun riferimento al pagamento.**
+- **Storico**: alla condivisione il primo diario si imposta solo se l'app sa già che il cliente non ne aveva
+  (`primoDiarioDopoCondivisione` in `src/core/diario/storico.ts`); se è ancora sconosciuto lo storico lo legge dal database.
+- Sviluppo: `/sviluppo/situazione` (solo `__DEV__`) forza la situazione dell'account in sessione (`forzaSituazione`, anche
+  `riga_assente` per L) senza scrivere dati: vale per le riletture in primo piano, sparisce al riavvio. Pagina degli
+  stati: `/sviluppo/stati?stato=H|I|K|M|L`.
 
 ## Diario (step 5, lotto 1)
 
@@ -451,8 +487,9 @@ npx expo install --fix                   # riallinea versioni alla SDK
   nessun orario; "Conferma orario" / "Annulla" e "Chiudi" nel `piede` fisso del `PannelloDalBasso` con `distanzaPiede`
   0, sempre visibili come nel diario, il foglio si apre alto quanto il contenuto e con molti orari scorre solo la
   griglia, decisione del 22/10/2026) e `src/ui/appuntamenti/CardAppuntamento.tsx` (contenuto della card condiviso con Appuntamenti);
-  schermate `SchermataPrenotazione` (C e D), `SchermataPrenotato` (F), `SchermataConsulenzaConfermata` (G); rotte
-  `app/stato/prenotazione.tsx` e `app/stato/prenotato.tsx`. Il menu (`app/menu.tsx`) negli stati C, D, F, G ha la sola
+  schermate `SchermataPrenotazione` (C e D), `SchermataConsulenzaConfermata` (G); rotte `app/stato/prenotazione.tsx` e
+  `app/stato/consulenza-confermata.tsx` (`SchermataPrenotato` e la rotta `/stato/prenotato` di F sono state rimosse il
+  10/12/2026: F ha l'app completa). Il menu (`app/menu.tsx`) negli stati C, D, G ha la sola
   voce "La tua nutrizionista" oltre a "Esci".
 - Regole (censimento `~/Desktop/censimenti-app/step12-censimento-stati.md`): nessuna logica di prenotazione nuova,
   nessuna scrittura diretta dell'app (scrive solo la funzione del database); orari letti all'apertura del pannello,
