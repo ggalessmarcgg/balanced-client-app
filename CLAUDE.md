@@ -397,6 +397,28 @@ npx expo install --fix                   # riallinea versioni alla SDK
   Modificare un file con l'app aperta fa ripartire i moduli (Fast Refresh) e toglie la forzatura. Confronti in
   `~/Desktop/censimenti-app/journey-fase1-lotto2/`.
 
+## Nuova customer journey · Fase 2 (11/12/2026): giornate condivise fuori dal percorso
+
+- Migrazione `supabase/migrations/20261210224233_diari_fuori_percorso.sql` (applicata dalla chat di progetto; il file è
+  identico agli statements registrati, verificato con l'impronta md5): `daily_submissions.status` ha il terzo valore
+  `outside_path`. Alla condivisione il database registra così la giornata di chi non è nel percorso
+  (`stato_accesso.diario_nel_percorso` falso, cioè non abbonato) e resta tale per sempre; non entra in revisioni, code o
+  CRM; `clients.total_submissions` la conta; il cliente può modificarne i pasti.
+- **Un solo punto dice "questa giornata è condivisa"**: `giornataCondivisa(status)` in `src/core/diario/letture.ts`
+  (`submitted` oppure `outside_path`; `STATI_CONDIVISA` per i filtri delle scritture, `fuoriPercorso` per il solo
+  `outside_path`). Mai confronti diretti con `'submitted'`: lo usano Card settimana, storico, andamento, pannello della
+  giornata, `rigaNota` e la riga di oggi (`rigaDaServer` in `src/core/diario/bozza.ts`, che riconosce anche la
+  condivisione automatica delle 23:50).
+- **L'app chiede sempre `submitted`**; le scritture di condivisione rileggono `id,status` e la riga può tornare
+  `outside_path`: si mostra condivisa (`dopoCondivisione` / `rigaGiaCondivisa` con lo stato del server, campo facoltativo
+  `stato` della riga condivisa; vale anche quando l'aggiornamento tocca 0 righe e si rilegge). La modifica dei pasti di
+  una giornata condivisa filtra su `STATI_CONDIVISA` (`salvaGiornata`).
+- **Aspetto**: una giornata `outside_path` è una condivisa non ancora valutata (cerchio bianco), senza etichette:
+  `valutazioneGiornata` (`src/core/diario/valutazione.ts`) dà sempre "in attesa", qualunque sia `review_status`, quindi
+  non fa comparire la legenda dei colori (Tutorial 7).
+- **Sul simulatore non si condividono giornate**, nemmeno con l'account di prova. Pagina di sviluppo:
+  `/sviluppo/stati?stato=journey-fuori-percorso`; esiti in `~/Desktop/censimenti-app/journey-fase2-fuori-percorso/`.
+
 ## Diario (step 5, lotto 1)
 
 - Logica pura in `src/core/diario/` (`data.ts` date in Europe/Rome, `modello.ts` formati dei campi,
