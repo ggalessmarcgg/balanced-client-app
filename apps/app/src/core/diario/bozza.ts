@@ -1,15 +1,17 @@
 // Macchina a stati del diario di oggi: copia locale, bozza sul server e condivisione. Funzioni pure: ricevono lo
 // stato e decidono quale scrittura fare (nessuna, inserimento, modifica) e come aggiornare la cache dopo l'esito.
 // Regole (step 5): mai una bozza vuota; i salvataggi della bozza non includono status; la condivisione è una sola
-// modifica che porta status a submitted e scrive submitted_at, solo se la riga è ancora draft; mai una seconda
+// modifica che porta status a submitted e scrive submitted_at, solo se la riga è ancora draft (per chi non è nel
+// percorso il database la registra outside_path: per l'app è condivisa allo stesso modo); mai una seconda
 // condivisione; mai riscrivere una riga già condivisa (invio automatico o altro dispositivo).
-import { campiDaSalvare, haContenuto, stessiCampi, type CampiDiarioDb, type Diario } from './modello.ts';
+import { giornataCondivisa, statoRiga, type StatoRigaDb } from './letture.ts';
+import { campiDaSalvare, diarioDaCampi, haContenuto, stessiCampi, type CampiDiarioDb, type Diario } from './modello.ts';
 
 /** Stato della riga di oggi come lo conosce l'app. */
 export type StatoRiga =
   | { tipo: 'assente' }
   | { tipo: 'bozza'; id: string; salvato: CampiDiarioDb }
-  | { tipo: 'condiviso'; id: string; condivisoAlle: string | null };
+  | { tipo: 'condiviso'; id: string; condivisoAlle: string | null; /** Stato sul server, quando è noto: submitted oppure outside_path (fuori dal percorso). */ stato?: StatoRigaDb };
 
 /** Copia locale del diario di oggi (persistita sul telefono finché il server non conferma). */
 export type DiarioLocale = {
@@ -118,13 +120,31 @@ export function dopoSalvataggio(locale: DiarioLocale, id: string, campi: CampiDi
 }
 
 /** Dopo una condivisione riuscita. */
-export function dopoCondivisione(locale: DiarioLocale, id: string, condivisoAlle: string): DiarioLocale {
-  return { ...locale, riga: { tipo: 'condiviso', id, condivisoAlle }, inAttesa: false, errore: null };
+export function dopoCondivisione(locale: DiarioLocale, id: string, condivisoAlle: string, statoServer?: string | null): DiarioLocale {
+  return { ...locale, riga: rigaCondivisa(id, condivisoAlle, statoServer), inAttesa: false, errore: null };
+}
+
+/**
+ * La riga di oggi come la conosce l'app, da quella letta sul server: condivisa se lo stato è submitted oppure
+ * outside_path (così si riconosce anche la condivisione automatica delle 23:50 di chi non è nel percorso), altrimenti bozza.
+ */
+export function rigaDaServer(riga: CampiDiarioDb & { id: string; status: string; submitted_at: string | null }): StatoRiga {
+  if (giornataCondivisa(riga.status)) return rigaCondivisa(riga.id, riga.submitted_at, riga.status);
+  return { tipo: 'bozza', id: riga.id, salvato: campiDaSalvare(diarioDaCampi(riga)) };
+}
+
+/**
+ * Dopo una scrittura di condivisione il server restituisce lo stato della riga: 'submitted' oppure 'outside_path'
+ * (il database la registra fuori dal percorso per chi non è abbonato). In entrambi i casi la giornata è condivisa.
+ */
+function rigaCondivisa(id: string, condivisoAlle: string | null, statoServer?: string | null): StatoRiga {
+  const riga: StatoRiga = { tipo: 'condiviso', id, condivisoAlle };
+  return statoServer && giornataCondivisa(statoServer) ? { ...riga, stato: statoRiga(statoServer) } : riga;
 }
 
 /** Il server dice che la riga è già condivisa (invio automatico o altro dispositivo): si mostra lo stato condiviso, niente da riscrivere. */
-export function rigaGiaCondivisa(locale: DiarioLocale, id: string, condivisoAlle: string | null, campi: Partial<Diario> | null): DiarioLocale {
-  return { ...locale, diario: campi ? { ...locale.diario, ...campi } : locale.diario, riga: { tipo: 'condiviso', id, condivisoAlle }, inAttesa: false, errore: null };
+export function rigaGiaCondivisa(locale: DiarioLocale, id: string, condivisoAlle: string | null, campi: Partial<Diario> | null, statoServer?: string | null): DiarioLocale {
+  return { ...locale, diario: campi ? { ...locale.diario, ...campi } : locale.diario, riga: rigaCondivisa(id, condivisoAlle, statoServer), inAttesa: false, errore: null };
 }
 
 /** Scrittura fallita: la copia locale resta in attesa, con l'errore visibile; si ritenta al ritorno della rete o su richiesta. */

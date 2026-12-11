@@ -121,3 +121,21 @@ describe('regola di comparsa (Figma Andamento · 2, 479:2100)', () => {
     assert.equal(lunedi.categorie.energia[0]?.data, '2026-10-12');
   });
 });
+
+describe('andamento con giornate condivise fuori dal percorso (outside_path)', () => {
+  it('i valori di una giornata outside_path contano come quelli di una condivisa; la bozza no', () => {
+    const a = andamentoSettimana(
+      '2026-10-09',
+      [riga('2026-10-05', 'outside_path', { energy_level: 3, hydration_level: 2, sport_type: 'corsa', sport_duration: '30m-1h' }), riga('2026-10-06', 'draft', { energy_level: 4 })],
+      { diario: DIARIO_VUOTO, condiviso: false },
+    );
+    assert.equal(a.conValori, true);
+    assert.deepEqual(a.categorie.energia.slice(0, 2).map(descrivi), ['L:valore3', 'M:nonCondiviso']);
+    assert.deepEqual(a.categorie.idratazione.slice(0, 1).map(descrivi), ['L:valore2']);
+    assert.deepEqual(a.categorie.sport.slice(0, 1).map(descrivi), ['L:valore2']);
+  });
+  it('oggi condiviso fuori dal percorso: la riga della settimana dà i valori pieni', () => {
+    const a = andamentoSettimana('2026-10-09', [riga('2026-10-09', 'outside_path', { energy_level: 2 })], { diario: { ...DIARIO_VUOTO, energy_level: 2 }, condiviso: true });
+    assert.equal(a.categorie.energia[4] ? descrivi(a.categorie.energia[4]) : null, 'V:valore2');
+  });
+});

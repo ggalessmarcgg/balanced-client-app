@@ -14,9 +14,9 @@ import {
   dopoSalvataggio,
   pianificaCondivisione,
   pianificaSalvataggio,
+  rigaDaServer,
   rigaGiaCondivisa,
   type DiarioLocale,
-  type StatoRiga,
 } from '@/core/diario/bozza';
 import { aggiornaCopieInAttesa, ATTESA_VUOTA, bozzePrecedenti, copieInAttesaValide, haCopieInAttesa, unisciConCache, type CopieInAttesa } from '@/core/diario/attesa';
 import { applicaLettureInAttesa, type ModificaLetto } from '@/core/diario/commento';
@@ -27,7 +27,8 @@ import {
   SELEZIONE_GIORNATA,
   SELEZIONE_OGGI,
   SELEZIONE_SETTIMANA,
-  statoRiga,
+  giornataCondivisa,
+  STATI_CONDIVISA,
   TABELLA_AUTORI,
   TABELLA_DIARIO,
   type RigaAutore,
@@ -35,7 +36,7 @@ import {
   type RigaOggi,
   type RigaSettimana,
 } from '@/core/diario/letture';
-import { campiDaSalvare, DIARIO_VUOTO, diarioDaCampi } from '@/core/diario/modello';
+import { DIARIO_VUOTO, diarioDaCampi } from '@/core/diario/modello';
 import { SELEZIONE_STORICO, type RigaStorico } from '@/core/diario/storico';
 import { leggi, scrivi } from '@/servizi/archivio';
 import { leggiFile, rimuoviFile, rimuoviFilePerPrefisso, scriviFile, type Posizione } from '@/servizi/archivioFile';
@@ -144,11 +145,6 @@ async function userIdSessione(): Promise<string | null> {
   return data.session?.user.id ?? null;
 }
 
-function rigaDaOggi(riga: RigaOggi): StatoRiga {
-  if (statoRiga(riga.status) === 'submitted') return { tipo: 'condiviso', id: riga.id, condivisoAlle: riga.submitted_at };
-  return { tipo: 'bozza', id: riga.id, salvato: campiDaSalvare(diarioDaCampi(riga)) };
-}
-
 /** Lettura 2 (solo se la riga di oggi esiste): la riga completa per id, colonne esplicite. */
 async function leggiRigaOggi(id: string): Promise<RigaOggi | null> {
   const { data, error } = await supabase.from(TABELLA_DIARIO).select(SELEZIONE_OGGI).eq('id', id).maybeSingle<RigaOggi>();
@@ -199,9 +195,9 @@ export async function leggiDiarioOggi(clientId: string, adesso: Date = new Date(
     if (!rigaOggi) {
       locale = inAttesa ?? diarioLocaleIniziale(clientId, data, DIARIO_VUOTO, { tipo: 'assente' });
     } else {
-      const riga = rigaDaOggi(rigaOggi);
+      const riga = rigaDaServer(rigaOggi);
       const dalServer = diarioDaCampi(rigaOggi);
-      if (riga.tipo === 'condiviso') locale = rigaGiaCondivisa(inAttesa ?? diarioLocaleIniziale(clientId, data, dalServer, riga), riga.id, riga.condivisoAlle, dalServer);
+      if (riga.tipo === 'condiviso') locale = rigaGiaCondivisa(inAttesa ?? diarioLocaleIniziale(clientId, data, dalServer, riga), riga.id, riga.condivisoAlle, dalServer, rigaOggi.status);
       else locale = inAttesa ? { ...inAttesa, riga } : diarioLocaleIniziale(clientId, data, dalServer, riga);
     }
   } catch (e) {
@@ -242,7 +238,7 @@ export async function salvaBozza(locale: DiarioLocale): Promise<{ locale: Diario
         // Riga già creata da un altro dispositivo: ci si allinea e, se è ancora una bozza, si riprova con la modifica.
         const esistente = await leggiRigaPerData(locale.clientId, locale.data);
         if (!esistente) throw error;
-        const riga = rigaDaOggi(esistente);
+        const riga = rigaDaServer(esistente);
         if (riga.tipo === 'condiviso') return giaCondivisa(locale, esistente);
         return salvaBozza({ ...locale, riga });
       }
@@ -253,7 +249,7 @@ export async function salvaBozza(locale: DiarioLocale): Promise<{ locale: Diario
     if (error) throw error;
     if (!data || data.length === 0) {
       const attuale = await leggiRigaOggi(op.modifica.id);
-      if (attuale && statoRiga(attuale.status) === 'submitted') return giaCondivisa(locale, attuale);
+      if (attuale && giornataCondivisa(attuale.status)) return giaCondivisa(locale, attuale);
       return { locale: dopoErrore(locale, 'altro'), esito: { tipo: 'errore', errore: 'altro' } };
     }
     return { locale: dopoSalvataggio(locale, op.modifica.id, op.modifica.campi), esito: { tipo: 'ok' } };
@@ -264,12 +260,17 @@ export async function salvaBozza(locale: DiarioLocale): Promise<{ locale: Diario
 }
 
 function giaCondivisa(locale: DiarioLocale, riga: RigaOggi): { locale: DiarioLocale; esito: EsitoScrittura } {
-  return { locale: rigaGiaCondivisa(locale, riga.id, riga.submitted_at, diarioDaCampi(riga)), esito: { tipo: 'giaCondiviso' } };
+  return { locale: rigaGiaCondivisa(locale, riga.id, riga.submitted_at, diarioDaCampi(riga), riga.status), esito: { tipo: 'giaCondiviso' } };
 }
+
+/** La riga restituita da una scrittura di condivisione: lo stato può essere 'outside_path' anche se si è scritto 'submitted'. */
+type RigaCondivisa = { id: string; status: string };
 
 /**
  * Condivide secondo pianificaCondivisione: inserimento già submitted se la riga non esiste; altrimenti una sola
  * modifica (campi + status + submitted_at) filtrata su status = draft. Numero, revisione e sblocco li fa il trigger.
+ * Per chi non è nel percorso il database registra la riga come outside_path (trigger daily_submission_outside_path):
+ * la scrittura rilegge lo stato e la giornata si mostra condivisa in entrambi i casi.
  */
 export async function condividiDiario(locale: DiarioLocale, adesso: Date = new Date()): Promise<{ locale: DiarioLocale; esito: EsitoScrittura }> {
   const userId = await userIdSessione();
@@ -278,25 +279,25 @@ export async function condividiDiario(locale: DiarioLocale, adesso: Date = new D
   if (op.tipo === 'giaCondiviso') return { locale, esito: { tipo: 'giaCondiviso' } };
   try {
     if (op.tipo === 'inserisciCondiviso') {
-      const { data, error } = await supabase.from(TABELLA_DIARIO).insert(op.riga).select('id').single<{ id: string }>();
+      const { data, error } = await supabase.from(TABELLA_DIARIO).insert(op.riga).select('id,status').single<RigaCondivisa>();
       if (error) {
         if (error.code !== CODICE_DUPLICATO) throw error;
         const esistente = await leggiRigaPerData(locale.clientId, locale.data);
         if (!esistente) throw error;
-        const riga = rigaDaOggi(esistente);
+        const riga = rigaDaServer(esistente);
         if (riga.tipo === 'condiviso') return giaCondivisa(locale, esistente);
         return condividiDiario({ ...locale, riga }, adesso);
       }
-      return { locale: dopoCondivisione(locale, data.id, op.riga.submitted_at), esito: { tipo: 'ok' } };
+      return { locale: dopoCondivisione(locale, data.id, op.riga.submitted_at, data.status), esito: { tipo: 'ok' } };
     }
-    const { data, error } = await supabase.from(TABELLA_DIARIO).update(op.modifica.campi).eq('id', op.modifica.id).eq('status', 'draft').select('id').returns<{ id: string }[]>();
+    const { data, error } = await supabase.from(TABELLA_DIARIO).update(op.modifica.campi).eq('id', op.modifica.id).eq('status', 'draft').select('id,status').returns<RigaCondivisa[]>();
     if (error) throw error;
     if (!data || data.length === 0) {
       const attuale = await leggiRigaOggi(op.modifica.id);
-      if (attuale && statoRiga(attuale.status) === 'submitted') return giaCondivisa(locale, attuale);
+      if (attuale && giornataCondivisa(attuale.status)) return giaCondivisa(locale, attuale);
       return { locale: dopoErrore(locale, 'altro'), esito: { tipo: 'errore', errore: 'altro' } };
     }
-    return { locale: dopoCondivisione(locale, op.modifica.id, op.modifica.campi.submitted_at), esito: { tipo: 'ok' } };
+    return { locale: dopoCondivisione(locale, op.modifica.id, op.modifica.campi.submitted_at, data[0]?.status), esito: { tipo: 'ok' } };
   } catch (e) {
     const errore = tipoErroreScrittura(e);
     return { locale: dopoErrore(locale, errore), esito: { tipo: 'errore', errore } };
@@ -345,7 +346,7 @@ export async function leggiGiornataPerData(clientId: string, data: string): Prom
 
 /**
  * Salva le modifiche di una giornata condivisa secondo pianificaModifica: niente se i campi sono quelli del server;
- * altrimenti una modifica dei soli dieci campi del cliente, filtrata su status = submitted (la giornata resta condivisa;
+ * altrimenti una modifica dei soli dieci campi del cliente, filtrata sugli stati di una giornata condivisa, submitted o outside_path (la giornata resta condivisa;
  * status, submitted_at, submission_date, submission_number e le colonne della nutrizionista non si toccano mai).
  */
 export async function salvaGiornata(giornata: GiornataLocale): Promise<{ giornata: GiornataLocale; esito: EsitoScrittura }> {
@@ -356,7 +357,7 @@ export async function salvaGiornata(giornata: GiornataLocale): Promise<{ giornat
       .from(TABELLA_DIARIO)
       .update(op.modifica.campi)
       .eq('id', op.modifica.id)
-      .eq('status', 'submitted')
+      .in('status', [...STATI_CONDIVISA])
       .select('id,updated_at')
       .returns<{ id: string; updated_at: string | null }[]>();
     if (error) throw error;

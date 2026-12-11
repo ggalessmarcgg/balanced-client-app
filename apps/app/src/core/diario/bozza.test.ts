@@ -11,10 +11,11 @@ import {
   dopoSalvataggio,
   pianificaCondivisione,
   pianificaSalvataggio,
+  rigaDaServer,
   rigaGiaCondivisa,
   type DiarioLocale,
 } from './bozza.ts';
-import { campiDaSalvare, DIARIO_VUOTO } from './modello.ts';
+import { campiDaSalvare, DIARIO_VUOTO, type CampiDiarioDb } from './modello.ts';
 
 const CLIENT = 'client-1';
 const USER = 'user-1';
@@ -157,5 +158,43 @@ describe('copia locale più recente del server (app chiusa in modo improvviso)',
     assert.equal(copiaLocalePiuRecente(nuovo(), null), false);
     const salvato = dopoSalvataggio(aggiornaDiario(nuovo(), { ...DIARIO_VUOTO, lunch: 'Pasta' }, T1), 'riga-1', campiDaSalvare({ ...DIARIO_VUOTO, lunch: 'Pasta' }));
     assert.equal(copiaLocalePiuRecente(salvato, T0), false);
+  });
+});
+
+describe('condivisione fuori dal percorso (outside_path)', () => {
+  const CAMPI: CampiDiarioDb = campiDaSalvare({ ...DIARIO_VUOTO, lunch: 'Pasta' });
+  const rigaServer = (status: string) => ({ ...CAMPI, id: 'riga-9', status, submitted_at: status === 'draft' ? null : '2026-10-19T21:50:00.000Z' });
+
+  it("l'app chiede sempre submitted: è il database a registrare outside_path", () => {
+    const op = pianificaCondivisione(nuovo(), USER, ADESSO);
+    assert.equal(op.tipo, 'inserisciCondiviso');
+    if (op.tipo === 'inserisciCondiviso') assert.equal(op.riga.status, 'submitted');
+  });
+  it('dopo l\'invio la riga torna outside_path: la giornata è condivisa, nulla in attesa, nessuna seconda scrittura', () => {
+    const dopo = dopoCondivisione(aggiornaDiario(nuovo(), { ...DIARIO_VUOTO, lunch: 'Pasta' }), 'riga-9', ADESSO, 'outside_path');
+    assert.deepEqual(dopo.riga, { tipo: 'condiviso', id: 'riga-9', condivisoAlle: ADESSO, stato: 'outside_path' });
+    assert.equal(dopo.inAttesa, false);
+    assert.equal(dopo.errore, null);
+    assert.deepEqual(pianificaCondivisione(dopo, USER, ADESSO), { tipo: 'giaCondiviso' });
+    assert.deepEqual(pianificaSalvataggio(dopo, USER), { tipo: 'nessuna' });
+  });
+  it('dopo l\'invio la riga torna submitted: condivisa nel percorso; senza stato restituito resta condivisa', () => {
+    assert.deepEqual(dopoCondivisione(nuovo(), 'riga-9', ADESSO, 'submitted').riga, { tipo: 'condiviso', id: 'riga-9', condivisoAlle: ADESSO, stato: 'submitted' });
+    assert.deepEqual(dopoCondivisione(nuovo(), 'riga-9', ADESSO).riga, { tipo: 'condiviso', id: 'riga-9', condivisoAlle: ADESSO });
+    assert.deepEqual(dopoCondivisione(nuovo(), 'riga-9', ADESSO, 'draft').riga, { tipo: 'condiviso', id: 'riga-9', condivisoAlle: ADESSO });
+  });
+  it('riga letta dal server: outside_path e submitted → condiviso (anche la condivisione automatica delle 23:50), draft → bozza', () => {
+    assert.deepEqual(rigaDaServer(rigaServer('outside_path')), { tipo: 'condiviso', id: 'riga-9', condivisoAlle: '2026-10-19T21:50:00.000Z', stato: 'outside_path' });
+    assert.deepEqual(rigaDaServer(rigaServer('submitted')), { tipo: 'condiviso', id: 'riga-9', condivisoAlle: '2026-10-19T21:50:00.000Z', stato: 'submitted' });
+    assert.deepEqual(rigaDaServer(rigaServer('draft')), { tipo: 'bozza', id: 'riga-9', salvato: CAMPI });
+  });
+  it("l'aggiornamento tocca 0 righe e la rilettura trova outside_path: si mostra condiviso senza riscrivere", () => {
+    const locale = dopoErrore(aggiornaDiario(nuovo(), { ...DIARIO_VUOTO, lunch: 'Pasta' }), 'rete');
+    const dopo = rigaGiaCondivisa(locale, 'riga-9', '2026-10-19T21:50:00.000Z', { lunch: 'Pasta al pomodoro' }, 'outside_path');
+    assert.deepEqual(dopo.riga, { tipo: 'condiviso', id: 'riga-9', condivisoAlle: '2026-10-19T21:50:00.000Z', stato: 'outside_path' });
+    assert.equal(dopo.inAttesa, false);
+    assert.equal(dopo.errore, null);
+    assert.equal(dopo.diario.lunch, 'Pasta al pomodoro');
+    assert.deepEqual(pianificaCondivisione(dopo, USER, ADESSO), { tipo: 'giaCondiviso' });
   });
 });

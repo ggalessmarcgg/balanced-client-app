@@ -98,3 +98,23 @@ describe('primo diario dopo una condivisione', () => {
     assert.equal(primoDiarioDopoCondivisione('2026-12-11', OGGI), OGGI);
   });
 });
+
+describe('giornate condivise fuori dal percorso (outside_path) nello storico', () => {
+  it('contano come condivise, in attesa di valutazione, apribili anche oggi', () => {
+    const righe = [
+      { submission_date: '2026-10-01', status: 'outside_path', review_status: null },
+      { submission_date: '2026-10-02', status: 'outside_path', review_status: 'needs_review' },
+      { submission_date: '2026-10-03', status: 'draft', review_status: null },
+      { submission_date: '2026-10-08', status: 'submitted', review_status: 'positive' },
+      { submission_date: '2026-10-09', status: 'outside_path', review_status: null },
+    ];
+    const mese = giorniMese('2026-10', righe, '2026-10-09');
+    const giorni = mese.settimane.flat();
+    assert.deepEqual(giorni.slice(0, 3).map((g) => `${g.numero}:${g.stato}:${g.valutazione}`), ['1:condiviso:inAttesa', '2:condiviso:inAttesa', '3:nonCondiviso:null']);
+    assert.equal(mese.condivise, 4);
+    const oggi = giorni.find((g) => g.numero === 9);
+    assert.equal(oggi?.stato, 'oggi');
+    assert.equal(oggi?.condiviso, true);
+    assert.equal(oggi?.valutazione, 'inAttesa');
+  });
+});

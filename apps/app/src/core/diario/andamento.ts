@@ -3,7 +3,7 @@
 // (30/60/90/120). Nessuna lettura nuova: i valori vengono dalla lettura della settimana già in memoria e, per oggi,
 // dalla bozza in corso (anche non ancora salvata). Nessuna frase di sintesi, nessun periodo diverso dalla settimana.
 import { confrontaDate, giorniDellaSettimana, INIZIALI_SETTIMANA } from './data.ts';
-import { statoRiga } from './letture.ts';
+import { giornataCondivisa } from './letture.ts';
 import { DURATA_STORICA, tipoSportValido, type Diario, type DurataSport } from './modello.ts';
 
 export const CATEGORIE_ANDAMENTO = ['energia', 'idratazione', 'sport'] as const;
@@ -108,7 +108,7 @@ function colonna(valore: Gradino | 'riposo' | null, condiviso: boolean): StatoCo
  * se non condiviso, la bozza in corso → colonna o trattino tratteggiati. Giorni futuri: vuoti.
  */
 export function andamentoSettimana(oggi: string, righe: RigaPerAndamento[], oggiDiario: OggiPerAndamento | null): AndamentoSettimana {
-  const condivise = new Map(righe.filter((r) => statoRiga(r.status) === 'submitted').map((r) => [r.submission_date, r] as const));
+  const condivise = new Map(righe.filter((r) => giornataCondivisa(r.status)).map((r) => [r.submission_date, r] as const));
   const durateNonRiconosciute = new Set<string>();
   const categorie: Record<CategoriaAndamento, GiornoAndamento[]> = { energia: [], idratazione: [], sport: [] };
   let conValori = false;

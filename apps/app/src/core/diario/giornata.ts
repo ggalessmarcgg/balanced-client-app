@@ -34,7 +34,7 @@ export type GiornataLocale = {
   modificatoAlle: string | null;
 };
 
-/** Modifica di una giornata condivisa: solo i campi del contenuto, filtrata su status = submitted. */
+/** Modifica di una giornata condivisa: solo i campi del contenuto, filtrata sugli stati di una giornata condivisa (STATI_CONDIVISA). */
 export type ModificaGiornata = { id: string; campi: CampiDiarioDb };
 export type OperazioneGiornata = { tipo: 'nessuna' } | { tipo: 'modifica'; modifica: ModificaGiornata };
 

@@ -29,7 +29,8 @@ export function condividiOggi(modo: ModoDiario): Promise<EsitoScrittura | null> 
       const rigaOggi: RigaSettimana = {
         id: dopo.riga.id,
         submission_date: dopo.data,
-        status: 'submitted',
+        // Lo stato vero restituito dalla scrittura: 'outside_path' per chi condivide fuori dal percorso.
+        status: dopo.riga.stato ?? 'submitted',
         updated_at: null,
         energy_level: dopo.diario.energy_level,
         satiety_level: dopo.diario.satiety_level,

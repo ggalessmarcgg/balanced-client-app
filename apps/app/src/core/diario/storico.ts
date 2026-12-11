@@ -3,8 +3,8 @@
 // sinistra (nessuna intestazione dei giorni, nessuna cella vuota), stati come nella Card settimana ma senza commenti.
 // Date sempre in ora italiana, nel formato YYYY-MM-DD di submission_date.
 import { aggiungiGiorni, confrontaDate, lunediDellaSettimana } from './data.ts';
-import { statoRiga } from './letture.ts';
-import { valutazioneDi, type Valutazione } from './valutazione.ts';
+import { giornataCondivisa } from './letture.ts';
+import { valutazioneGiornata, type Valutazione } from './valutazione.ts';
 
 /** Colonne lette per lo storico: data, stato e valutazione della nutrizionista. */
 export const SELEZIONE_STORICO = ['submission_date', 'status', 'review_status'].join(',');
@@ -106,17 +106,17 @@ export type GiornoCalendario = {
 export type MeseCalendario = { settimane: GiornoCalendario[][]; condivise: number };
 
 /**
- * Giorni del mese con lo stato: condiviso (riga submitted, con la valutazione), oggi, futuro, altrimenti non
+ * Giorni del mese con lo stato: condiviso (riga condivisa, nel percorso o fuori, con la valutazione), oggi, futuro, altrimenti non
  * condiviso (una bozza non conta). Oggi resta "oggi" anche se condiviso.
  */
 export function giorniMese(mese: Mese, righe: RigaStorico[], oggi: string): MeseCalendario {
-  const condivise = new Map(righe.filter((r) => statoRiga(r.status) === 'submitted' && meseDi(r.submission_date) === mese).map((r) => [r.submission_date, r] as const));
+  const condivise = new Map(righe.filter((r) => giornataCondivisa(r.status) && meseDi(r.submission_date) === mese).map((r) => [r.submission_date, r] as const));
   const settimane = settimaneDelMese(mese).map((settimana) =>
     settimana.map((data) => {
       const c = confrontaDate(data, oggi);
       const riga = condivise.get(data);
       const stato: StatoGiornoCalendario = c === 0 ? 'oggi' : c > 0 ? 'futuro' : riga ? 'condiviso' : 'nonCondiviso';
-      return { data, numero: Number(data.slice(8, 10)), stato, condiviso: riga !== undefined, valutazione: riga ? valutazioneDi(riga.review_status) : null };
+      return { data, numero: Number(data.slice(8, 10)), stato, condiviso: riga !== undefined, valutazione: riga ? valutazioneGiornata(riga) : null };
     }),
   );
   return { settimane, condivise: condivise.size };

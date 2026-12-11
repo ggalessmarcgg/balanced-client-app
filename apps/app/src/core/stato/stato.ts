@@ -39,7 +39,7 @@ export type ConsulenzaAccesso = {
   annullata_il: string | null;
 };
 /** Campo calcolato `stato_accesso` di clients, così come arriva (forma verificata da `calcolaStato`). */
-export type StatoAccessoRiga = { situazione: string; app_completa: boolean; consulenza: ConsulenzaAccesso | null; calcolata_il: string };
+export type StatoAccessoRiga = { situazione: string; app_completa: boolean; diario_nel_percorso?: boolean; consulenza: ConsulenzaAccesso | null; calcolata_il: string };
 
 /** Riga di clients letta per user_id = auth.uid(): le colonne dello smistamento più quelle dell'Account (step 11). */
 export type ClienteRiga = {

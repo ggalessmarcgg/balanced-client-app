@@ -71,3 +71,19 @@ describe('giorniSettimana', () => {
     assert.equal(nonCondiviso[1]?.valutazione, null);
   });
 });
+
+describe('giornate condivise fuori dal percorso (outside_path)', () => {
+  it('si vedono come condivise in attesa (cerchio bianco), anche oggi, e si possono aprire', () => {
+    const giorni = giorniSettimana('2026-10-09', [
+      riga('2026-10-05', 'outside_path', null, null, null),
+      riga('2026-10-06', 'outside_path', null, null, 'positive'), // una valutazione non conta fuori dal percorso
+      riga('2026-10-07', 'draft', null, null, null),
+      riga('2026-10-08', 'submitted', null, null, 'positive'),
+      riga('2026-10-09', 'outside_path', null, null, null),
+    ]);
+    assert.deepEqual(
+      giorni.map((g) => `${g.stato}:${g.valutazione}:${g.condiviso}`),
+      ['condiviso:inAttesa:true', 'condiviso:inAttesa:true', 'nonCondiviso:null:false', 'condiviso:approvata:true', 'oggi:inAttesa:true', 'futuro:null:false', 'futuro:null:false'],
+    );
+  });
+});

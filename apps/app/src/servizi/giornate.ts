@@ -4,7 +4,7 @@ import { blocchiCompilati } from '@/core/analisi/eventi';
 import { aggiornaDiario } from '@/core/diario/bozza';
 import { pianificaLetto, segnaLettoInCache } from '@/core/diario/commento';
 import { aggiornaGiornata, type GiornataLocale } from '@/core/diario/giornata';
-import { statoRiga, type RigaSettimana } from '@/core/diario/letture';
+import { giornataCondivisa, type RigaSettimana } from '@/core/diario/letture';
 import { misura } from '@/servizi/analisi';
 import { salvaBozza, salvaGiornata, scriviCommentoLetto, type EsitoScrittura } from '@/servizi/diario';
 import { accodaScrittura, aggiornaMemoria, memoriaDiario, persistiMemoria } from '@/servizi/memoriaDiario';
@@ -23,7 +23,7 @@ export function impostaGiornata(giornata: GiornataLocale): void {
 /** La riga (con commento e "letto") di un giorno condiviso già nota: dalla settimana corrente o dai giorni aperti fuori settimana. */
 export function rigaNota(data: string): RigaSettimana | undefined {
   const m = memoriaDiario();
-  return m.settimana.find((r) => r.submission_date === data && statoRiga(r.status) === 'submitted') ?? m.righeFuoriSettimana[data];
+  return m.settimana.find((r) => r.submission_date === data && giornataCondivisa(r.status)) ?? m.righeFuoriSettimana[data];
 }
 
 export function ricordaRigaFuoriSettimana(riga: RigaSettimana): void {

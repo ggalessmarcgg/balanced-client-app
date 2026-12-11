@@ -6,8 +6,28 @@ import type { CampiDiarioDb } from './modello.ts';
 
 export const TABELLA_DIARIO = 'daily_submissions';
 
-/** Valori di daily_submissions.status (CHECK draft|submitted). */
-export type StatoRigaDb = 'draft' | 'submitted';
+/**
+ * Valori di daily_submissions.status (CHECK draft|submitted|outside_path). outside_path = condivisa fuori dal percorso
+ * (migrazione 20261210224233): alla condivisione il database la registra così per chi non è abbonato, e resta tale per
+ * sempre. L'app chiede sempre 'submitted': la riga può tornare 'outside_path'.
+ */
+export type StatoRigaDb = 'draft' | 'submitted' | 'outside_path';
+
+/** Gli stati di una giornata condivisa, nel percorso o fuori. Per i filtri delle scritture sulle giornate condivise. */
+export const STATI_CONDIVISA = ['submitted', 'outside_path'] as const satisfies readonly StatoRigaDb[];
+
+/**
+ * Unico punto che dice "questa giornata è condivisa": submitted oppure outside_path. Per l'app le due sono la stessa
+ * cosa (Card settimana, storico, pannello, andamento, modifica dei pasti, tutorial): mai confronti diretti con 'submitted'.
+ */
+export function giornataCondivisa(status: string | null | undefined): boolean {
+  return (STATI_CONDIVISA as readonly string[]).includes(status ?? '');
+}
+
+/** Condivisa fuori dal percorso: non entra in revisioni, code o CRM, quindi non avrà mai una valutazione. */
+export function fuoriPercorso(status: string | null | undefined): boolean {
+  return status === 'outside_path';
+}
 
 /**
  * Colonne lette per ogni giorno della settimana: niente testi del cliente. Il commento della nutrizionista si legge
@@ -79,7 +99,7 @@ export type RigaGiornata = CampiDiarioDb & {
 export type RigaOggi = RigaGiornata;
 
 export function statoRiga(status: string): StatoRigaDb {
-  return status === 'submitted' ? 'submitted' : 'draft';
+  return giornataCondivisa(status) ? (status as StatoRigaDb) : 'draft';
 }
 
 /** Profilo dell'autore di un commento: nutritionist_profiles per id = comment_author_id (mai profile_image_url: è in base64). */

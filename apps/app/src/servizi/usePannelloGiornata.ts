@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { autoreCommento, statoCommento, type AutoreCommento } from '@/core/diario/commento';
 import { dataOggiRoma, dataValida, giorniDellaSettimana } from '@/core/diario/data';
 import { aggiornaGiornata, giornataDaRiga, giornataDaRileggere, type GiornataLocale } from '@/core/diario/giornata';
-import { statoRiga } from '@/core/diario/letture';
+import { giornataCondivisa } from '@/core/diario/letture';
 import { BLOCCHI, bloccoSuccessivo, type Blocco, type Diario } from '@/core/diario/modello';
 import { leggiAutore, leggiGiornata, leggiGiornataPerData, type EsitoScrittura } from '@/servizi/diario';
 import { fotoInCache } from '@/servizi/foto';
@@ -105,7 +105,7 @@ export function usePannelloGiornata(clientId: string, nutrizionista: Nutrizionis
           const esito = await leggiGiornataPerData(clientId, data);
           if (pannelloRef.current?.data !== data) return;
           if (esito.tipo !== 'ok') return impostaPannello({ data, fase: { tipo: esito.tipo }, modifica: null });
-          if (!esito.dati || statoRiga(esito.dati.status) !== 'submitted') return impostaPannello(null);
+          if (!esito.dati || !giornataCondivisa(esito.dati.status)) return impostaPannello(null);
           const { nutritionist_comment, comment_author_id, comment_acknowledged, review_status, ...completa } = esito.dati;
           riga = { ...completa, nutritionist_comment, comment_author_id, comment_acknowledged, review_status };
           ricordaRigaFuoriSettimana(riga);

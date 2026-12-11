@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { GiornoSettimana } from './settimana.ts';
+import { giorniSettimana, type GiornoSettimana } from './settimana.ts';
 import { NESSUN_TUTORIAL_DI_OGGI_VISTO, chiaveTutorialOggi, settimanaConGiornateValutate, tutorialOggiCheSpetta, tutorialOggiVistiDa } from './tutorialOggi.ts';
 
 const giorno = (stato: GiornoSettimana['stato'], valutazione?: GiornoSettimana['valutazione']): GiornoSettimana => ({ data: '2026-12-08', iniziale: 'M', stato, condiviso: stato !== 'nonCondiviso' && stato !== 'futuro' && stato !== 'oggi', valutazione }) as GiornoSettimana;
@@ -42,5 +42,24 @@ describe('tutorial di Oggi', () => {
     assert.deepEqual(tutorialOggiVistiDa('non json'), { diario: false, legenda: false });
     assert.deepEqual(tutorialOggiVistiDa('{"legenda":"sì"}'), { diario: false, legenda: false });
     assert.deepEqual(tutorialOggiVistiDa('null'), { diario: false, legenda: false });
+  });
+});
+
+describe('tutorial di Oggi e giornate fuori dal percorso (outside_path)', () => {
+  const riga = (submission_date: string, status: string, review_status: string | null = null) => ({ submission_date, status, nutritionist_comment: null, comment_acknowledged: null, review_status });
+
+  it('una settimana di sole giornate fuori dal percorso non fa comparire la legenda, nemmeno con una valutazione scritta', () => {
+    const giorni = giorniSettimana('2026-12-11', [riga('2026-12-07', 'outside_path'), riga('2026-12-08', 'outside_path', 'positive'), riga('2026-12-09', 'outside_path', 'needs_review')]);
+    assert.equal(settimanaConGiornateValutate(giorni), false);
+    assert.equal(tutorialOggiCheSpetta({ diario: true, legenda: false }, { primaDelPercorso: true, giornateValutate: settimanaConGiornateValutate(giorni) }), null);
+  });
+  it('una giornata del percorso valutata accanto a quelle fuori dal percorso la fa comparire', () => {
+    const giorni = giorniSettimana('2026-12-11', [riga('2026-12-07', 'outside_path'), riga('2026-12-08', 'submitted', 'positive')]);
+    assert.equal(settimanaConGiornateValutate(giorni), true);
+  });
+  it('oggi condiviso fuori dal percorso è una giornata già condivisa: la Card settimana lo dà apribile', () => {
+    const oggi = giorniSettimana('2026-12-11', [riga('2026-12-11', 'outside_path')]).find((g) => g.data === '2026-12-11');
+    assert.equal(oggi?.condiviso, true);
+    assert.equal(oggi?.stato, 'oggi');
   });
 });

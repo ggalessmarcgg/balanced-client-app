@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { giornataCondivisa } from '@/core/diario/letture';
 import { canalePerTipo } from '@/core/notifiche/push';
 import { destinazioneInAttesa, registroApertura } from '@/servizi/aperturaNotifiche';
 import { memoriaConsenso } from '@/servizi/consenso';
@@ -51,7 +52,7 @@ export default function NotificheProva() {
     aggiornaInfo();
   }, [aggiornaInfo]);
 
-  const giornataId = () => memoriaDiario().settimana.find((r) => r.status === 'submitted')?.id ?? 'giornata-finta';
+  const giornataId = () => memoriaDiario().settimana.find((r) => giornataCondivisa(r.status))?.id ?? 'giornata-finta';
   const revisioneId = () => memoriaRevisioni().righe?.find((r) => r.status === 'sent' || r.status === 'opened' || r.status === 'read')?.id ?? 'revisione-finta';
   const prove: Prova[] = [
     { nome: 'Commento della nutrizionista → giornata', titolo: 'Nuovo commento sul tuo diario', testo: 'Margherita ha commentato la tua giornata di giovedì.', tipo: 'nutritionist_comment', tabella: 'daily_submissions', destinazione: 'giornata', riferimento: giornataId },
