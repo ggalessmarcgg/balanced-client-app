@@ -45,6 +45,17 @@ const SETTIMANA_VALUTAZIONI: RigaSettimana[] = [
 ];
 const SETTIMANA: RigaSettimana[] = [riga('2026-10-05', 'submitted'), riga('2026-10-06', 'submitted'), riga('2026-10-08', 'submitted')];
 /**
+ * Fase 2 della nuova journey: giornate condivise fuori dal percorso (status outside_path). L e M con i valori, M in
+ * bozza (non condiviso), G senza valori, V oggi condiviso: tutte cerchio bianco come una condivisa non ancora valutata.
+ */
+const SETTIMANA_FUORI_PERCORSO: RigaSettimana[] = [
+  riga('2026-10-05', 'outside_path', null, null, null, { energy_level: 3, hydration_level: 3 }),
+  riga('2026-10-06', 'outside_path', null, null, null, { energy_level: 4, hydration_level: 2, sport_type: 'camminata', sport_duration: '30m-1h' }),
+  riga('2026-10-07', 'draft', null, null, null, { energy_level: 2 }),
+  riga('2026-10-08', 'outside_path', null, null, null),
+  riga('2026-10-09', 'outside_path', null, null, null, { energy_level: 3, hydration_level: 3, sport_type: 'camminata', sport_duration: '30m-1h' }),
+];
+/**
  * Andamento · 1 (479:1908): energia L 3, M 4, G 3; idratazione L 2 L, M 2 L, G +2,5 L; sport L riposo, M 30 min – 1 ora,
  * G meno di 30 min; mercoledì non condiviso; venerdì (oggi) in bozza con energia 4, idratazione +2,5 L e sport più di 1,5 ore.
  */
@@ -122,7 +133,9 @@ export type ScenarioOggi =
   | 'tutorial8'
   | 'tutorial7'
   // Legenda con il promemoria in cima: la Card settimana è più in basso e la pagina scorre per far stare il fumetto.
-  | 'tutorial7ConPromemoria';
+  | 'tutorial7ConPromemoria'
+  // Fase 2: consulenza in programma con le giornate della settimana condivise fuori dal percorso (oggi compreso).
+  | 'fuoriPercorso';
 
 // Scenario "avanzamento": i blocchi cambiano da soli ogni 3 s (avanti e poi indietro) per verificare l'indicatore.
 const CICLO_BLOCCHI: Blocco[] = ['pasti', 'valori', 'sport', 'commento', 'sport', 'valori', 'pasti'];
@@ -155,6 +168,12 @@ function iniziale(scenario: ScenarioOggi): Iniziale {
     case 'tutorial7ConPromemoria':
       // Legenda: giornate valutate nei giorni passati, oggi ancora da iniziare.
       return { ...base, locale: daIniziare, settimana: SETTIMANA_VALUTAZIONI.filter((r) => r.submission_date !== OGGI) };
+    case 'fuoriPercorso':
+      return {
+        ...base,
+        locale: dopoCondivisione(diarioLocaleIniziale(CLIENT, OGGI, DIARIO_VALORI, bozza(DIARIO_VALORI)), OGGI, '2026-10-09T19:12:00.000Z', 'outside_path'),
+        settimana: SETTIMANA_FUORI_PERCORSO,
+      };
     case 'valoriVuoti':
       return { ...base, locale: daIniziare, blocco: 'valori' };
     case 'avanzamento':
@@ -342,7 +361,7 @@ export function OggiSviluppo({ scenario }: { scenario: ScenarioOggi }) {
       commentoAFuoco={stato.commentoAFuoco}
       scorriInFondoAllAvvio={scorri === 'fondo'}
       notifica={propsNotifica}
-      promemoria={scenario === 'journey1' || scenario === 'tutorial8' || scenario === 'tutorial7ConPromemoria' ? PROMEMORIA_FIGMA : null}
+      promemoria={scenario === 'journey1' || scenario === 'tutorial8' || scenario === 'tutorial7ConPromemoria' || scenario === 'fuoriPercorso' ? PROMEMORIA_FIGMA : null}
       tutorial={tutorial ? { tipo: tutorial, onHoCapito: () => setTutorial(null) } : null}
       giornata={{
         pannello,

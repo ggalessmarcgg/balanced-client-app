@@ -58,6 +58,7 @@ export const STATI_SVILUPPO = [
   ['journey-1-oggi', 'F · Journey 1 · Oggi con la consulenza in programma (1043:9191)'],
   ['journey-2-piano', 'F · Journey 2 · Piano in arrivo dopo la consulenza (1043:9304)'],
   ['journey-3-revisioni', 'F · Journey 3 · Revisioni prima del percorso (1043:9342)'],
+  ['journey-fuori-percorso', 'F · Fase 2 · Oggi con le giornate condivise fuori dal percorso (outside_path): cerchio bianco, apribili, andamento pieno'],
   ['journey-12', 'O · Journey 12 · Situazione non riconosciuta (1076:9957)'],
   ['tutorial-7-legenda', 'Tutorial 7 · Oggi · colori delle giornate (1071:9778)'],
   ['tutorial-7-legenda-promemoria', 'F · Tutorial 7 con il promemoria in cima: la pagina scorre per far stare la legenda sotto la card'],
@@ -361,6 +362,8 @@ export function SchermataSviluppo({ chiave }: { chiave: ChiaveStatoSviluppo }) {
       return <PianoSchermataSviluppo variante="prima-del-percorso" />;
     case 'journey-3-revisioni':
       return <RevisioniSviluppo scenario="primaDelPercorso" />;
+    case 'journey-fuori-percorso':
+      return <OggiSviluppo scenario="fuoriPercorso" />;
     case 'journey-12':
       return <SchermataSituazioneNonRiconosciuta profilo={PROFILO} onAccount={nulla} onEsci={nulla} />;
     case 'tutorial-7-legenda':
