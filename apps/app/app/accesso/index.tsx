@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,14 +26,26 @@ const DURATA_CONFERMA_ELIMINAZIONE_MS = 10_000;
 export default function RottaAccesso() {
   const router = useRouter();
   const { avviso } = useLocalSearchParams<{ avviso?: string }>();
-  // Email già compilata quando si arriva da "Accedi alla tua area personale" della prenotazione (email già registrata).
-  const [email, setEmail] = useState(prendiEmailPerIlLogin);
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fase, setFase] = useState<Fase>({ tipo: 'normale' });
   const [inCorso, setInCorso] = useState<'accesso' | 'reinvio' | false>(false);
   const [scadenzaReinvio, setScadenzaReinvio] = useState<number | null>(null);
   const [secondi, setSecondi] = useState(0);
   const [notifica, setNotifica] = useState<'recupero' | 'eliminazione' | null>(avviso === 'recupero' || avviso === 'eliminazione' ? avviso : null);
+
+  // Email già compilata quando si torna qui da "Accedi alla tua area personale" della prenotazione (email già
+  // registrata): il login è rimasto montato sotto, quindi si legge al ritorno a fuoco (passata in memoria, una volta).
+  useFocusEffect(
+    useCallback(() => {
+      const passata = prendiEmailPerIlLogin();
+      if (passata) {
+        setEmail(passata);
+        setPassword('');
+        setFase({ tipo: 'normale' });
+      }
+    }, []),
+  );
 
   // Conto alla rovescia del reinvio: aggiorna i secondi finché la scadenza non è passata.
   useEffect(() => {

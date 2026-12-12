@@ -50,10 +50,10 @@ export function SchermataConsulenzaConfermata({ onContinua }: SchermataConsulenz
   );
 }
 
-// Misure da Figma 550:3890: Contenuto centrato pt 20 / px 20, gap 24; card px 28 / py 32,
+// Misure da Figma 550:3890 (senza intestazione dal 12/12/2026): Contenuto centrato pt 24 / px 20, gap 24; card px 28 / py 32,
 // gap 16, righe gap 12 (icona 20 + Body details, gap 8); Comandi pt 12 / pb 8 / px 20, gap 8.
 const stili = StyleSheet.create({
-  contenuto: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: spazio[20], paddingHorizontal: margine.pagina, paddingBottom: spazio[24], gap: spazio[24] },
+  contenuto: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: spazio[24], paddingHorizontal: margine.pagina, gap: spazio[24] },
   card: { alignSelf: 'stretch', paddingVertical: spazio[32], paddingHorizontal: spazio[28], gap: spazio[16], backgroundColor: colori.sfondo.card, borderRadius: raggio.card },
   righe: { alignSelf: 'stretch', gap: spazio[12] },
   riga: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: spazio[8] },
