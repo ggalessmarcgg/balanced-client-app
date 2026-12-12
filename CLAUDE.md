@@ -1138,8 +1138,12 @@ npx expo install --fix                   # riallinea versioni alla SDK
   (`Strato` con chiave per fase) e mostra lo stato di prima, tenuto in `SchermataPrenota` per la durata dello scorrimento; le
   pagine finali alla prima comparsa e le due pagine d'errore entrano in dissolvenza (200 ms, `dissolve.css`). Con "Riduci
   movimento" nessuna. La frase delle attese riserva sempre due righe di H1 (testo in basso): la barra del tempo non si sposta.
-- **Icone delle card nere** (12/12/2026): `20/Obiettivi`, `20/Orologio` e `20/Punto elenco` sono legate a `icona/primaria` come
-  le altre; resta verde solo WhatsApp (colore del marchio). Sotto le tre tacche ci sono 8 di spazio (Passi, 1047:9882).
+- **Colori delle icone** (regola del 12/12/2026): introduzione e anteprima verdi (`azione/primaria`: `20/Punto elenco`,
+  `20/Obiettivi`, foglio e calendario dell'introduzione, quest'ultimo con il colore passato a `Icona`); dalla nutrizionista in
+  avanti nere (`icona/primaria`: `20/Orologio` e le altre); WhatsApp nel suo verde di marchio. Sotto le tre tacche 8 di spazio.
+- **Risposta disattivata** (Figma 1110:10128): nelle multiple, al massimo raggiunto, le risposte non scelte si spengono e non
+  sono toccabili, come nel funnel; opacità `OPACITA_RISPOSTA_DISATTIVATA` = 0,5 (SelectableCard e `opacity.disabled` del
+  funnel, nel test di divergenza; in Figma la variante è disegnata a 0,4: da allineare lì).
 - **Tracciamento**: nessun evento in questo lotto; prima va aggiornato `docs/piano-di-traccia.md`.
 - Sviluppo: `/sviluppo/prenota` (percorsi di prova con il client finto e la copia in memoria: base, GLP-1, DCA, anteprima di
   riserva e lenta, nessuna disponibilità, percorso scaduto, riprese, orari); `/prenota?avvio=1` tocca "Inizia" da sé (solo
