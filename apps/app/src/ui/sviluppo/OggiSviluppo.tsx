@@ -99,6 +99,12 @@ const GIORNATA_COMPLETA: Diario = {
 };
 const AUTRICE = { nome: 'Margherita', foto: null, iniziali: 'MC', fotoPronta: false };
 
+/** Prove dei tocchi sulla Barra superiore (riquadri da 36 con area toccabile da 44): ogni tocco si annota in una lista globale di sviluppo. */
+function segnaToccoBarra(quale: 'notifiche' | 'menu'): void {
+  const globale = globalThis as unknown as { __tocchiBarra?: string[] };
+  (globale.__tocchiBarra ??= []).push(quale);
+}
+
 export type ScenarioOggi =
   | 'daIniziare'
   | 'pasti'
@@ -344,6 +350,8 @@ export function OggiSviluppo({ scenario }: { scenario: ScenarioOggi }) {
   return (
     <SchermataOggi
       nome="Giulia"
+      onNotifiche={() => segnaToccoBarra('notifiche')}
+      onMenu={() => segnaToccoBarra('menu')}
       locale={locale}
       giorni={giorniSettimana(OGGI, settimana)}
       andamento={andamentoSettimana(OGGI, settimana, { diario: locale.diario, condiviso: locale.riga.tipo === 'condiviso' })}

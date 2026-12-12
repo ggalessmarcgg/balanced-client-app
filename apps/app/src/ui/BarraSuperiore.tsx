@@ -15,12 +15,17 @@ export type BarraSuperioreProps = {
 
 // Pallino "Da leggere" del Pulsante notifiche (Figma 474:177): 10 × 10 a (15, 0) nel riquadro 24 dell'icona,
 // contorno esterno 2 color sfondo/pagina → riquadro di 14 a (13, −2).
+/** Riquadro di campanella, menu e chiudi: 36 di larghezza; l'area toccabile si allarga a 44 con l'hitSlop. */
+const LARGHEZZA_RIQUADRO = 36;
+const MARGINE_DESTRO = 14;
+const AREA_TOCCABILE = { left: (tocco.minimoIos - LARGHEZZA_RIQUADRO) / 2, right: (tocco.minimoIos - LARGHEZZA_RIQUADRO) / 2 };
 const PALLINO = 10;
 const CONTORNO_PALLINO = 2;
 
 /**
- * Barra superiore delle schermate in-app (Figma 625:382): Logo a sinistra, spazio a riempimento, due aree
- * toccabili 44 × 44 (notifiche e azione). Padding 4 / 8 / 4 / margine pagina, gap 4, altezza 52.
+ * Barra superiore delle schermate in-app (Figma 625:382): Logo a sinistra, spazio a riempimento, due riquadri larghi 36
+ * e alti 44 (notifiche e azione; dal 12/12/2026, prima 44 × 44: le due icone stanno più vicine). Padding 4 / 14 / 4 /
+ * margine pagina, gap 4, altezza 52. L'area toccabile resta 44 × 44: i 4 mancanti per lato li aggiunge l'hitSlop.
  */
 export function BarraSuperiore({ notifiche = 'campanella', azione = 'menu', onNotifiche, onAzione }: BarraSuperioreProps) {
   return (
@@ -32,6 +37,7 @@ export function BarraSuperiore({ notifiche = 'campanella', azione = 'menu', onNo
       ) : (
         <Pressable
           onPress={onNotifiche}
+          hitSlop={AREA_TOCCABILE}
           style={stili.area}
           accessibilityRole="button"
           accessibilityLabel={notifiche === 'conNuove' ? 'Notifiche, nuove da leggere' : 'Notifiche'}
@@ -45,7 +51,7 @@ export function BarraSuperiore({ notifiche = 'campanella', azione = 'menu', onNo
       {azione === 'nascosta' ? (
         <View style={stili.area} />
       ) : (
-        <Pressable onPress={onAzione} style={stili.area} accessibilityRole="button" accessibilityLabel={azione === 'menu' ? 'Menu' : 'Chiudi'}>
+        <Pressable onPress={onAzione} hitSlop={AREA_TOCCABILE} style={stili.area} accessibilityRole="button" accessibilityLabel={azione === 'menu' ? 'Menu' : 'Chiudi'}>
           <Icona misura={24} nome={azione === 'menu' ? 'Menu' : 'Chiudi'} />
         </Pressable>
       )}
@@ -62,11 +68,11 @@ const stili = StyleSheet.create({
     minHeight: 52,
     paddingTop: spazio[4],
     paddingBottom: spazio[4],
-    paddingRight: spazio[8],
+    paddingRight: MARGINE_DESTRO,
     paddingLeft: margine.pagina,
   },
   spazio: { flex: 1 },
-  area: { width: tocco.minimoIos, height: tocco.minimoIos, alignItems: 'center', justifyContent: 'center' },
+  area: { width: LARGHEZZA_RIQUADRO, height: tocco.minimoIos, alignItems: 'center', justifyContent: 'center' },
   icona: { width: misuraIcona[24], height: misuraIcona[24] },
   pallino: {
     position: 'absolute',
