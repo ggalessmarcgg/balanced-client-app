@@ -1007,6 +1007,26 @@ npx expo install --fix                   # riallinea versioni alla SDK
      campanella spento senza riletture); nessun id → nessuna scrittura; ad app chiusa con l'elenco non caricato vale il
      `notifica_id` della push. Verificato: una PATCH sola nei log di PostgREST, nessuna per una giornata senza notifiche.
 
+## Nuova customer journey · Fase 5 (12/12/2026): promemoria push di consulenze e visite di controllo, lato app
+
+- Riferimenti: contratto delle notifiche v0.4, censimento `~/Desktop/censimenti-app/censimento-fase5-promemoria-push.md`, bozza
+  della migrazione `~/Desktop/censimenti-app/fase5-bozza-migrazione.sql` (non applicata: funzioni e job del database li applica
+  la chat di progetto; i testi delle push li compone il server degli agenti).
+- **Quattro tipi nuovi di `client_notifications`**: `consultation_reminder_day_before`, `consultation_reminder_hour_before`,
+  `control_visit_reminder_day_before`, `control_visit_reminder_hour_before`. Sono **solo push**: stanno in `TIPI_ESCLUSI`
+  (`src/core/notifiche/notifiche.ts`, mai nella campanella né nel pallino) e in `TIPI_PROMEMORIA` (`src/core/notifiche/push.ts`,
+  categoria Android "Promemoria"). Le build precedenti li mostrerebbero nella campanella con i testi della riga.
+- **Destinazione `appuntamenti`** (`DestinazionePush`, nome del server `appuntamenti`): `/appuntamenti` sopra la scheda Oggi,
+  anche ad app chiusa come le altre destinazioni. Vale per i quattro tipi e per `measurement_update` quando la push non porta
+  una destinazione; **la destinazione mandata dal server vince sempre sul tipo**, quindi il promemoria delle misure apre
+  Appuntamenti solo da quando il server manda `appuntamenti` al posto di `peso_misure`.
+- **Menu · Appuntamenti**: ogni riga di `control_visits` è una "Visita di controllo", anche il primo controllo (`is_initial` non
+  si legge più); la durata dei controlli viene dalla riga (`durataDaOrari`, 20 minuti come riserva), quella della prima visita
+  (`appointments`) resta 40 minuti qualunque sia il blocco in calendario.
+- Analisi: i quattro tipi nell'evento `notifica_aperta` valgono `altro` finché non si aggiorna `docs/piano-di-traccia.md`.
+- Prove: `/sviluppo/notifiche-prova` ha una notifica locale per ogni promemoria (nessuna push vera); verifica dell'apertura
+  dal debugger in `~/Desktop/censimenti-app/journey-fase5/`.
+
 ## Android (verifica del 29/10/2026 e lotto 1 di correzioni del 30/10/2026)
 
 - Strumenti sul Mac: OpenJDK 17 (formula Homebrew `openjdk@17`, la cask Zulu chiede sudo) e SDK da riga di comando in
