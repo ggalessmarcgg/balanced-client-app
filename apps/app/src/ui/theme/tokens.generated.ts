@@ -1,5 +1,5 @@
 // GENERATO da scripts/tokens/genera-token.mjs a partire da src/ui/theme/figma-tokens.json
-// (file Figma gEx2IMz69sIuUnOYkLBjcf, modalità Chiaro, lettura del 2026-10-23).
+// (file Figma gEx2IMz69sIuUnOYkLBjcf, modalità Chiaro, lettura del 2026-12-12).
 // NON MODIFICARE A MANO: rileggere Figma e rigenerare con `npm run tokens` (vedi CLAUDE.md).
 /* eslint-disable */
 
@@ -253,6 +253,12 @@ export const testi = {
     lineHeight: 18.2,
     letterSpacing: 0,
   },
+  bodyDetailsCorsivo: {
+    fontFamily: 'DMSans_400Regular_Italic',
+    fontSize: 14,
+    lineHeight: 16.8,
+    letterSpacing: 0,
+  },
 } as const;
 
 /** Origine Figma di ogni stile di testo (per la pagina dei componenti e i confronti). */
@@ -385,6 +391,13 @@ export const descrizioniTesti = {
     font: 'DM Sans SemiBold',
     interlinea: '130%',
     spaziatura: '0%',
+  },
+  bodyDetailsCorsivo: {
+    figma: 'App/Body details corsivo',
+    font: 'DM Sans Italic',
+    interlinea: '120%',
+    spaziatura: '0%',
+    descrizione: 'Come App/Body details, in corsivo. Sottotitolo "Perché è adatta a te" nella pagina della nutrizionista (questionario in app).',
   },
 } as const;
 
@@ -750,6 +763,32 @@ export const icone = {
     colore: '#000000',
     ai: false,
   },
+  "20/Obiettivi": {
+    nome: 'Obiettivi',
+    misura: 20,
+    figma: '1046:463',
+    resa: 'lucide',
+    lucide: 'list-checks',
+    lucideComponente: 'ListChecks',
+    tratto: 1.67,
+    trattoFigma: 1.67,
+    coloreVariabile: 'azione/primaria',
+    colore: '#347F75',
+    ai: false,
+  },
+  "20/Orologio": {
+    nome: 'Orologio',
+    misura: 20,
+    figma: '1046:467',
+    resa: 'lucide',
+    lucide: 'clock',
+    lucideComponente: 'Clock',
+    tratto: 1.67,
+    trattoFigma: 1.67,
+    coloreVariabile: 'azione/primaria',
+    colore: '#347F75',
+    ai: false,
+  },
   "20/Più": {
     nome: 'Più',
     misura: 20,
@@ -761,6 +800,19 @@ export const icone = {
     trattoFigma: 1.67,
     coloreVariabile: 'icona/primaria',
     colore: '#000000',
+    ai: false,
+  },
+  "20/Punto elenco": {
+    nome: 'Punto elenco',
+    misura: 20,
+    figma: '1046:457',
+    resa: 'svg',
+    lucide: null,
+    lucideComponente: null,
+    tratto: 1.67,
+    trattoFigma: 1.67,
+    coloreVariabile: 'azione/primaria',
+    colore: '#347F75',
     ai: false,
   },
   "20/Spunta": {
@@ -1288,7 +1340,7 @@ export const icone = {
 export type ChiaveIcona = keyof typeof icone;
 export type IconaPerMisura = {
   16: 'Colazione' | 'Grafico' | 'Imparando la nutrizione' | 'Integrando nuove abitudini' | 'Scelte più consapevoli' | 'Tabella';
-  20: 'Argomento · Acqua' | 'Argomento · Altro' | 'Argomento · Energia' | 'Argomento · Movimento' | 'Argomento · Pasti' | 'Argomento · Sazietà' | 'Calendario' | 'Campanella attiva' | 'Carta' | 'Certificazione' | 'Email' | 'Giù' | 'Info' | 'Link' | 'Matita' | 'Più' | 'Sostituisci' | 'Spunta' | 'Su' | 'Videochiamata' | 'WhatsApp';
+  20: 'Argomento · Acqua' | 'Argomento · Altro' | 'Argomento · Energia' | 'Argomento · Movimento' | 'Argomento · Pasti' | 'Argomento · Sazietà' | 'Calendario' | 'Campanella attiva' | 'Carta' | 'Certificazione' | 'Email' | 'Giù' | 'Info' | 'Link' | 'Matita' | 'Obiettivi' | 'Orologio' | 'Più' | 'Punto elenco' | 'Sostituisci' | 'Spunta' | 'Su' | 'Videochiamata' | 'WhatsApp';
   24: 'Account' | 'Avanti' | 'Avviso' | 'Calendario' | 'Calendario semplice' | 'Campanella' | 'Chiudi' | 'Contenuti' | 'Copia' | 'Energia' | 'Goccia' | 'Grafico' | 'Indietro' | 'Info' | 'Invia' | 'Lucchetto' | 'Matita' | 'Meno' | 'Menu' | 'Microfono' | 'Nutrizionista' | 'Occhio' | 'Occhio barrato' | 'Offline' | 'Penna' | 'Piano' | 'Più' | 'Profilo' | 'Revisioni' | 'Ricette' | 'Spunta' | 'Video';
   32: 'Matita';
   36: 'Conferma' | 'Offline';

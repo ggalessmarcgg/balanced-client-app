@@ -1,6 +1,6 @@
 {
-  "_nota": "Fotografia in sola lettura del file Figma (design system dell'app). Generata con apps/app/scripts/figma/01-variabili-stili.js e 02-icone.js tramite il connettore Figma; da qui scripts/tokens/genera-token.mjs produce src/ui/theme/tokens.generated.ts. Non modificare a mano: rileggere da Figma. Icone rilette il 18/10/2026 sera dopo il ridisegno con Lucide 1.59 e il tratto 1,67 sulle 20. Icone rilette il 23/10/2026 (aggiunta Icona / 24 / Penna, 761:448).",
-  "letturaDel": "2026-10-23",
+  "_nota": "Fotografia in sola lettura del file Figma (design system dell'app). Generata con apps/app/scripts/figma/01-variabili-stili.js e 02-icone.js tramite il connettore Figma; da qui scripts/tokens/genera-token.mjs produce src/ui/theme/tokens.generated.ts. Non modificare a mano: rileggere da Figma. Icone rilette il 18/10/2026 sera dopo il ridisegno con Lucide 1.59 e il tratto 1,67 sulle 20. Icone rilette il 23/10/2026 (aggiunta Icona / 24 / Penna, 761:448). Riletto tutto il 12/12/2026 (aggiunti lo stile App/Body details corsivo e le icone 20 Punto elenco 1046:457, Obiettivi 1046:463, Orologio 1046:467).",
+  "letturaDel": "2026-12-12",
   "fileKey": "gEx2IMz69sIuUnOYkLBjcf",
   "fileName": "Clients App",
   "mode": "Chiaro",
@@ -924,6 +924,21 @@
         "unit": "PERCENT",
         "value": 0
       }
+    },
+    {
+      "name": "App/Body details corsivo",
+      "family": "DM Sans",
+      "style": "Italic",
+      "size": 14,
+      "lineHeight": {
+        "unit": "PERCENT",
+        "value": 120
+      },
+      "letterSpacing": {
+        "unit": "PERCENT",
+        "value": 0
+      },
+      "description": "Come App/Body details, in corsivo. Sottotitolo \"Perché è adatta a te\" nella pagina della nutrizionista (questionario in app)."
     }
   ],
   "paintStyles": [
@@ -1284,6 +1299,24 @@
       "stroke": "icona/primaria"
     },
     {
+      "id": "1046:463",
+      "name": "Icona / 20 / Obiettivi",
+      "size": 20,
+      "description": "Lucide list-checks, nella card degli obiettivi dell'anteprima.",
+      "strokeWeight": 1.67,
+      "shapes": 4,
+      "stroke": "azione/primaria"
+    },
+    {
+      "id": "1046:467",
+      "name": "Icona / 20 / Orologio",
+      "size": 20,
+      "description": "Lucide clock, durata della consulenza.",
+      "strokeWeight": 1.67,
+      "shapes": 2,
+      "stroke": "azione/primaria"
+    },
+    {
       "id": "626:339",
       "name": "Icona / 20 / Più",
       "size": 20,
@@ -1291,6 +1324,15 @@
       "strokeWeight": 1.67,
       "shapes": 2,
       "stroke": "icona/primaria"
+    },
+    {
+      "id": "1046:457",
+      "name": "Icona / 20 / Punto elenco",
+      "size": 20,
+      "description": "Stella dei punti elenco del questionario (stessa icona del funnel web), colore azione/primaria.",
+      "strokeWeight": 1.67,
+      "shapes": 1,
+      "stroke": "azione/primaria"
     },
     {
       "id": "626:335",

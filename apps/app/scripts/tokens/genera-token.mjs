@@ -15,6 +15,7 @@ const FONT = {
   'DM Sans|Regular': 'DMSans_400Regular',
   'DM Sans|SemiBold': 'DMSans_600SemiBold',
   'DM Sans|Light Italic': 'DMSans_300Light_Italic',
+  'DM Sans|Italic': 'DMSans_400Regular_Italic',
   'DM Serif Display|Italic': 'DMSerifDisplay_400Regular_Italic',
 };
 // Istanze alla dimensione ottica di Figma (asse opsz di DM Sans = corpo del testo, tra 9 e 40), in assets/font.

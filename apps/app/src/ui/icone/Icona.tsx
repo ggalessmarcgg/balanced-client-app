@@ -34,7 +34,10 @@ export function Icona<M extends MisuraIcona>({ misura, nome, colore, tratto, eti
 
   if (voce.resa === 'svg') {
     if (voce.ai) return <IconaSostituisci misura={dimensione ?? misura} tratto={trattoEffettivo} etichetta={etichetta} />;
-    return <IconaWhatsApp misura={dimensione ?? misura} colore={colore} etichetta={etichetta} />;
+    if (voce.nome === 'WhatsApp') return <IconaWhatsApp misura={dimensione ?? misura} colore={colore} etichetta={etichetta} />;
+    // Icona non Lucide senza un SVG dedicato (es. 20/Punto elenco, Figma 1046:457): il disegno va aggiunto in ./svg.
+    if (__DEV__) throw new Error(`Icona SVG non disegnata: ${chiave}`);
+    return null;
   }
 
   const Componente = (Lucide as unknown as Record<string, Lucide.LucideIcon | undefined>)[voce.lucideComponente];
