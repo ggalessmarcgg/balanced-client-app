@@ -191,11 +191,21 @@ describe('divergenza dal funnel (onboarding-v2)', { skip: presente ? false : `fu
     assert.ok(pagina.includes('/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/') && pagina.includes('.length < 2') && pagina.includes('?? 0) < 8') && pagina.includes('values.password.length < 8'));
     assert.deepEqual(Object.keys(validaAccount({ nome: 'Maria', email: 'a@b', telefono: '1234567', password: '1234567' })), ['nome', 'email', 'telefono', 'password']);
     assert.deepEqual(validaAccount({ nome: ' Maria  Rossi ', email: ' maria.rossi@email.it ', telefono: '+39 333 1234567', password: '12345678' }), {});
+    // Quando e dove compaiono gli errori (replicato in flusso.ts e nella pagina dell'account): le validazioni solo al tocco
+    // sul pulsante (nessuna all'uscita dal campo), il messaggio del campo si toglie alla modifica di quel campo, il
+    // primo campo in errore viene portato in vista; il messaggio generico sta in cima alla zona del pulsante, sopra il
+    // consenso, e si azzera solo al tocco successivo.
+    assert.ok(!/onBlur/.test(pagina), 'il funnel ora valida all\'uscita dal campo: riallineare');
+    assert.ok(/async function submit\(\) \{\s+if \(submitting \|\| !consent\) return\s+setGenericError\(null\)\s+const nextErrors = validate\(values\)/.test(pagina), 'ordine di submit');
+    assert.ok(/function setValue\(key: FieldKey, value: string\) \{\s+setValues\(\(v\) => \(\{ \.\.\.v, \[key\]: value \}\)\)\s+setErrors\(\(e\) => \(e\[key\] \? \{ \.\.\.e, \[key\]: undefined \} : e\)\)\s+if \(key === 'email'\) setEmailExists\(false\)\s+\}/.test(pagina), 'setValue');
+    assert.equal((pagina.match(/setGenericError\(null\)/g) ?? []).length, 1);
+    assert.ok(pagina.includes("requestScrollTo(FIELD_ORDER.find((key) => nextErrors[key]) ?? 'name')") && pagina.includes("requestScrollTo('email')"));
+    assert.ok(pagina.indexOf('{genericError && (') > pagina.indexOf('Zona CTA fissa') && pagina.indexOf('{genericError && (') < pagina.indexOf('role="checkbox"'), 'posizione del messaggio generico');
     const controlla = piatto(sorgente('ui', 'pages', 'CheckEmailPage.tsx'));
     const reinvio = piatto(sorgente('ui', 'pages', 'ResendEmailCard.tsx'));
     const t = TESTI_CONTROLLA_EMAIL;
     for (const testo of [t.testo.prima.trim(), t.promemoria[0]!.evidenza, t.promemoria[0]!.testo.trim(), t.promemoria[1]!.evidenza, t.promemoria[1]!.testo.trim(), t.problemi.prima.trim(), t.problemi.evidenza]) assert.ok(controlla.includes(testo), testo);
-    for (const testo of [t.domandaReinvio, t.reinvia, t.troppi, t.errore, 'Invia di nuovo tra', 'Ti abbiamo inviato una nuova email a']) assert.ok(reinvio.includes(testo), testo);
+    for (const testo of [t.domandaReinvio, t.reinvia, t.troppi, t.errore, 'Invia di nuovo tra', t.inviata.prima.trim()]) assert.ok(reinvio.includes(testo), testo);
     assert.equal(ATTESA_REINVIO_ACCOUNT_SECONDI, Number(/COUNTDOWN_SECONDS = (\d+)/.exec(reinvio)?.[1]));
   });
 

@@ -50,10 +50,12 @@ export type FasePrenota =
   | { tipo: 'dataOra'; nutrizionista: NutrizionistaAssegnata; orari: StatoOrari; scheda: number; scelta: OrarioDisponibile | null; invio: boolean; errore: ErroreOrario | null }
   /**
    * "Crea il tuo account". `nutrizionista` è null solo dopo la ripresa dalla copia (nessuna chiamata all'apertura).
-   * `errori` sono le validazioni per campo, `avviso` il messaggio sopra il pulsante, `emailEsistente` la variante con
-   * "Accedi alla tua area personale".
+   * Come nel funnel: `errori` (validazioni per campo) compaiono solo al tocco su "Crea account e prenota" e ognuno
+   * sparisce quando si modifica il suo campo; `avviso` (messaggio nella zona del pulsante) compare dopo un tentativo non
+   * riuscito e resta finché non si tocca di nuovo il pulsante; `richiamo` chiede di portare in vista il primo campo in
+   * errore; `emailEsistente` è la variante con "Accedi alla tua area personale".
    */
-  | { tipo: 'account'; nutrizionista: NutrizionistaAssegnata | null; campi: CampiAccount; consenso: boolean; errori: Partial<Record<CampoAccount, string>>; avviso: string | null; invio: boolean; emailEsistente: boolean }
+  | { tipo: 'account'; nutrizionista: NutrizionistaAssegnata | null; campi: CampiAccount; consenso: boolean; errori: Partial<Record<CampoAccount, string>>; avviso: string | null; invio: boolean; emailEsistente: boolean; richiamo: { campo: CampoAccount; volta: number } | null }
   /** "Controlla la tua email": `reinvioDalle` è l'istante da cui si può reinviare; `verifica` = accesso di rientro in corso. */
   | { tipo: 'controllaEmail'; email: string; reinvioDalle: number; reinvio: boolean; esitoReinvio: 'inviata' | 'troppi' | 'errore' | null; verifica: boolean }
   /** Email confermata e accesso riuscito: si esce dal flusso verso lo smistamento (conferma della consulenza). */
@@ -115,6 +117,8 @@ export type FlussoPrenota = {
   chiudi(): void;
 };
 
+/** Ordine dei campi del modulo (il primo in errore viene portato in vista, come nel funnel). */
+const ORDINE_CAMPI: readonly CampoAccount[] = ['nome', 'email', 'telefono', 'password'];
 const INTRODUZIONE: FasePrenota = { tipo: 'introduzione', avvio: false, errore: false };
 const pausa = (ms: number) => new Promise<void>((risolvi) => setTimeout(risolvi, ms));
 
@@ -255,7 +259,7 @@ export function creaFlussoPrenota({ client, accesso, archivio, attendi = pausa, 
   }
 
   const apriAccount = (nutrizionista: NutrizionistaAssegnata | null, risposte: Risposte = stato.risposte) =>
-    imposta({ tipo: 'account', nutrizionista, campi: CAMPI_VUOTI, consenso: false, errori: {}, avviso: null, invio: false, emailEsistente: false }, risposte);
+    imposta({ tipo: 'account', nutrizionista, campi: CAMPI_VUOTI, consenso: false, errori: {}, avviso: null, invio: false, emailEsistente: false, richiamo: null }, risposte);
 
   const apriDataOra = (nutrizionista: NutrizionistaAssegnata) => {
     imposta({ tipo: 'dataOra', nutrizionista, orari: { tipo: 'caricamento' }, scheda: 0, scelta: null, invio: false, errore: null });
@@ -463,20 +467,21 @@ export function creaFlussoPrenota({ client, accesso, archivio, attendi = pausa, 
         if (fase.invio) return fase;
         const { [nome]: _tolto, ...errori } = fase.errori;
         // Modificando l'email la variante "già registrata" sparisce, come nel funnel.
-        return { ...fase, campi: { ...fase.campi, [nome]: valore }, errori, avviso: null, emailEsistente: nome === 'email' ? false : fase.emailEsistente };
+        return { ...fase, campi: { ...fase.campi, [nome]: valore }, errori, emailEsistente: nome === 'email' ? false : fase.emailEsistente };
       });
     },
 
     consenso(accettato) {
-      modificaFase('account', (fase) => (fase.invio ? fase : { ...fase, consenso: accettato, avviso: null }));
+      modificaFase('account', (fase) => (fase.invio ? fase : { ...fase, consenso: accettato }));
     },
 
     async creaAccount() {
       const fase = stato.fase;
       if (fase.tipo !== 'account' || fase.invio || inVolo || !fase.consenso || fase.emailEsistente || !token) return;
       const errori = validaAccount(fase.campi);
-      // Con errori di validazione nessuna chiamata parte.
-      if (Object.keys(errori).length > 0) return imposta({ ...fase, errori, avviso: null });
+      // Con errori di validazione nessuna chiamata parte: messaggi sotto i campi e primo campo in errore portato in vista.
+      const primo = ORDINE_CAMPI.find((campo) => errori[campo]);
+      if (primo) return imposta({ ...fase, errori, avviso: null, richiamo: { campo: primo, volta: (fase.richiamo?.volta ?? 0) + 1 } });
       const g = generazione;
       const dati = datiRegistrazione(fase.campi);
       inVolo = true;
@@ -496,7 +501,7 @@ export function creaFlussoPrenota({ client, accesso, archivio, attendi = pausa, 
             credenziali = { email: dati.email, password: dati.password };
             return imposta({ tipo: 'controllaEmail', email: dati.email, reinvioDalle: adesso() + ATTESA_REINVIO_ACCOUNT_SECONDI * 1000, reinvio: false, esitoReinvio: null, verifica: false });
           case 'emailEsistente':
-            return imposta({ ...fase, invio: false, avviso: null, errori: { email: TESTI_ACCOUNT.emailEsistente }, emailEsistente: true });
+            return imposta({ ...fase, invio: false, avviso: null, errori: { email: TESTI_ACCOUNT.emailEsistente }, emailEsistente: true, richiamo: { campo: 'email', volta: (fase.richiamo?.volta ?? 0) + 1 } });
           case 'scaduto':
             return imposta({ tipo: 'scaduto' });
           case 'incompleto':

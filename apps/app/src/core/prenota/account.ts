@@ -50,10 +50,13 @@ export const TESTI_CONTROLLA_EMAIL = {
   domandaReinvio: "Non hai ricevuto l'email o il link è scaduto?",
   reinvia: "Invia di nuovo l'email",
   reinviaTra: (secondi: number) => `Invia di nuovo tra ${secondi} s`,
-  inviata: (email: string) => `Ti abbiamo inviato una nuova email a ${email}.`,
+  /** Esito del reinvio (Prenota · 14.1, 1113:10341): l'email in grassetto tra le due parti. */
+  inviata: { prima: 'Ti abbiamo inviato una nuova email a ', dopo: '.' },
   troppi: 'Hai richiesto troppi invii. Riprova tra qualche minuto.',
   errore: "Non siamo riusciti a inviare l'email. Riprova tra poco o scrivici su WhatsApp.",
   problemi: { prima: "Problemi con l'email? ", evidenza: 'Scrivici su WhatsApp' },
+  /** Prenota · 14.2 (1113:10343): durante il rientro automatico, mentre l'accesso è in corso. */
+  accessoInCorso: 'Accesso in corso',
 } as const;
 
 /** Validazioni del funnel: nome con almeno due parole, email valida, telefono con almeno 8 cifre, password di almeno 8 caratteri. */

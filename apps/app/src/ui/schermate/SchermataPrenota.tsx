@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,6 +27,7 @@ import {
 import { TESTI_NESSUN_ORARIO } from '@/core/prenotazione/conferma';
 import type { OrarioDisponibile } from '@/core/prenotazione/orari';
 import { CampoPassword } from '@/ui/CampoPassword';
+import { CaricamentoConTesto } from '@/ui/CaricamentoConTesto';
 import { CampoTesto } from '@/ui/CampoTesto';
 import { Icona } from '@/ui/icone';
 import { IconaPercorso } from '@/ui/icone/svg/IconaPercorso';
@@ -284,9 +285,15 @@ function PaginaFinale({ stato, azioni }: { stato: StatoPrenota; azioni: AzioniPr
  * scorrimento segue la regola unica della tastiera (campo a fuoco subito sopra la tastiera, lo scorrimento non la chiude,
  * le azioni restano al loro posto, coperte), come fa la `Pagina`.
  */
-function CorpoEAzioni({ children, piede, spazioSotto = spazio[24], conCampi = false }: { children: ReactNode; piede: ReactNode; spazioSotto?: number; conCampi?: boolean }) {
+function CorpoEAzioni({ children, piede, spazioSotto = spazio[24], conCampi = false, portaInVista = null }: { children: ReactNode; piede: ReactNode; spazioSotto?: number; conCampi?: boolean; portaInVista?: PortaInVista | null }) {
   const stileContenuto = [stili.corpo, { gap: spazio[24], paddingBottom: spazioSotto }];
-  if (conCampi) return <CorpoConCampi piede={piede} stileContenuto={stileContenuto}>{children}</CorpoConCampi>;
+  if (conCampi) {
+    return (
+      <CorpoConCampi piede={piede} stileContenuto={stileContenuto} portaInVista={portaInVista}>
+        {children}
+      </CorpoConCampi>
+    );
+  }
   return (
     <>
       <ScrollView {...PROPRIETA_SCORRIMENTO} style={stili.cresce} contentContainerStyle={stileContenuto}>
@@ -297,13 +304,32 @@ function CorpoEAzioni({ children, piede, spazioSotto = spazio[24], conCampi = fa
   );
 }
 
-function CorpoConCampi({ children, piede, stileContenuto }: { children: ReactNode; piede: ReactNode; stileContenuto: StyleProp<ViewStyle> }) {
+/** Etichetta, campo e messaggio d'errore: quanto deve stare in vista sotto la cima del campo richiamato. */
+const ALTEZZA_CAMPO_IN_VISTA = 100;
+
+/** Richiesta di portare in vista un punto del contenuto (`y` dall'alto); `volta` cambia a ogni richiesta. */
+type PortaInVista = { y: number; volta: number };
+
+function CorpoConCampi({ children, piede, stileContenuto, portaInVista }: { children: ReactNode; piede: ReactNode; stileContenuto: StyleProp<ViewStyle>; portaInVista: PortaInVista | null }) {
   const insets = useSafeAreaInsets();
   const [altezzaPiede, setAltezzaPiede] = useState(0);
-  const { riferimento, onScroll, stileSpazio, contesto } = useScorrimentoConTastiera(altezzaPiede + insets.bottom);
+  const { riferimento, posizione, onScroll, stileSpazio, contesto } = useScorrimentoConTastiera(altezzaPiede + insets.bottom);
+  const riduci = useContext(Riduci);
+  const [altezzaVista, setAltezzaVista] = useState(0);
+  // Come `scrollIntoView` con "nearest" nel funnel: si scorre solo se il campo non è già in vista, e del minimo.
+  useEffect(() => {
+    if (!portaInVista || altezzaVista === 0) return;
+    const scorso = posizione.value;
+    const cima = portaInVista.y - spazio[24];
+    const fondo = portaInVista.y + ALTEZZA_CAMPO_IN_VISTA;
+    if (cima < scorso) riferimento.current?.scrollTo({ y: Math.max(0, cima), animated: !riduci });
+    else if (fondo > scorso + altezzaVista) riferimento.current?.scrollTo({ y: fondo - altezzaVista, animated: !riduci });
+    // Solo alla richiesta (`volta`): non quando cambiano le misure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portaInVista?.volta]);
   return (
     <>
-      <Reanimated.ScrollView {...PROPRIETA_SCORRIMENTO} ref={riferimento} onScroll={onScroll} scrollEventThrottle={16} style={stili.cresce} contentContainerStyle={stileContenuto} keyboardShouldPersistTaps="handled" keyboardDismissMode="none">
+      <Reanimated.ScrollView {...PROPRIETA_SCORRIMENTO} ref={riferimento} onScroll={onScroll} scrollEventThrottle={16} onLayout={(e) => setAltezzaVista(e.nativeEvent.layout.height)} style={stili.cresce} contentContainerStyle={stileContenuto} keyboardShouldPersistTaps="handled" keyboardDismissMode="none">
         <FornitoreCampi value={contesto}>{children}</FornitoreCampi>
         <Reanimated.View style={stileSpazio} />
       </Reanimated.ScrollView>
@@ -325,9 +351,20 @@ function PaginaAccount({ fase, azioni }: { fase: Extract<FasePrenota, { tipo: 'a
   const telefono = useRef<ComponentRef<typeof TextInput>>(null);
   const password = useRef<ComponentRef<typeof TextInput>>(null);
   const t = TESTI_ACCOUNT.campi;
+  // Come nel funnel: al tocco sul pulsante con errori (o con l'email già registrata) il primo campo in errore torna in
+  // vista. Le posizioni dei campi nel contenuto si misurano al layout.
+  const [posizioni, setPosizioni] = useState<{ cima: number; campi: Partial<Record<CampoAccount, number>> }>({ cima: 0, campi: {} });
+  const misura = (campo: CampoAccount | 'cima') => (e: LayoutChangeEvent) => {
+    const y = e.nativeEvent.layout.y;
+    setPosizioni((p) => (campo === 'cima' ? (p.cima === y ? p : { ...p, cima: y }) : p.campi[campo] === y ? p : { ...p, campi: { ...p.campi, [campo]: y } }));
+  };
+  const richiamo = fase.richiamo;
+  const yRichiamo = richiamo ? posizioni.cima + (posizioni.campi[richiamo.campo] ?? 0) : 0;
+  const portaInVista = useMemo(() => (richiamo ? { y: yRichiamo, volta: richiamo.volta } : null), [richiamo, yRichiamo]);
   return (
     <CorpoEAzioni
       conCampi
+      portaInVista={portaInVista}
       piede={
         <View style={[stili.azioni, stili.azioniAccount]}>
           {fase.avviso ? <Messaggio tipo="errore" testo={fase.avviso} /> : null}
@@ -342,39 +379,43 @@ function PaginaAccount({ fase, azioni }: { fase: Extract<FasePrenota, { tipo: 'a
       }
     >
       <Titolo titolo={TESTI_ACCOUNT.titolo} />
-      <View style={stili.campi}>
-        <CampoTesto
-          etichetta={t.nome.etichetta}
-          segnaposto={t.nome.segnaposto}
-          valore={fase.campi.nome}
-          onChangeText={(v) => azioni.onCampo('nome', v)}
-          messaggio={fase.errori.nome}
-          disabilitato={fase.invio}
-          autoCapitalize="words"
-          autoComplete="name"
-          textContentType="name"
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => email.current?.focus()}
-        />
-        <CampoTesto
-          inputRef={email}
-          etichetta={t.email.etichetta}
-          segnaposto={t.email.segnaposto}
-          valore={fase.campi.email}
-          onChangeText={(v) => azioni.onCampo('email', v)}
-          messaggio={fase.errori.email}
-          disabilitato={fase.invio}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="email"
-          textContentType="emailAddress"
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => telefono.current?.focus()}
-        />
-        <View style={stili.campoConNota}>
+      <View style={stili.campi} onLayout={misura('cima')}>
+        <View style={stili.testoPieno} onLayout={misura('nome')}>
+          <CampoTesto
+            etichetta={t.nome.etichetta}
+            segnaposto={t.nome.segnaposto}
+            valore={fase.campi.nome}
+            onChangeText={(v) => azioni.onCampo('nome', v)}
+            messaggio={fase.errori.nome}
+            disabilitato={fase.invio}
+            autoCapitalize="words"
+            autoComplete="name"
+            textContentType="name"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => email.current?.focus()}
+          />
+        </View>
+        <View style={stili.testoPieno} onLayout={misura('email')}>
+          <CampoTesto
+            inputRef={email}
+            etichetta={t.email.etichetta}
+            segnaposto={t.email.segnaposto}
+            valore={fase.campi.email}
+            onChangeText={(v) => azioni.onCampo('email', v)}
+            messaggio={fase.errori.email}
+            disabilitato={fase.invio}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => telefono.current?.focus()}
+          />
+        </View>
+        <View style={stili.campoConNota} onLayout={misura('telefono')}>
           <CampoTesto
             inputRef={telefono}
             etichetta={t.telefono.etichetta}
@@ -392,7 +433,7 @@ function PaginaAccount({ fase, azioni }: { fase: Extract<FasePrenota, { tipo: 'a
           />
           <Testo stile="bodyDetailsCorsivo">{t.telefono.nota}</Testo>
         </View>
-        <View style={stili.campoConNota}>
+        <View style={stili.campoConNota} onLayout={misura('password')}>
           <CampoPassword
             inputRef={password}
             etichetta={t.password.etichetta}
@@ -427,7 +468,15 @@ function ControllaEmail({ fase, azioni, sovrapposti }: { fase: Extract<FasePreno
     const timer = setInterval(aggiorna, 500);
     return () => clearInterval(timer);
   }, [fase.reinvioDalle]);
-  const esito = fase.esitoReinvio === 'inviata' ? t.inviata(fase.email) : fase.esitoReinvio === 'troppi' ? t.troppi : fase.esitoReinvio === 'errore' ? t.errore : null;
+  // Prenota · 14.2: mentre l'accesso del rientro automatico è in corso, il caricamento con testo al posto del contenuto.
+  if (fase.verifica) {
+    return (
+      <Pagina sovrapposti={sovrapposti} scorrevole={false}>
+        <View style={stili.intestazioneVuota} />
+        <CaricamentoConTesto titolo={t.accessoInCorso} />
+      </Pagina>
+    );
+  }
   return (
     <Struttura
       azioni={azioni}
@@ -457,7 +506,14 @@ function ControllaEmail({ fase, azioni, sovrapposti }: { fase: Extract<FasePreno
         </View>
         <View style={[stili.card, stili.cardReinvio]}>
           <Testo stile="etichetta">{t.domandaReinvio}</Testo>
-          {esito ? <Messaggio tipo={fase.esitoReinvio === 'inviata' ? 'info' : 'errore'} testo={esito} dentroCard /> : null}
+          {/* Esito del reinvio sotto la domanda (Prenota · 14.1, 1113:10341); i due errori non sono disegnati. */}
+          {fase.esitoReinvio === 'inviata' ? (
+            <TestoConEvidenza prima={t.inviata.prima} evidenza={fase.email} dopo={t.inviata.dopo} />
+          ) : fase.esitoReinvio ? (
+            <Testo stile="body" colore={colori.testo.errore}>
+              {fase.esitoReinvio === 'troppi' ? t.troppi : t.errore}
+            </Testo>
+          ) : null}
           {secondi > 0 ? (
             <Pulsante etichetta={t.reinviaTra(secondi)} livello="secondario" stato="disabilitato" />
           ) : (
@@ -886,6 +942,8 @@ const stili = StyleSheet.create({
   azioniAccount: { gap: spazio[8] },
   campi: { alignSelf: 'stretch', gap: spazio[16] },
   campoConNota: { alignSelf: 'stretch', gap: spazio[4] },
+  // Intestazione vuota di Prenota · 14.2 (1113:10345): 36, come lo spazio della freccia nelle schermate di Racconta.
+  intestazioneVuota: { height: spazio[36] },
   problemi: { paddingTop: spazio[12], paddingBottom: spazio[16], paddingHorizontal: margine.pagina },
   cardEmail: { alignSelf: 'stretch', gap: spazio[12] },
   cardPromemoria: { padding: spazio[24], gap: spazio[24] },

@@ -47,8 +47,9 @@ export const STATI_PRENOTA = [
   ['prenota-13-email-registrata', 'Prenota · 13 · Email già registrata (1042:9147)'],
   ['prenota-14-controlla-email', 'Prenota · 14 · Controlla la tua email (1042:9249), reinvio disponibile'],
   ['prenota-14-attesa', 'Prenota · 14 · Controlla la tua email con il conto alla rovescia del reinvio'],
-  ['prenota-14-inviata', 'Prenota · 14 · Controlla la tua email dopo un reinvio riuscito'],
+  ['prenota-14-inviata', 'Prenota · 14.1 · Controlla la tua email · email inviata di nuovo (1113:10297)'],
   ['prenota-14-troppi', 'Prenota · 14 · Controlla la tua email dopo troppi invii'],
+  ['prenota-14.2-accesso-in-corso', 'Prenota · 14.2 · Accesso in corso, durante il rientro automatico (1113:10343)'],
   ['prenota-15-nessuna-disponibilita', 'Prenota · 15 · Nessuna disponibilità (1042:9304)'],
   ['prenota-16-scaduto', 'Prenota · 16 · Percorso scaduto (1102:10000)'],
 ] as const;
@@ -72,7 +73,7 @@ const dataOra = (extra: Partial<Extract<FasePrenota, { tipo: 'dataOra' }>> = {})
 
 const CAMPI_FIGMA: CampiAccount = { nome: 'Maria Rossi', email: 'maria.rossi@email.it', telefono: '333 1234567', password: 'segreta-12' };
 const CAMPI_VUOTI: CampiAccount = { nome: '', email: '', telefono: '', password: '' };
-const account = (extra: Partial<Extract<FasePrenota, { tipo: 'account' }>> = {}): FasePrenota => ({ tipo: 'account', nutrizionista: NUTRIZIONISTA_FINTA, campi: CAMPI_FIGMA, consenso: true, errori: {}, avviso: null, invio: false, emailEsistente: false, ...extra });
+const account = (extra: Partial<Extract<FasePrenota, { tipo: 'account' }>> = {}): FasePrenota => ({ tipo: 'account', nutrizionista: NUTRIZIONISTA_FINTA, campi: CAMPI_FIGMA, consenso: true, errori: {}, avviso: null, invio: false, emailEsistente: false, richiamo: null, ...extra });
 const controllaEmail = (extra: Partial<Extract<FasePrenota, { tipo: 'controllaEmail' }>> = {}): FasePrenota => ({ tipo: 'controllaEmail', email: CAMPI_FIGMA.email, reinvioDalle: 0, reinvio: false, esitoReinvio: null, verifica: false, ...extra });
 
 function statoIniziale(chiave: ChiaveStatoPrenota): { stato: StatoPrenota; attesaFerma?: SchermataPrenotaProps['attesaFerma'] } {
@@ -145,6 +146,8 @@ function statoIniziale(chiave: ChiaveStatoPrenota): { stato: StatoPrenota; attes
       return con(controllaEmail({ reinvioDalle: Date.now() + 60_000, esitoReinvio: 'inviata' }));
     case 'prenota-14-troppi':
       return con(controllaEmail({ reinvioDalle: Date.now() + 60_000, esitoReinvio: 'troppi' }));
+    case 'prenota-14.2-accesso-in-corso':
+      return con(controllaEmail({ verifica: true }));
     case 'prenota-15-nessuna-disponibilita':
       return con({ tipo: 'nessunaDisponibilita' });
     case 'prenota-16-scaduto':
@@ -176,7 +179,7 @@ export function PrenotaSviluppo({ chiave }: { chiave: ChiaveStatoPrenota }) {
     onRiprovaOrari: nulla,
     onConfermaOrario: nulla,
     onRicomincia: nulla,
-    onCampo: (nome, valore) => modifica((f) => (f.tipo === 'account' ? { ...f, campi: { ...f.campi, [nome]: valore }, errori: { ...f.errori, [nome]: undefined }, avviso: null, emailEsistente: nome === 'email' ? false : f.emailEsistente } : f)),
+    onCampo: (nome, valore) => modifica((f) => (f.tipo === 'account' ? { ...f, campi: { ...f.campi, [nome]: valore }, errori: { ...f.errori, [nome]: undefined }, emailEsistente: nome === 'email' ? false : f.emailEsistente } : f)),
     onConsenso: (consenso) => modifica((f) => (f.tipo === 'account' ? { ...f, consenso } : f)),
     onCreaAccount: nulla,
     onAccediEsistente: nulla,

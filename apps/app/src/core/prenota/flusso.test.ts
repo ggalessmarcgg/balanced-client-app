@@ -471,9 +471,15 @@ describe('flusso del questionario · account, controlla la tua email e rientro',
     await t.flusso.creaAccount();
     assert.deepEqual(t.fase('account').errori, { nome: 'Inserisci nome e cognome.', email: 'Inserisci un indirizzo email valido.', telefono: 'Inserisci un numero di telefono valido.', password: 'La password deve avere almeno 8 caratteri.' });
     assert.deepEqual(t.punti(), []);
+    assert.deepEqual(t.fase('account').richiamo, { campo: 'nome', volta: 1 });
     t.flusso.campo('nome', 'Maria Rossi');
     assert.equal(t.fase('account').errori.nome, undefined);
     assert.equal(t.fase('account').errori.email, 'Inserisci un indirizzo email valido.');
+    // Nessuna validazione mentre si scrive: un valore ancora sbagliato non fa ricomparire il messaggio.
+    t.flusso.campo('nome', 'M');
+    assert.equal(t.fase('account').errori.nome, undefined);
+    await t.flusso.creaAccount();
+    assert.deepEqual(t.fase('account').richiamo, { campo: 'nome', volta: 2 });
   });
 
   it('account creato: una sola chiamata senza dati nel registro, copia del percorso cancellata, "Controlla la tua email" con l\'attesa di 60 secondi', async () => {
@@ -514,8 +520,11 @@ describe('flusso del questionario · account, controlla la tua email e rientro',
       assert.deepEqual([t.fase('account').avviso, t.fase('account').invio, t.fase('account').campi.password], [testo, false, DATI.password]);
       assert.equal(t.punti().length, 1);
       assert.deepEqual(t.attese, []);
+      // Come nel funnel: il messaggio resta mentre si correggono i campi e sparisce al tocco successivo sul pulsante.
       t.flusso.campo('telefono', '333 7654321');
-      assert.equal(t.fase('account').avviso, null);
+      t.flusso.consenso(false);
+      t.flusso.consenso(true);
+      assert.equal(t.fase('account').avviso, testo);
     });
   }
 
