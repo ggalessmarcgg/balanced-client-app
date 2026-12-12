@@ -181,6 +181,15 @@ comuni dei campi in `src/ui/tastiera.ts`.
   dell'abbonato. In codice: `StrutturaPagina` in
   `src/ui/schermate/SchermateTrasversali.tsx` (`barraSuperiore`,
   `barraNavigazione`), predefinito senza barra. Vale anche per le pagine future.
+- **Avviso connessione nelle schede dell'app completa** (12/12/2026, Trasversali 563:4517): Oggi, Revisioni e Account mostrano
+  l'`AvvisoConnessione` (`nelContenuto`) in cima al contenuto, sopra i dati salvati, quando l'ultima lettura è fallita per la
+  rete. Il segnale è uno solo (`src/servizi/connessione.ts`: `segnaConnessione`, `useSenzaRete`) e lo aggiornano le letture che
+  già si fanno (stato del cliente all'avvio e a ogni ritorno in primo piano, diario di oggi, revisioni): nessuna chiamata in
+  più, nessun ascolto della rete. Le rotte passano `senzaRete` alle schermate. La bozza del diario resta sul telefono e
+  riparte alla prima lettura riuscita. L'avviso compare qualche secondo dopo il rientro (supabase-js ripete le letture
+  fallite prima di restituire l'errore) e sparisce alla prima lettura riuscita. Piano e Le tue ricette tengono il loro
+  `daCache`. Verifica bloccando `fetch` dal debugger (lasciando passare PostHog, altrimenti il riquadro di LogBox copre la
+  barra): `~/Desktop/censimenti-app/journey-fase3-prove-account/senza-rete/`.
 - Notifica breve: 16 sopra l'area sicura inferiore, margini 20
   (`NotificaInBasso`); nelle pagine con la barra di navigazione sta sopra la barra.
 - Contatti del supporto: si **copiano** negli appunti (`expo-clipboard`, icona
