@@ -181,7 +181,8 @@ comuni dei campi in `src/ui/tastiera.ts`.
   dell'abbonato. In codice: `StrutturaPagina` in
   `src/ui/schermate/SchermateTrasversali.tsx` (`barraSuperiore`,
   `barraNavigazione`), predefinito senza barra. Vale anche per le pagine future.
-- **Avviso connessione nelle schede dell'app completa** (12/12/2026, Trasversali 563:4517): Oggi, Revisioni e Account mostrano
+- **Avviso connessione nelle schede dell'app completa** (12/12/2026, Trasversali 563:4517): Oggi, Revisioni, Account e il Piano
+  "prima del percorso" (fase `primaDelPercorso` con `senzaRete`, dove il Piano non legge nulla) mostrano
   l'`AvvisoConnessione` (`nelContenuto`) in cima al contenuto, sopra i dati salvati, quando l'ultima lettura è fallita per la
   rete. Il segnale è uno solo (`src/servizi/connessione.ts`: `segnaConnessione`, `useSenzaRete`) e lo aggiornano le letture che
   già si fanno (stato del cliente all'avvio e a ogni ritorno in primo piano, diario di oggi, revisioni): nessuna chiamata in
