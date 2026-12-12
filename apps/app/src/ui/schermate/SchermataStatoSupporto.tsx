@@ -21,6 +21,8 @@ export type SchermataStatoSupportoProps = {
   /** Tocco della card "Il tuo account" (assente in Stati 11). */
   onAccount?: () => void;
   onEsci: () => void;
+  /** Azione primaria sopra "Esci" (Journey · 8, 1043:9695: "Scegli un nuovo orario"). */
+  azione?: { etichetta: string; onPress?: () => void } | null;
   onEmailSupporto?: () => void;
   onTelefonoSupporto?: () => void;
   onNutrizionista?: () => void;
@@ -31,14 +33,16 @@ export type SchermataStatoSupportoProps = {
 /**
  * Schermate di stato con il blocco Supporto (Figma Journey 4, 5, 6, 8 e Stati 11): barra superiore con le icone
  * nascoste, saluto, Supporto (righe che copiano il contatto), card della nutrizionista, card "Il tuo account" (dal
- * 31/10/2026: l'Account è raggiungibile anche prima dell'abbonamento); in fondo solo "Esci" (Figma 1043:9418).
+ * 31/10/2026: l'Account è raggiungibile anche prima dell'abbonamento); in fondo "Esci" (Figma 1043:9418), preceduto
+ * dall'azione primaria dove il disegno la prevede (Journey · 8).
  */
-export function SchermataStatoSupporto({ titolo, testo, nutrizionista, account, onAccount, onEsci, onEmailSupporto, onTelefonoSupporto, onNutrizionista, sovrapposti }: SchermataStatoSupportoProps) {
+export function SchermataStatoSupporto({ titolo, testo, nutrizionista, account, onAccount, onEsci, azione, onEmailSupporto, onTelefonoSupporto, onNutrizionista, sovrapposti }: SchermataStatoSupportoProps) {
   return (
     <Pagina
       sovrapposti={sovrapposti}
       piede={
         <View style={stili.comandi}>
+          {azione ? <Pulsante etichetta={azione.etichetta} onPress={azione.onPress} /> : null}
           <Pulsante etichetta="Esci" livello="terziario" onPress={onEsci} style={stili.centrato} />
         </View>
       }
@@ -67,5 +71,5 @@ const stili = StyleSheet.create({
   saluto: { gap: spazio[8] },
   gruppo: { gap: spazio[12] },
   centrato: { alignSelf: 'center' },
-  comandi: { paddingTop: spazio[12], paddingBottom: spazio[8], paddingHorizontal: margine.pagina, gap: spazio[4], alignItems: 'center' },
+  comandi: { paddingTop: spazio[12], paddingBottom: spazio[8], paddingHorizontal: margine.pagina, gap: spazio[4], alignItems: 'stretch' },
 });

@@ -10,7 +10,7 @@ import { NotificaBreve } from '@/ui/NotificaBreve';
 import { NotificaInBasso } from '@/ui/schermate/NotificaInBasso';
 import { SchermataAccesso, type VarianteAccesso } from '@/ui/schermate/SchermataAccesso';
 import { SchermataRecupero } from '@/ui/schermate/SchermataRecupero';
-import { SchermataAccountNonCollegato, SchermataSituazioneNonRiconosciuta, SchermataConsulenzaAnnullata, SchermataConsulenzaNonSvolta, SchermataPercorsoConcluso, SchermataPercorsoNonAttivo } from '@/ui/schermate/SchermateStato';
+import { SchermataAccountNonCollegato, SchermataSituazioneNonRiconosciuta, SchermataConsulenzaNonSvolta, SchermataPercorsoConcluso, SchermataPercorsoNonAttivo } from '@/ui/schermate/SchermateStato';
 import { SchermataErrore } from '@/ui/schermate/SchermataErrore';
 import { SchermataCaricamento, SchermataErroreCaricamento, SchermataSenzaConnessione } from '@/ui/schermate/SchermateTrasversali';
 import { AccountSviluppo } from '@/ui/sviluppo/AccountSviluppo';
@@ -24,6 +24,7 @@ import { PrenotaSviluppo, STATI_PRENOTA, type ChiaveStatoPrenota } from '@/ui/sv
 import { RaccontaSviluppo } from '@/ui/sviluppo/RaccontaSviluppo';
 import { RevisioniSviluppo } from '@/ui/sviluppo/RevisioniSviluppo';
 import { RiepilogoSviluppo } from '@/ui/sviluppo/RiepilogoSviluppo';
+import { RiprenotazioneSviluppo } from '@/ui/sviluppo/RiprenotazioneSviluppo';
 import { StatiSviluppo } from '@/ui/sviluppo/StatiSviluppo';
 import { StoricoSviluppo } from '@/ui/sviluppo/StoricoSviluppo';
 import { colori, margine, spazio, testi, tocco } from '@/ui/theme';
@@ -55,7 +56,16 @@ export const STATI_SVILUPPO = [
   ['stati-5-confermata', 'G · Stati 5 · Consulenza prenotata (550:3890)'],
   ['H', 'H · Journey 4 · Consulenza svolta, percorso da attivare (1043:9396)'],
   ['I', 'I · Journey 6 · Consulenza non svolta o annullata tardi (1043:9532)'],
-  ['M', 'M · Journey 8 · Consulenza annullata con preavviso (1043:9668)'],
+  ['M', 'M · Journey 8 · Consulenza annullata con preavviso (1043:9668): riprenotazione gratuita con i servizi finti, fino a Oggi'],
+  ['journey-8-orario-preso', 'M · Riprenotazione · orario preso alla conferma (slot_taken), poi riuscita'],
+  ['journey-8-giorno-pieno', 'M · Riprenotazione · giorno pieno alla conferma (day_full)'],
+  ['journey-8-non-piu-libero', 'M · Riprenotazione · orario non più tra i liberi (slot_unavailable)'],
+  ['journey-8-orario-passato', 'M · Riprenotazione · orario passato alla conferma (slot_in_past)'],
+  ['journey-8-nessun-orario', 'M · Riprenotazione · nessun orario nei 14 giorni'],
+  ['journey-8-senza-nutrizionista', 'M · Riprenotazione · nessuna nutrizionista attiva (no_nutritionist)'],
+  ['journey-8-non-idonea', 'M · Riprenotazione · non più idonea (not_eligible): si rilegge lo stato'],
+  ['journey-8-errore', 'M · Riprenotazione · errore con "Riprova"'],
+  ['journey-8-gia-in-programma', 'M · Riprenotazione · consulenza già in programma (already_confirmed)'],
   ['journey-1-oggi', 'F · Journey 1 · Oggi con la consulenza in programma (1043:9191)'],
   ['journey-2-piano', 'F · Journey 2 · Piano in arrivo dopo la consulenza (1043:9304)'],
   ['journey-3-revisioni', 'F · Journey 3 · Revisioni prima del percorso (1043:9342)'],
@@ -359,7 +369,25 @@ export function SchermataSviluppo({ chiave }: { chiave: ChiaveStatoSviluppo }) {
     case 'I':
       return <SchermataConsulenzaNonSvolta profilo={PROFILO} onAccount={nulla} onEsci={nulla} />;
     case 'M':
-      return <SchermataConsulenzaAnnullata profilo={PROFILO} onAccount={nulla} onEsci={nulla} />;
+      return <RiprenotazioneSviluppo scenario="base" />;
+    case 'journey-8-orario-preso':
+      return <RiprenotazioneSviluppo scenario="orarioPreso" />;
+    case 'journey-8-giorno-pieno':
+      return <RiprenotazioneSviluppo scenario="giornoPieno" />;
+    case 'journey-8-non-piu-libero':
+      return <RiprenotazioneSviluppo scenario="nonPiuLibero" />;
+    case 'journey-8-orario-passato':
+      return <RiprenotazioneSviluppo scenario="orarioPassato" />;
+    case 'journey-8-nessun-orario':
+      return <RiprenotazioneSviluppo scenario="nessunOrario" />;
+    case 'journey-8-senza-nutrizionista':
+      return <RiprenotazioneSviluppo scenario="senzaNutrizionista" />;
+    case 'journey-8-non-idonea':
+      return <RiprenotazioneSviluppo scenario="nonIdonea" />;
+    case 'journey-8-errore':
+      return <RiprenotazioneSviluppo scenario="errore" />;
+    case 'journey-8-gia-in-programma':
+      return <RiprenotazioneSviluppo scenario="giaInProgramma" />;
     case 'journey-1-oggi':
       return <OggiSviluppo scenario="journey1" />;
     case 'journey-2-piano':

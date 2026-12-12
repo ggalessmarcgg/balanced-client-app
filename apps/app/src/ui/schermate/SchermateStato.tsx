@@ -1,3 +1,4 @@
+import { TESTI_CONFERMA } from '@/core/prenotazione/conferma';
 import { inizialiNome } from '@/core/account/account';
 import type { Genere, Profilo } from '@/core/stato/stato';
 import { SchermataStatoSupporto, type SchermataStatoSupportoProps } from '@/ui/schermate/SchermataStatoSupporto';
@@ -18,9 +19,9 @@ function account(profilo: Profilo): { nomeCompleto: string; iniziali: string } {
   return { nomeCompleto: profilo.nomeCompleto, iniziali: inizialiNome(profilo.nomeCompleto) };
 }
 
-// Schermate bloccate della nuova journey (Figma, sezione "13 · Nuova journey · Stati e riprenotazione"). I pulsanti
-// "Riprenota la consulenza" (Journey 5 e 6) e "Scegli un nuovo orario" (Journey 8) arrivano con la Fase 4: fino ad
-// allora in fondo c'è solo "Esci". Regola degli store: in questi stati nessun riferimento al pagamento.
+// Schermate bloccate della nuova journey (Figma, sezione "13 · Nuova journey · Stati e riprenotazione"). "Scegli un
+// nuovo orario" (Journey 8) c'è dalla Fase 4a; "Riprenota la consulenza" (Journey 5 e 6) arriva con la riprenotazione a
+// pagamento: fino ad allora lì in fondo c'è solo "Esci". Regola degli store: in questi stati nessun riferimento al pagamento.
 
 /** Journey · 4 · Consulenza svolta, percorso da attivare (Figma 1043:9396) — stato H. */
 export function SchermataPercorsoNonAttivo({ profilo, ...azioni }: SchermataStatoProps) {
@@ -48,12 +49,16 @@ export function SchermataConsulenzaNonSvolta({ profilo, ...azioni }: SchermataSt
   );
 }
 
-/** Journey · 8 · Consulenza annullata con preavviso (Figma 1043:9668) — stato M. */
-export function SchermataConsulenzaAnnullata({ profilo, ...azioni }: SchermataStatoProps) {
+/**
+ * Journey · 8 · Consulenza annullata con preavviso (Figma 1043:9668) — stato M. "Scegli un nuovo orario" apre il
+ * pannello della riprenotazione gratuita (Journey · 9, Fase 4a).
+ */
+export function SchermataConsulenzaAnnullata({ profilo, onScegliOrario, ...azioni }: SchermataStatoProps & { onScegliOrario?: () => void }) {
   return (
     <SchermataStatoSupporto
       titolo={<TitoloAccento prima="Ciao " accento={`${profilo.nome},`} />}
       testo="la consulenza è stata annullata. Scegli un nuovo orario con la tua nutrizionista."
+      azione={{ etichetta: TESTI_CONFERMA.scegliNuovo, onPress: onScegliOrario }}
       nutrizionista={profilo.nutrizionista}
       account={account(profilo)}
       {...azioni}

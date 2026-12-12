@@ -21,7 +21,7 @@ export default function RottaMenu() {
   const onVoce = useCallback((voce: VoceMenu) => router.push(ROTTE[voce]), [router]);
   const onChiudi = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/')), [router]);
   if (!stato) return <Redirect href="/" />;
-  const voci = haAppCompleta(stato) ? VOCI_COMPLETE : stato.codice === 'C' || stato.codice === 'D' || stato.codice === 'G' ? VOCI_PRENOTAZIONE : null;
+  const voci = haAppCompleta(stato) ? VOCI_COMPLETE : stato.codice === 'C' || stato.codice === 'D' || stato.codice === 'G' || stato.codice === 'M' ? VOCI_PRENOTAZIONE : null;
   if (!voci) return <Redirect href="/" />;
   return <SchermataMenu voci={voci} versione={Constants.expoConfig?.version ?? '0.0.0'} onVoce={onVoce} onChiudi={onChiudi} onEsci={onEsci} sovrapposti={sovrapposti} />;
 }

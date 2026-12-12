@@ -24,7 +24,9 @@ const nulla = () => {};
 const attesa = (ms: number) => new Promise<void>((risolvi) => setTimeout(risolvi, ms));
 const istante = (data: string, ora: string) => new Date(`${data}T${ora}:00+01:00`);
 
-function statoFinto(seguito: SeguitoFinto): StatoPrenotazione {
+type StatoDaConfermare = Extract<StatoPrenotazione, { codice: 'C' }>;
+
+function statoFinto(seguito: SeguitoFinto): StatoDaConfermare {
   const orario = seguito.orario ?? orariFinti(dataOggiRoma(new Date()))[0] ?? { date: dataOggiRoma(new Date()), time: '09:00' };
   const nomeCompleto = seguito.nome || 'Maria Rossi';
   return {
@@ -59,7 +61,7 @@ function Seguito({ seguito }: { seguito: SeguitoFinto }) {
   return <SchermataSviluppo chiave="journey-1-oggi" />;
 }
 
-function Conferma({ stato, onConfermata }: { stato: StatoPrenotazione; onConfermata: () => void }) {
+function Conferma({ stato, onConfermata }: { stato: StatoDaConfermare; onConfermata: () => void }) {
   const servizi = useMemo<ServiziPrenotazione>(
     () => ({
       leggiOrari: async () => {
