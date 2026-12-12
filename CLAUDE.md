@@ -364,8 +364,8 @@ npx expo install --fix                   # riallinea versioni alla SDK
   nessun ricalcolo con l'ora corrente. Le copie salvate prima del 10/12/2026 (senza `stato_accesso`) non si usano.
 - **Schermate bloccate** (Figma, sezione "13 · Nuova journey · Stati e riprenotazione"; `src/ui/schermate/SchermateStato.tsx`
   su `SchermataStatoSupporto`): H Journey 4 `1043:9396`, K Journey 5 `1043:9464`, I Journey 6 `1043:9532`, M Journey 8
-  `1043:9668` (rotta `/stato/consulenza-annullata`). In fondo solo "Esci"; i pulsanti "Riprenota la consulenza" e "Scegli
-  un nuovo orario" arrivano con la Fase 4. **Regola degli store: in questi stati nessun riferimento al pagamento.**
+  `1043:9668` (rotta `/stato/consulenza-annullata`, dalla Fase 4a con "Scegli un nuovo orario": vedi la sezione della
+  riprenotazione gratuita). In H, K e I in fondo solo "Esci"; "Riprenota la consulenza" arriva con la riprenotazione a pagamento. **Regola degli store: in questi stati nessun riferimento al pagamento.**
 - **Storico**: alla condivisione il primo diario si imposta solo se l'app sa già che il cliente non ne aveva
   (`primoDiarioDopoCondivisione` in `src/core/diario/storico.ts`); se è ancora sconosciuto lo storico lo legge dal database.
 - Sviluppo: `/sviluppo/situazione` (solo `__DEV__`) forza la situazione dell'account in sessione (`forzaSituazione`, anche
@@ -480,6 +480,35 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - **Barra superiore** (625:382): riquadri di campanella, menu e chiudi larghi 36 e alti 44, affiancati senza spazio (icone a
   12), margine destro 14; l'area toccabile resta 44 × 44 con l'`hitSlop` sul lato esterno di ciascun riquadro (8), senza
   sovrapporre le due aree.
+
+## Nuova customer journey · Fase 4a (12/12/2026): riprenotazione gratuita in app
+
+- Riferimenti: censimento `~/Desktop/censimenti-app/censimento-fase4-riprenotazione.md`; migrazione
+  `supabase/migrations/20261212185456_journey_fase4a_rebook_free_appointment.sql` (applicata dalla chat di progetto, file
+  identico allo statement registrato, verificato con l'impronta md5); Figma Journey · 8 `1043:9668`, Journey · 9 `1043:9736`,
+  Stati · 1 `550:3636`, Stati · 5 `550:3890`.
+- **Solo la situazione M** (`annullata_con_preavviso`): `rebook_free_appointment(p_client_id, p_date, p_start_time)` con la
+  sessione del cliente. Idoneità, nutrizionista (quella della scheda cliente, attiva) e controlli sull'orario li decide la
+  funzione; l'app non scrive nulla e non cambia lo stato del cliente (diventa F da solo, dalla regola di accesso).
+- **Stesso hook e stessi componenti di C e D**: `usePrenotazione` accetta anche lo stato M e sceglie i servizi con
+  `serviziPer(codice)` (`SERVIZI_PRENOTAZIONE` → `confirm_initial_appointment`; `SERVIZI_RIPRENOTAZIONE` →
+  `rebook_free_appointment`). La prima prenotazione non cambia (test in `riprenotazione.test.ts`).
+- **Percorso** (`src/ui/prenotazione/FlussoRiprenotazione.tsx`, rotta `app/stato/consulenza-annullata.tsx`): Journey 8 con
+  "Scegli un nuovo orario" (`SchermataStatoSupporto azione`) → pannello "Scegli un orario" (motivo `nuova`, senza avviso) →
+  riepilogo di Stati 1 con l'orario scelto, "Conferma la consulenza" e "Modifica" → Stati 5 → `/`. Finché non c'è un orario
+  scelto resta Journey 8. Nel riepilogo l'icona Menu apre il menu ridotto (nutrizionista, Esci), come in C e D.
+- **Codici** (`interpretaRispostaRiprenotazione` in `src/core/prenotazione/conferma.ts`): `confirmed` → Stati 5 e le due
+  email della prima prenotazione (errori mai visibili: senza lead v2 la funzione delle email risponde 500 e la consulenza
+  resta confermata); `already_confirmed` → Stati 5 **senza** nuove email (`giaInProgramma`); `slot_taken`, `day_full`,
+  `slot_unavailable` → pannello "non più disponibile" con gli orari riletti; `slot_in_past` → "orario passato";
+  `no_nutritionist` → pannello "Nessun orario disponibile" con il supporto, senza rileggere gli orari (`nessunOrario`), come
+  l'elenco vuoto nei 14 giorni; `not_eligible` → `router.replace('/')` (rilettura e smistamento); il resto → Notifica breve
+  con "Riprova". Il test legge i codici dal file della migrazione: un codice nuovo nella funzione lo fa fallire.
+- **Mai chiamare `rebook_free_appointment` da simulatore o test senza un passo approvato.** Pagina di sviluppo con servizi
+  finti: `/sviluppo/stati?stato=M|journey-8-orario-preso|journey-8-giorno-pieno|journey-8-non-piu-libero|journey-8-orario-passato|journey-8-nessun-orario|journey-8-senza-nutrizionista|journey-8-non-idonea|journey-8-errore|journey-8-gia-in-programma`
+  (`src/ui/sviluppo/RiprenotazioneSviluppo.tsx`); esiti in `~/Desktop/censimenti-app/journey-fase4a/`.
+- Fuori da questa fase: riprenotazione a pagamento (Journey 5, 6, 10, 11), testi delle email per la riprenotazione (oggi
+  dicono "consulenza iniziale gratuita"), "Prenota una consulenza" in Menu · Appuntamenti.
 
 ## Diario (step 5, lotto 1)
 
