@@ -419,6 +419,43 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - **Sul simulatore non si condividono giornate**, nemmeno con l'account di prova. Pagina di sviluppo:
   `/sviluppo/stati?stato=journey-fuori-percorso`; esiti in `~/Desktop/censimenti-app/journey-fase2-fuori-percorso/`.
 
+## Nuova customer journey · Fase 3, lotto B, primo tempo (12/12/2026): account, conferma dell'email, rientro
+
+- Riferimenti: nuova-customer-journey v0.10 §3; funzione `client-signup-v3` di onboarding-v2 (unica per sito e app, sorgente in
+  `~/Desktop/onboarding-v2/supabase/functions/client-signup-v3/`, sola lettura); Figma Prenota · 12 `1042:9043`, 12.1 `1059:9914`,
+  13 `1042:9147`, 14 `1042:9249`, Stati · 5 `550:3890`. **Solo client finto**: `PRENOTA_CLIENT_VERO` resta falso, nessuna chiamata
+  reale alla v3, ad Auth o alla conferma finché non lo decide Alessandro.
+- **Account** (`src/core/prenota/account.ts`): modulo con nome e cognome, email, telefono, password (almeno 8 caratteri; il login
+  resta a 6), validazioni e testi del funnel, consenso "Accetto i Termini e l'Informativa privacy" non preselezionato
+  (`src/ui/prenota/Consenso.tsx`, 1038:463, link nel browser interno) che sblocca "Crea account e prenota". **Un solo tentativo
+  per tocco, mai ripetizioni** (la creazione non è idempotente). Corpo = stessi campi della v2; chiave publishable **solo
+  nell'intestazione `apikey`** (`intestazioniAccount`; le chiamate del lotto A restano com'erano). I testi sono dell'app, scelti
+  dal codice (`esitoRegistrazione`): `email_exists` → campo in errore e "Accedi alla tua area personale" (login con l'email
+  compilata, passata in memoria); `invalid_input`, `consent_required` → messaggio sopra il pulsante; `lead_expired`,
+  `lead_not_found`, `lead_not_open`, `lead_converted` → "Percorso scaduto"; `lead_incomplete` → ritorno a "Data e ora"; il resto
+  (`internal_error`, compreso il doppio tentativo entro 60 secondi, rete) → "Non siamo riusciti a creare l'account. Riprova tra poco.".
+  Alla creazione la copia del percorso (`balanced.prenota`) si cancella.
+- **"Controlla la tua email"** (Prenota 14): email inserita, card promemoria, "Invia di nuovo l'email" con attesa di 60 secondi
+  (all'apertura e dopo ogni invio riuscito o limitato), in fondo "Problemi con l'email? Scrivici su WhatsApp". Nessun "Indietro".
+  `URL_CONFERMA_EMAIL` = `https://start.joinbalanced.it/email-confermata` per ogni reinvio dell'app (anche "Invia di nuovo il
+  link" del login); nessun link universale.
+- **Rientro automatico**: email e password appena inserite stanno **solo nella memoria del flusso** (`credenziali` in
+  `flusso.ts`): mai su disco, nel portachiavi, nei log, in Sentry, in PostHog, nello stato esposto o nei parametri di rotta. A
+  ogni ritorno in primo piano (mai a intervalli) su "Controlla la tua email" il flusso prova ad accedere: email confermata →
+  fase `entrato` → con il client vero `router.replace('/')` (smistamento: stato C, conferma della consulenza); non confermata →
+  si resta lì. Chiusa la schermata o l'app le credenziali si perdono e si entra dal login (variante "email non confermata").
+- **Ordine dopo la conferma**: Stati 1 → Stati 5 con il solo "Continua" (senza icona Indietro) → carosello del primo accesso →
+  Oggi. Il carosello non compare più all'avvio in C e D (`caroselloAllAvvio` in `src/core/primoAccesso/carosello.ts`, per
+  chiunque sia "da confermare", anche dal sito): "Continua" ripassa da `/`, che legge lo stato nuovo e lo mostra.
+- **Client finto e seguito**: `creaAccessoFinto` (`emailConfermataAlTentativo`, `reinvio`) e `errori.registrazione` in
+  `clientFinto.ts`. Con il client finto, dopo `entrato`, si va a `/sviluppo/prenota-seguito` (solo `__DEV__`): schermate e hook
+  veri (`usePrenotazione` con `ServiziPrenotazione` iniettati, `SchermataPrimoAccesso`, Oggi di sviluppo) e servizi finti, come
+  il flusso finto dell'eliminazione dell'account. Scenari in `/sviluppo/prenota` (account creato, email già registrata, errore,
+  percorso scaduto, email non confermata, confermata al secondo rientro, reinvio limitato, conferma della consulenza); stati
+  `prenota-12-account|prenota-12.1-consenso|prenota-12-errori|prenota-12-avviso|prenota-13-email-registrata|prenota-14-controlla-email|prenota-14-attesa|prenota-14-inviata|…`.
+- Fuori da questo primo tempo: manifesto della privacy iOS e schede degli store (nome e telefono raccolti dal modulo), eventi
+  del flusso nel piano di traccia. Confronti e tocchi in `~/Desktop/censimenti-app/journey-fase3-lottoB/`.
+
 ## Diario (step 5, lotto 1)
 
 - Logica pura in `src/core/diario/` (`data.ts` date in Europe/Rome, `modello.ts` formati dei campi,
@@ -1097,7 +1134,7 @@ npx expo install --fix                   # riallinea versioni alla SDK
   `1040:8737`, 2 `1040:8767`, 3 `1040:8832`, 4 `1040:8888`, 5 `1040:8948`, 6 `1040:8994`, 7 `1041:8908`, 8 `1041:8945`, 9 `1041:9017`,
   10 `1041:9053`, 11 `1041:9162`, 15 `1042:9304`, 16 `1102:10000`). Stesso questionario e stesse funzioni del funnel standard
   (`upsert-lead-v3`, `generate-plan-preview-v3`, RPC degli orari); endocrinologo escluso, rami GLP-1 e DCA inclusi. Account e conferma
-  (Prenota 12–14) sono il lotto B: oggi "Continua" di data e ora porta a un segnaposto.
+  (Prenota 12–14) sono il lotto B (sezione successiva).
 - **Logica pura in `src/core/prenota/`**, portata dal funnel: `vocabolari.ts`, `tipi.ts`, `domande.ts` (17 domande, condizioni come
   nomi: `nonUomo`, `glp1`, `dca`), `sequenza.ts`, `selezione.ts` (regole delle risposte, nel funnel dentro `QuestionTemplate`),
   `competenze.ts` (badge "Perché è adatta a te" e riserve del profilo, nel funnel dentro `NutritionistPage.tsx`), `client.ts`
