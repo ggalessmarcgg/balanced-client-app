@@ -2,11 +2,17 @@
 // ~/Desktop/onboarding-v2/src/ui/components/QuestionTemplate.tsx (tocco, validità, massimo) e
 // src/ui/pages/Questionnaire.tsx (selectionFor, valueFor).
 // - Tutte le domande sono obbligatorie: singola = esattamente 1, multipla = almeno `minimo` (predefinito 1).
-// - Multipla con `massimo`: raggiunto il massimo le altre non si aggiungono (restano toccabili, non cambiano).
+// - Multipla con `massimo`: raggiunto il massimo le altre non si aggiungono e si spengono (opacità ridotta, non toccabili).
 // - Risposta esclusiva: sceglierla azzera le altre, sceglierne un'altra la toglie.
 import type { Domanda } from './domande.ts';
 import { opzioniVisibili } from './sequenza.ts';
 import type { DettagliEsperienza, Risposte, ValoreRisposta } from './tipi.ts';
+
+/**
+ * Opacità delle risposte non selezionabili al massimo raggiunto: il valore del funnel (SelectableCard disattivata e token
+ * `opacity.disabled` di onboarding-v2: 0,5).
+ */
+export const OPACITA_RISPOSTA_DISATTIVATA = 0.5;
 
 /** Nuova selezione dopo il tocco su una risposta. */
 export function alternaRisposta(domanda: Domanda, selezione: string[], chiave: string): string[] {

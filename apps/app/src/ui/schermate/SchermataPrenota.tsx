@@ -5,7 +5,7 @@ import { Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { domandaPerId } from '@/core/prenota/domande';
 import { profiloMostrato } from '@/core/prenota/competenze';
 import type { FasePrenota, StatoPrenota } from '@/core/prenota/flusso';
-import { selezioneValida } from '@/core/prenota/selezione';
+import { rispostaOltreIlMassimo, selezioneValida } from '@/core/prenota/selezione';
 import { avanzamento, opzioniVisibili } from '@/core/prenota/sequenza';
 import {
   ATTESA_ANTEPRIMA,
@@ -392,7 +392,7 @@ function Introduzione({ fase, azioni, sovrapposti }: { fase: Extract<FasePrenota
                 {card.immagine === 'percorso' ? (
                   <IconaPercorso />
                 ) : card.immagine === 'calendario' ? (
-                  <Icona misura={20} nome="Calendario" />
+                  <Icona misura={20} nome="Calendario" colore={colori.azione.primaria} />
                 ) : (
                   <View style={stili.fotoIntro} accessible={false} importantForAccessibility="no-hide-descendants">
                     {FOTO_INTRO.map((foto, i) => (
@@ -454,7 +454,7 @@ function Questionario({ fase, stato, azioni, sovrapposti }: { fase: Extract<Fase
       </View>
       <View style={stili.opzioni} accessibilityRole={domanda.tipo === 'singola' ? 'radiogroup' : undefined}>
         {opzioniVisibili(domanda, stato.risposte).map((opzione) => (
-          <Risposta key={opzione.chiave} etichetta={opzione.etichetta} multipla={domanda.tipo === 'multipla'} selezionata={fase.selezione.includes(opzione.chiave)} onPress={() => azioni.onTocca(opzione.chiave)} />
+          <Risposta key={opzione.chiave} etichetta={opzione.etichetta} multipla={domanda.tipo === 'multipla'} selezionata={fase.selezione.includes(opzione.chiave)} disabilitata={rispostaOltreIlMassimo(domanda, fase.selezione, opzione.chiave)} onPress={() => azioni.onTocca(opzione.chiave)} />
         ))}
       </View>
     </Struttura>

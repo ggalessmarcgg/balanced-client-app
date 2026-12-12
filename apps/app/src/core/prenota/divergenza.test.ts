@@ -14,6 +14,7 @@ import { DOMANDE } from './domande.ts';
 import { ATTESA_MINIMA_ANTEPRIMA_MS, ATTESA_MINIMA_ASSEGNAZIONE_MS, CODICI_CICLO_DI_VITA, CODICI_TEMPORANEI, RITARDI_RIPETIZIONE_MS } from './flusso.ts';
 import { avanzamento, condizioneVera, opzioniVisibili, passoPrecedente, passoSuccessivo, potaRisposteDipendenti, primoPassoIncompleto, type Passo } from './sequenza.ts';
 import { ANTEPRIMA_DI_RISERVA, ATTESA_ANTEPRIMA, ATTESA_ASSEGNAZIONE, TESTI_ANTEPRIMA, TESTI_DATA_ORA, TESTI_DOMANDA, TESTI_INTERMEZZO, TESTI_INTRO, TESTI_NESSUNA_DISPONIBILITA, TESTI_SCADUTO, TRANSIZIONI_PRENOTA, URL_WHATSAPP } from './testi.ts';
+import { OPACITA_RISPOSTA_DISATTIVATA } from './selezione.ts';
 import type { Risposte } from './tipi.ts';
 import * as vocabolari from './vocabolari.ts';
 
@@ -117,6 +118,14 @@ describe('divergenza dal funnel (onboarding-v2)', { skip: presente ? false : `fu
     // La qualifica di riserva ha la maiuscola di Figma: stesso testo, a parte quella.
     assert.ok(pagina.includes(`'${RISERVE_PROFILO.qualifica.replace('Nutrizionista', 'nutrizionista')}'`));
     assert.deepEqual(badgeCompetenze({ dca_status: 'yes', goal_step: ['lose-weight'] }, ['weight-loss', 'eating-disorders']), ['Rapporto con il cibo e DCA', 'Dimagrimento']);
+  });
+
+  it('risposta non selezionabile al massimo raggiunto: stessa opacità del funnel, stessa regola di disattivazione', () => {
+    assert.ok(new RegExp(`disabled: ${OPACITA_RISPOSTA_DISATTIVATA},\\s+// CTA e opzioni disabilitate`).test(sorgente('tokens', 'balanced.ts')), 'token opacity.disabled del funnel');
+    const libreria = join(FUNNEL, '..', 'node_modules', '@astryxdesign', 'core', 'src', 'SelectableCard', 'SelectableCard.tsx');
+    if (existsSync(libreria)) assert.ok(new RegExp(`disabled: \\{\\s+cursor: 'not-allowed',\\s+opacity: ${OPACITA_RISPOSTA_DISATTIVATA},`).test(readFileSync(libreria, 'utf8')), 'SelectableCard disattivata');
+    const domanda = sorgente('ui', 'components', 'QuestionTemplate.tsx');
+    assert.ok(domanda.includes('isDisabled={isOptionDisabled(option.key)}') && domanda.includes('return selected.length >= max && !selected.includes(key)'));
   });
 
   it('tempi, ripetizioni e codici coincidono con Questionnaire.tsx, api.ts e le pagine di attesa', () => {
