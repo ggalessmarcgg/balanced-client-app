@@ -126,14 +126,20 @@ function Fase({ stato, uscente, avanti, azioni, attesaFerma, sovrapposti }: Sche
     case 'anteprima':
       return (
         <Struttura azioni={azioni} sovrapposti={sovrapposti} spaziatura={spazio[12]} piede={<Azioni principale={{ etichetta: TESTI_ANTEPRIMA.azione, onPress: azioni.onScopriNutrizionista }} />}>
-          <ElencoAnteprima titolo={TESTI_ANTEPRIMA.titoloSupporto} frasi={fase.supporto} />
-          <ElencoAnteprima titolo={TESTI_ANTEPRIMA.titoloPiano} frasi={fase.piano} />
-          <View style={[stili.card, stili.rigaIcona]}>
-            <Icona misura={20} nome="Obiettivi" />
-            <Testo stile="etichetta" style={stili.cresce}>
-              {TESTI_ANTEPRIMA.obiettivi}
-            </Testo>
-          </View>
+          <Salita>
+            <ElencoAnteprima titolo={TESTI_ANTEPRIMA.titoloSupporto} frasi={fase.supporto} />
+          </Salita>
+          <Salita ritardata>
+            <ElencoAnteprima titolo={TESTI_ANTEPRIMA.titoloPiano} frasi={fase.piano} />
+          </Salita>
+          <Salita ritardata>
+            <View style={[stili.card, stili.rigaIcona]}>
+              <Icona misura={20} nome="Obiettivi" />
+              <Testo stile="etichetta" style={stili.cresce}>
+                {TESTI_ANTEPRIMA.obiettivi}
+              </Testo>
+            </View>
+          </Salita>
         </Struttura>
       );
     case 'nutrizionista':
@@ -176,6 +182,19 @@ function Dissolvenza({ children, style }: { children: ReactNode; style?: StylePr
     Animated.timing(opacita, { toValue: 1, duration: riduci ? 0 : TRANSIZIONI_PRENOTA.dissolvenzaMs, easing: Easing.out(Easing.ease), useNativeDriver: true }).start();
   }, [opacita, riduci]);
   return <Animated.View style={[style, { opacity: opacita }]}>{children}</Animated.View>;
+}
+
+/**
+ * Ingresso delle card dell'anteprima come nel funnel (ob2-rise): opacità e una piccola salita in 300 ms ease-out; la
+ * seconda sezione e la card degli obiettivi partono 150 ms dopo. Nessuna con "Riduci movimento".
+ */
+function Salita({ children, ritardata = false }: { children: ReactNode; ritardata?: boolean }) {
+  const riduci = useContext(Riduci);
+  const [fase] = useState(() => new Animated.Value(riduci ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(fase, { toValue: 1, duration: riduci ? 0 : TRANSIZIONI_PRENOTA.salitaMs, delay: riduci || !ritardata ? 0 : TRANSIZIONI_PRENOTA.ritardoSalitaMs, easing: Easing.out(Easing.ease), useNativeDriver: true }).start();
+  }, [fase, riduci, ritardata]);
+  return <Animated.View style={[stili.testoPieno, { opacity: fase, transform: [{ translateY: fase.interpolate({ inputRange: [0, 1], outputRange: [TRANSIZIONI_PRENOTA.salitaPx, 0] }) }] }]}>{children}</Animated.View>;
 }
 
 type RuoloStrato = 'fermo' | 'entra' | 'esce';
@@ -270,14 +289,16 @@ type StrutturaProps = {
   /** Spazio in fondo al corpo scorrevole (24; 40 nella pagina della nutrizionista, 1041:9057). */
   spazioSotto?: number;
   scorrevole?: boolean;
-  /** Il corpo entra in dissolvenza a ogni cambio di questa chiave (domande, intermezzo, pagine d'errore) e riparte dall'alto. */
+  /** Il corpo entra in dissolvenza (pagine d'errore, come nel funnel). */
   dissolvenza?: string;
+  /** Il corpo riparte dall'alto a ogni cambio di questa chiave (domande e intermezzo: nessuna animazione, come nel funnel). */
+  chiaveCorpo?: string;
   sovrapposti?: ReactNode;
 };
 
-function Struttura({ azioni, children, testata, piede, centrato = false, spaziatura = spazio[24], spazioSotto = spazio[24], scorrevole = true, dissolvenza, sovrapposti }: StrutturaProps) {
+function Struttura({ azioni, children, testata, piede, centrato = false, spaziatura = spazio[24], spazioSotto = spazio[24], scorrevole = true, dissolvenza, chiaveCorpo, sovrapposti }: StrutturaProps) {
   const corpo = (
-    <ScrollView {...PROPRIETA_SCORRIMENTO} style={stili.cresce} contentContainerStyle={[stili.corpo, { gap: spaziatura, paddingBottom: spazioSotto }, centrato && stili.corpoCentrato]}>
+    <ScrollView key={chiaveCorpo} {...PROPRIETA_SCORRIMENTO} style={stili.cresce} contentContainerStyle={[stili.corpo, { gap: spaziatura, paddingBottom: spazioSotto }, centrato && stili.corpoCentrato]}>
       {children}
     </ScrollView>
   );
@@ -391,14 +412,14 @@ function Introduzione({ fase, azioni, sovrapposti }: { fase: Extract<FasePrenota
 
 // ── Prenota · 3, 4, 6 · Domande (1040:8832, 1040:8888, 1040:8994) ────────────────────────────────────────────────
 
-/** Domande e intermezzo nella stessa struttura: la barra resta montata e scorre al nuovo valore, il corpo entra in dissolvenza. */
+/** Domande e intermezzo nella stessa struttura: la barra resta montata e scorre al nuovo valore; il corpo cambia senza animazione, come nel funnel. */
 function Questionario({ fase, stato, azioni, sovrapposti }: { fase: Extract<FasePrenota, { tipo: 'domanda' | 'intermezzo' }>; stato: StatoPrenota; azioni: AzioniPrenota; sovrapposti?: ReactNode }) {
   const a = avanzamento(fase.passo, stato.risposte);
   const testata = a && <AvanzamentoQuestionario valore={a.valore} totale={a.totale} />;
   if (fase.tipo === 'intermezzo') {
     // Prenota · 5 · Intermezzo (1040:8948)
     return (
-      <Struttura azioni={azioni} sovrapposti={sovrapposti} testata={testata} centrato dissolvenza="intermezzo" piede={<Azioni principale={{ etichetta: TESTI_INTERMEZZO.continua, onPress: azioni.onContinua }} indietro={azioni.onIndietro} />}>
+      <Struttura azioni={azioni} sovrapposti={sovrapposti} testata={testata} centrato chiaveCorpo="intermezzo" piede={<Azioni principale={{ etichetta: TESTI_INTERMEZZO.continua, onPress: azioni.onContinua }} indietro={azioni.onIndietro} />}>
         <Titolo titolo={TESTI_INTERMEZZO.titolo} centrato />
         <Recensione />
         <TestoConEvidenza {...TESTI_INTERMEZZO.testo} centrato />
@@ -412,7 +433,7 @@ function Questionario({ fase, stato, azioni, sovrapposti }: { fase: Extract<Fase
       azioni={azioni}
       sovrapposti={sovrapposti}
       testata={testata}
-      dissolvenza={fase.passo}
+      chiaveCorpo={fase.passo}
       piede={
         <Azioni
           sopra={fase.errore ? <Messaggio tipo="errore" testo={TESTI_DOMANDA.errore} /> : null}
@@ -628,7 +649,8 @@ const stili = StyleSheet.create({
   testoCentrato: { alignSelf: 'stretch', textAlign: 'center' },
   aiuto: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: margine.pagina, paddingVertical: spazio[8] },
   avanzamento: { paddingTop: spazio[16], paddingHorizontal: margine.pagina },
-  passi: { paddingTop: spazio[8], alignItems: 'center' },
+  // Passi (1047:9882): 8 sopra e 8 sotto le tre tacche.
+  passi: { paddingVertical: spazio[8], alignItems: 'center' },
   strati: { flex: 1, overflow: 'hidden' },
   intestazione: { paddingTop: spazio[12], paddingHorizontal: margine.pagina },
   corpo: { flexGrow: 1, paddingTop: spazio[24], paddingBottom: spazio[24], paddingHorizontal: margine.pagina, alignItems: 'flex-start' },

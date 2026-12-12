@@ -142,6 +142,11 @@ describe('divergenza dal funnel (onboarding-v2)', { skip: presente ? false : `fu
     assert.equal(TRANSIZIONI_PRENOTA.scorrimentoMs, numero(scorrimento, 'PUSH_MS'));
     assert.ok(scorrimento.includes(`PUSH_MS + ${TRANSIZIONI_PRENOTA.margineScorrimentoMs}`));
     assert.ok(sorgente('ui', 'components', 'step-push.css').includes(`${TRANSIZIONI_PRENOTA.scorrimentoMs}ms ease-out`));
+    const salita = sorgente('ui', 'components', 'preview-page.css');
+    assert.ok(salita.includes(`translateY(${TRANSIZIONI_PRENOTA.salitaPx}px)`) && salita.includes(`ob2-rise-up ${TRANSIZIONI_PRENOTA.salitaMs}ms ease-out`) && salita.includes(`animation-delay: ${TRANSIZIONI_PRENOTA.ritardoSalitaMs}ms`), 'salita delle card dell’anteprima');
+    // Nel funnel la salita è sulle due sezioni e sulla card degli obiettivi (le ultime due con il ritardo); tra le domande nessuna animazione.
+    assert.equal((sorgente('ui', 'pages', 'PreviewPage.tsx').match(/ob2-rise ob2-rise-2/g) ?? []).length, 2);
+    assert.ok(!/ob2-|className=/.test(sorgente('ui', 'components', 'QuestionTemplate.tsx')) && !/ob2-dissolve|ob2-rise/.test(sorgente('ui', 'pages', 'Intermezzo.tsx')), 'il funnel ora anima domande o intermezzo: riallineare');
     const f = ATTESA_ASSEGNAZIONE.frase;
     assert.ok(sorgente('ui', 'pages', 'AssignLoading.tsx').includes(`'${f.prima}${f.accento}${f.dopo}'`));
   });

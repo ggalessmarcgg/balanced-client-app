@@ -133,8 +133,12 @@ export const TESTI_SCADUTO = {
 export const PASSI_FINALI = ['La tua nutrizionista', 'Data e ora', 'Account'] as const;
 
 /**
- * Transizioni del funnel: dissolvenza d'ingresso (dissolve.css: solo opacità, 0,2 s ease-out) e scorrimento laterale tra
- * i tre passi finali (StepPush.tsx e step-push.css: 250 ms ease-out, avanti il nuovo entra da destra e il vecchio esce
- * a sinistra, indietro al contrario; la pagina che esce resta montata per altri 50 ms).
+ * Transizioni del funnel:
+ * - dissolvenza d'ingresso delle pagine finali e delle pagine d'errore (dissolve.css: solo opacità, 0,2 s ease-out); tra le
+ *   domande e l'intermezzo nessuna, come nel funnel;
+ * - scorrimento laterale tra i tre passi finali (StepPush.tsx e step-push.css: 250 ms ease-out, avanti il nuovo entra da
+ *   destra e il vecchio esce a sinistra, indietro al contrario; la pagina che esce resta montata per altri 50 ms);
+ * - salita delle card dell'anteprima (preview-page.css, ob2-rise: opacità e 12 px dal basso in 300 ms ease-out; la seconda
+ *   sezione e la card degli obiettivi partono 150 ms dopo).
  */
-export const TRANSIZIONI_PRENOTA = { dissolvenzaMs: 200, scorrimentoMs: 250, margineScorrimentoMs: 50 } as const;
+export const TRANSIZIONI_PRENOTA = { dissolvenzaMs: 200, scorrimentoMs: 250, margineScorrimentoMs: 50, salitaMs: 300, salitaPx: 12, ritardoSalitaMs: 150 } as const;
