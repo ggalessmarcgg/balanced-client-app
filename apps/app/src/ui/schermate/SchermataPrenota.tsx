@@ -848,7 +848,6 @@ function PaginaNutrizionista({ fase, stato, azioni }: { fase: Extract<FasePrenot
 // ── Prenota · 11 · Data e ora (1041:9162) ────────────────────────────────────────────────────────────────────────
 
 function PaginaDataOra({ fase, azioni }: { fase: Extract<FasePrenota, { tipo: 'dataOra' }>; azioni: AzioniPrenota }) {
-  const nessunOrario = fase.orari.tipo === 'pronto' && fase.orari.orari.length === 0;
   const errore = fase.errore === 'nonDisponibile' ? TESTI_DATA_ORA.nonDisponibile : fase.errore === 'generico' ? TESTI_DATA_ORA.errore : null;
   return (
     <CorpoEAzioni
@@ -882,11 +881,16 @@ function PaginaDataOra({ fase, azioni }: { fase: Extract<FasePrenota, { tipo: 'd
           </View>
         ))}
       </View>
-      {nessunOrario ? (
-        <Messaggio tipo="info" testo={TESTI_NESSUN_ORARIO.avviso} />
-      ) : (
-        <SelettoreOrari orari={fase.orari} scheda={fase.scheda} scelta={fase.scelta} onScheda={azioni.onScheda} onOrario={azioni.onOrario} onRiprova={azioni.onRiprovaOrari} testoErrore={TESTI_DATA_ORA.erroreOrari} />
-      )}
+      <SelettoreOrari
+        orari={fase.orari}
+        scheda={fase.scheda}
+        scelta={fase.scelta}
+        onScheda={azioni.onScheda}
+        onOrario={azioni.onOrario}
+        onRiprova={azioni.onRiprovaOrari}
+        testoErrore={TESTI_DATA_ORA.erroreOrari}
+        messaggioVuoto={TESTI_NESSUN_ORARIO.avviso}
+      />
       <NotaAnticipo />
     </CorpoEAzioni>
   );

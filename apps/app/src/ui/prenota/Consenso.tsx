@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { TESTI_ACCOUNT } from '@/core/prenota/account';
 import { Icona } from '@/ui/icone';
 import { LIMITE_INGRANDIMENTO_TESTO, Testo } from '@/ui/Testo';
-import { colori, spazio, testi, tocco } from '@/ui/theme';
+import { colori, opacita, spazio, testi, tocco } from '@/ui/theme';
 
 export type ConsensoProps = {
   accettato: boolean;
@@ -33,7 +33,7 @@ export function Consenso({ accettato, onCambia, onTermini, onPrivacy, disabilita
       accessibilityRole="checkbox"
       accessibilityState={{ checked: accettato, disabled: disabilitato }}
       accessibilityLabel={`${t.prima}${t.termini}${t.mezzo}${t.privacy}`}
-      style={stili.riga}
+      style={[stili.riga, disabilitato && stili.disabilitato]}
     >
       <View style={[stili.casella, accettato && stili.casellaAccettata]}>{accettato ? <Icona misura={20} nome="Spunta" dimensione={SPUNTA} colore={colori.testo.suAzione} /> : null}</View>
       <Testo stile="bodyDetails130">
@@ -55,4 +55,6 @@ const stili = StyleSheet.create({
   casella: { width: CASELLA, height: CASELLA, borderRadius: RAGGIO_CASELLA, borderWidth: BORDO, borderColor: colori.bordo.selezione, backgroundColor: colori.sfondo.card, alignItems: 'center', justifyContent: 'center' },
   casellaAccettata: { backgroundColor: colori.azione.primaria, borderColor: colori.azione.primaria },
   link: { ...testi.etichettaPiccola130, color: colori.azione.primaria },
+  // Durante la creazione dell'account (Prenota · 12.3, 1118:10904): attenuato come i campi.
+  disabilitato: { opacity: opacita.campoDisabilitato },
 });

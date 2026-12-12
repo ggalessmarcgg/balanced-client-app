@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { TESTI_CONFERMA } from '@/core/prenotazione/conferma';
 import { ETICHETTE_SCHEDE, giorniDagliOrari, giorniDellaScheda, NOTA_ANTICIPO, raggruppaPerData, SCHEDE, stessoOrario, type GiornoGriglia, type OrarioDisponibile, type StatoOrari } from '@/core/prenotazione/orari';
+import { Messaggio } from '@/ui/Messaggio';
 import { useAreaToccabile } from '@/ui/areaToccabile';
 import { ErroreCaricamento } from '@/ui/ErroreCaricamento';
 import { Segnaposto } from '@/ui/Segnaposto';
@@ -18,6 +19,8 @@ export type SelettoreOrariProps = {
   onRiprova: () => void;
   /** Testo dell'errore di lettura (predefinito: quello del pannello degli stati C e D). */
   testoErrore?: string;
+  /** Nessun orario nell'elenco: messaggio informativo sotto il titolo (Prenota · 11.4, 1118:10679). Nel pannello c'è la variante dedicata. */
+  messaggioVuoto?: string;
 };
 
 // Selettore di giorno e ora, condiviso dal Pannello scelta orario degli stati C e D (Figma 555:422) e dalla pagina
@@ -25,22 +28,25 @@ export type SelettoreOrariProps = {
 // (10), bordo 1 azione/primaria da non selezionate, piene da selezionate; griglia a 5 colonne con gap 8, testata del
 // giorno su sfondo/card (py 8, raggio 10) con Etichetta piccola 130 + Caption; "N/A" in Caption al 40 %. I giorni
 // vengono dalle date della funzione del database (src/core/prenotazione/orari.ts), mai dal fuso del telefono.
+// Sotto il titolo "Seleziona il giorno", che resta sempre: la griglia, oppure il Segnaposto (caricamento, Prenota · 11.1
+// 1118:10327 e Stati · 4.4 1119:10625), l'errore di caricamento con "Riprova" (11.2 1118:10441, Stati · 4.5 1119:10829) o il
+// messaggio "nessun orario" (11.4).
 const BORDO = 1;
 
-export function SelettoreOrari({ orari, scheda, scelta, onScheda, onOrario, onRiprova, testoErrore = TESTI_CONFERMA.erroreOrari }: SelettoreOrariProps) {
+export function SelettoreOrari({ orari, scheda, scelta, onScheda, onOrario, onRiprova, testoErrore = TESTI_CONFERMA.erroreOrari, messaggioVuoto }: SelettoreOrariProps) {
   const giorni = useMemo(() => (orari.tipo === 'pronto' ? giorniDagliOrari(orari.orari) : []), [orari]);
   const perData = useMemo(() => (orari.tipo === 'pronto' ? raggruppaPerData(orari.orari) : new Map<string, string[]>()), [orari]);
-  if (orari.tipo === 'errore') return <ErroreCaricamento descrizione={testoErrore} onRiprova={onRiprova} />;
   return (
     <View style={stili.selettore}>
       <Testo stile="heading" accessibilityRole="header">
         {TESTI_CONFERMA.selezionaGiorno}
       </Testo>
-      {orari.tipo === 'caricamento' ? (
-        <>
-          <Segnaposto altezza={40} righe={[]} />
-          <Segnaposto altezza={220} />
-        </>
+      {orari.tipo === 'errore' ? (
+        <ErroreCaricamento descrizione={testoErrore} onRiprova={onRiprova} />
+      ) : orari.tipo === 'caricamento' ? (
+        <Segnaposto />
+      ) : messaggioVuoto && orari.orari.length === 0 ? (
+        <Messaggio tipo="info" testo={messaggioVuoto} />
       ) : (
         <>
           <View style={stili.schede} accessibilityRole="tablist">
