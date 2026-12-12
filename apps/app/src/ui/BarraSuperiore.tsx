@@ -18,43 +18,48 @@ export type BarraSuperioreProps = {
 /** Riquadro di campanella, menu e chiudi: 36 di larghezza; l'area toccabile si allarga a 44 con l'hitSlop. */
 const LARGHEZZA_RIQUADRO = 36;
 const MARGINE_DESTRO = 14;
-const AREA_TOCCABILE = { left: (tocco.minimoIos - LARGHEZZA_RIQUADRO) / 2, right: (tocco.minimoIos - LARGHEZZA_RIQUADRO) / 2 };
+const AREA_NOTIFICHE = { left: tocco.minimoIos - LARGHEZZA_RIQUADRO };
+const AREA_AZIONE = { right: tocco.minimoIos - LARGHEZZA_RIQUADRO };
 const PALLINO = 10;
 const CONTORNO_PALLINO = 2;
 
 /**
  * Barra superiore delle schermate in-app (Figma 625:382): Logo a sinistra, spazio a riempimento, due riquadri larghi 36
- * e alti 44 (notifiche e azione; dal 12/12/2026, prima 44 × 44: le due icone stanno più vicine). Padding 4 / 14 / 4 /
- * margine pagina, gap 4, altezza 52. L'area toccabile resta 44 × 44: i 4 mancanti per lato li aggiunge l'hitSlop.
+ * e alti 44 (notifiche e azione; dal 12/12/2026, prima 44 × 44) affiancati senza spazio, così le due icone stanno a 12.
+ * Padding 4 / 14 / 4 / margine pagina, gap 4 tra logo e spazio, altezza 52. L'area toccabile resta 44 × 44: gli 8
+ * mancanti li aggiunge l'hitSlop sul lato esterno di ciascun riquadro (a sinistra della campanella, a destra
+ * dell'azione), senza sovrapporre le due aree.
  */
 export function BarraSuperiore({ notifiche = 'campanella', azione = 'menu', onNotifiche, onAzione }: BarraSuperioreProps) {
   return (
     <View style={stili.barra}>
       <Logo etichetta="Balanced" />
       <View style={stili.spazio} />
-      {notifiche === 'nascosta' ? (
-        <View style={stili.area} />
-      ) : (
-        <Pressable
-          onPress={onNotifiche}
-          hitSlop={AREA_TOCCABILE}
-          style={stili.area}
-          accessibilityRole="button"
-          accessibilityLabel={notifiche === 'conNuove' ? 'Notifiche, nuove da leggere' : 'Notifiche'}
-        >
-          <View style={stili.icona}>
-            <Icona misura={24} nome="Campanella" />
-            {notifiche === 'conNuove' && <View style={stili.pallino} />}
-          </View>
-        </Pressable>
-      )}
-      {azione === 'nascosta' ? (
-        <View style={stili.area} />
-      ) : (
-        <Pressable onPress={onAzione} hitSlop={AREA_TOCCABILE} style={stili.area} accessibilityRole="button" accessibilityLabel={azione === 'menu' ? 'Menu' : 'Chiudi'}>
-          <Icona misura={24} nome={azione === 'menu' ? 'Menu' : 'Chiudi'} />
-        </Pressable>
-      )}
+      <View style={stili.riquadri}>
+        {notifiche === 'nascosta' ? (
+          <View style={stili.area} />
+        ) : (
+          <Pressable
+            onPress={onNotifiche}
+            hitSlop={AREA_NOTIFICHE}
+            style={stili.area}
+            accessibilityRole="button"
+            accessibilityLabel={notifiche === 'conNuove' ? 'Notifiche, nuove da leggere' : 'Notifiche'}
+          >
+            <View style={stili.icona}>
+              <Icona misura={24} nome="Campanella" />
+              {notifiche === 'conNuove' && <View style={stili.pallino} />}
+            </View>
+          </Pressable>
+        )}
+        {azione === 'nascosta' ? (
+          <View style={stili.area} />
+        ) : (
+          <Pressable onPress={onAzione} hitSlop={AREA_AZIONE} style={stili.area} accessibilityRole="button" accessibilityLabel={azione === 'menu' ? 'Menu' : 'Chiudi'}>
+            <Icona misura={24} nome={azione === 'menu' ? 'Menu' : 'Chiudi'} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -72,6 +77,7 @@ const stili = StyleSheet.create({
     paddingLeft: margine.pagina,
   },
   spazio: { flex: 1 },
+  riquadri: { flexDirection: 'row', alignItems: 'center' },
   area: { width: LARGHEZZA_RIQUADRO, height: tocco.minimoIos, alignItems: 'center', justifyContent: 'center' },
   icona: { width: misuraIcona[24], height: misuraIcona[24] },
   pallino: {
