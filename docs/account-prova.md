@@ -61,3 +61,19 @@ Letto a database il 24/10/2026 (nessuna scrittura).
   `alessandro@testN.com` con N = 5, 7, 10, 11, 12, 13, 14, 15, 18, 19, tutti `subscribed`, utente auth confermato e
   assegnati ad "Alessandra Marchina". Per le prove si usa **`alessandro@test10.com`** (password dalla dashboard Auth).
   Nessun alias `aless.marchetto6+…` è `subscribed` oltre a `+test4`.
+
+## Prenotazione dall'app (stato F, nuova customer journey, Fase 3)
+
+Creato il 12/12/2026 con il passaggio reale del lotto B (questionario, account, conferma dell'email,
+rientro e conferma della consulenza, tutto dall'app; lead con `utm_source` "app").
+
+| Alias | Cliente | Stato | Nutrizionista | Consulenza | A cosa serve |
+|---|---|---|---|---|---|
+| `+lottob1` | Prova Lotto B | F: consulenza in programma, app completa, non abbonato | Camilla Zobbi (nutrizionista vera, avvisata) | venerdì 25/12/2026, 16:00 – 16:40 | prove "prima del percorso": promemoria in Oggi, Piano e Revisioni in attesa, diario vocale, giornate `outside_path` |
+
+- La consulenza è una riga vera nel calendario della nutrizionista: non si annulla né si sposta
+  dall'app; la sistema la chat di progetto.
+- Il 12/12/2026 l'account ha condiviso la giornata di oggi (registrata `outside_path`, con una
+  modifica dei pasti dopo la condivisione). Non condividere altre giornate senza approvazione.
+- Consenso AI accettato, notifiche non attivate ("Più tardi"), permesso del microfono concesso sul
+  simulatore iPhone 16.
