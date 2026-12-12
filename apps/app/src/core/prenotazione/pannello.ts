@@ -55,7 +55,7 @@ export function confermaOrario(stato: StatoPannello): StatoPannello {
 /**
  * Esito di "Conferma la consulenza" che riguarda il pannello: l'orario in memoria si azzera e il pannello si riapre
  * con l'avviso giusto (slot_taken/day_full → "non più disponibile"; slot_in_past/no_desired_slot → "orario passato",
- * con la card barrata). Gli altri esiti (confermata, già confermata, stato non valido, errore) non toccano il pannello.
+ * con la card barrata; nessunOrario → variante "Nessun orario disponibile"). Gli altri esiti (confermata, già confermata, stato non valido, errore) non toccano il pannello.
  */
 export function dopoEsitoConferma(stato: StatoPannello, esito: EsitoConferma): StatoPannello {
   switch (esito.tipo) {
@@ -64,6 +64,10 @@ export function dopoEsitoConferma(stato: StatoPannello, esito: EsitoConferma): S
     case 'orarioPassato':
     case 'senzaOrario':
       return { pannello: { aperto: true, motivo: 'orarioPassato' }, scelta: null, sceltaLocale: null, orarioNonValido: true };
+    case 'nessunOrario':
+      // Riprenotazione senza nutrizionista attiva: il pannello si apre sulla variante "Nessun orario disponibile"
+      // (l'elenco vuoto lo mette l'hook, senza rileggere gli orari).
+      return { ...stato, pannello: { aperto: true, motivo: 'nonDisponibile' }, scelta: null, sceltaLocale: null };
     default:
       return stato;
   }

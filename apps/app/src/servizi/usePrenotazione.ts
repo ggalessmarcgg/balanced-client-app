@@ -1,4 +1,4 @@
-// Hook degli stati C e D (step 12): pannello di scelta dell'orario, lettura degli orari, conferma e traduzione
+// Hook degli stati C e D (step 12) e, dalla Fase 4a, della riprenotazione gratuita in M: pannello di scelta dell'orario, lettura degli orari, conferma e traduzione
 // degli esiti in navigazione e schermate (decisioni 3–7 dello step 12). Nessuna scrittura diretta: scrive solo la
 // funzione del database chiamata da servizi/prenotazione.ts. Le transizioni del pannello sono pure in
 // core/prenotazione/pannello.ts: la scelta dell'orario è sempre in due passaggi ("Conferma orario" aggiorna solo la
@@ -10,10 +10,11 @@ import { TESTI_CONFERMA, type EsitoConferma, type MotivoPannello } from '@/core/
 import type { OrarioDisponibile, StatoOrari } from '@/core/prenotazione/orari';
 import { apriPannello, chiudiPannello, confermaOrario, dopoEsitoConferma, esitoRiapreIlPannello, orarioDaConfermare, orariLetti, scegliOrario, slotMostrato, STATO_PANNELLO_INIZIALE, varianteSchermata, type SlotMostrato } from '@/core/prenotazione/pannello';
 import type { Appuntamento, StatoCliente } from '@/core/stato/stato';
-import { confermaConsulenza, inviaEmailConferma, leggiOrari, type EsitoOrari } from '@/servizi/prenotazione';
+import { confermaConsulenza, inviaEmailConferma, leggiOrari, riprenotaConsulenza, type EsitoOrari } from '@/servizi/prenotazione';
 import { impostaStatoConfermato } from '@/servizi/statoCliente';
 
-export type StatoPrenotazione = Extract<StatoCliente, { codice: 'C' | 'D' }>;
+/** C e D: prima conferma (orario del lead). M: riprenotazione gratuita dopo un annullamento con preavviso (Fase 4a). */
+export type StatoPrenotazione = Extract<StatoCliente, { codice: 'C' | 'D' | 'M' }>;
 
 export type Pannello = { aperto: boolean; motivo: MotivoPannello };
 
@@ -31,6 +32,8 @@ export type Prenotazione = {
   onConferma: () => void;
   onModifica: () => void;
   onScegliNuovo: () => void;
+  /** Journey · 8 "Scegli un nuovo orario": pannello "Scegli un orario" senza avviso (Journey · 9). */
+  onScegliOrario: () => void;
   onChiudiPannello: () => void;
   onScheda: (scheda: number) => void;
   onOrario: (orario: OrarioDisponibile) => void;
@@ -49,8 +52,11 @@ type Router = ReturnType<typeof useRouter>;
 export type ServiziPrenotazione = {
   leggiOrari: (nutritionistId: string) => Promise<EsitoOrari>;
   confermaConsulenza: (clientId: string, scelta: OrarioDisponibile | null) => Promise<EsitoConferma>;
-  /** Consulenza confermata: schermata G (in memoria), email in sottofondo, navigazione. */
-  dopoConferma: (appuntamento: Appuntamento, router: Router) => void;
+  /**
+   * Consulenza confermata: schermata G (in memoria), email in sottofondo, navigazione. `giaInProgramma`: la funzione ha
+   * trovato una consulenza già in programma (riprenotazione), quindi nessuna nuova email.
+   */
+  dopoConferma: (appuntamento: Appuntamento, router: Router, giaInProgramma?: boolean) => void;
   /** Lo stato sul server è cambiato (già confermata, stato non valido): si rilegge dall'avvio. */
   statoCambiato: (router: Router) => void;
 };
@@ -67,7 +73,28 @@ export const SERVIZI_PRENOTAZIONE: ServiziPrenotazione = {
   statoCambiato: (router) => router.replace('/'),
 };
 
-export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: ServiziPrenotazione = SERVIZI_PRENOTAZIONE): Prenotazione {
+/**
+ * Riprenotazione gratuita (situazione M): stessi orari e stesse schermate, cambia solo la funzione che prenota. Dopo
+ * `confirmed` partono le stesse due email della prima prenotazione; se falliscono (per esempio cliente senza lead v2)
+ * la consulenza resta confermata e il cliente non vede errori. Con una consulenza già in programma: Stati 5 senza email.
+ */
+export const SERVIZI_RIPRENOTAZIONE: ServiziPrenotazione = {
+  leggiOrari,
+  confermaConsulenza: riprenotaConsulenza,
+  dopoConferma: (appuntamento, router, giaInProgramma = false) => {
+    impostaStatoConfermato(appuntamento);
+    if (!giaInProgramma) inviaEmailConferma(appuntamento.id);
+    router.replace('/stato/consulenza-confermata');
+  },
+  statoCambiato: (router) => router.replace('/'),
+};
+
+/** La funzione che prenota dipende dalla situazione: prima conferma per C e D, riprenotazione gratuita per M. */
+export function serviziPer(codice: StatoPrenotazione['codice']): ServiziPrenotazione {
+  return codice === 'M' ? SERVIZI_RIPRENOTAZIONE : SERVIZI_PRENOTAZIONE;
+}
+
+export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: ServiziPrenotazione = serviziPer(statoCliente.codice)): Prenotazione {
   const router = useRouter();
   const clientId = statoCliente.profilo.clientId;
   const nutritionistId = statoCliente.profilo.nutrizionista?.id ?? null;
@@ -78,6 +105,8 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
   const [avviso, setAvviso] = useState<{ chiave: number; testo: string } | null>(null);
   const [letturaOrari, setLetturaOrari] = useState(0);
   const montato = useRef(true);
+  // Dopo `nessunOrario` il pannello si apre con l'elenco vuoto senza rileggere gli orari (non c'è una nutrizionista attiva).
+  const saltaLettura = useRef(false);
   useEffect(() => {
     montato.current = true;
     return () => {
@@ -89,6 +118,10 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
   const aperto = stato.pannello.aperto;
   useEffect(() => {
     if (!aperto) return;
+    if (saltaLettura.current) {
+      saltaLettura.current = false;
+      return;
+    }
     let attivo = true;
     // Lo stato "caricamento" lo imposta chi fa partire la lettura (apertura, Riprova, esito della conferma).
     // Senza nutrizionista assegnata non ci sono orari da leggere: variante "Nessun orario" con il supporto.
@@ -119,6 +152,7 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
   );
   const onModifica = useCallback(() => apri('modifica'), [apri]);
   const onScegliNuovo = useCallback(() => apri('orarioPassato'), [apri]);
+  const onScegliOrario = useCallback(() => apri('nuova'), [apri]);
   const onChiudiPannello = useCallback(() => setStato(chiudiPannello), []);
   const onOrario = useCallback((orario: OrarioDisponibile) => setStato((s) => scegliOrario(s, orario)), []);
   /** "Conferma orario": l'orario passa nella card e il pannello si chiude; nessuna chiamata, in ogni motivo. */
@@ -135,7 +169,13 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
     setConfermando(false);
     switch (esito.tipo) {
       case 'confermata':
-        servizi.dopoConferma(esito.appuntamento, router);
+        servizi.dopoConferma(esito.appuntamento, router, esito.giaInProgramma);
+        return;
+      case 'nessunOrario':
+        // Nessuna nutrizionista attiva: pannello "Nessun orario disponibile" con il supporto, senza leggere gli orari.
+        saltaLettura.current = true;
+        setOrari({ tipo: 'pronto', orari: [] });
+        setStato((s) => dopoEsitoConferma(s, esito));
         return;
       case 'giaConfermata':
       case 'statoNonValido':
@@ -157,9 +197,11 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
     }
   }, [clientId, confermando, router, rileggiOrari, stato, servizi]);
 
-  const slotLead = statoCliente.slot ? { data: statoCliente.slot.data, ora: statoCliente.slot.ora } : null;
+  // In M non c'è un orario del lead: la card compare solo con l'orario scelto nel pannello (variante "daConfermare");
+  // senza, la rotta mostra Journey · 8.
+  const slotLead = 'slot' in statoCliente && statoCliente.slot ? { data: statoCliente.slot.data, ora: statoCliente.slot.ora } : null;
   return {
-    variante: varianteSchermata(statoCliente.codice, stato),
+    variante: varianteSchermata(statoCliente.codice === 'C' ? 'C' : 'D', stato),
     slot: slotMostrato(slotLead, stato),
     pannello: stato.pannello,
     orari,
@@ -170,6 +212,7 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
     onConferma: () => void onConferma(),
     onModifica,
     onScegliNuovo,
+    onScegliOrario,
     onChiudiPannello,
     onScheda: setScheda,
     onOrario,

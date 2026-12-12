@@ -7,6 +7,8 @@ import type { Appuntamento } from '../stato/stato.ts';
 import type { OrarioDisponibile } from './orari.ts';
 
 export const FUNZIONE_CONFERMA = 'confirm_initial_appointment';
+/** Riprenotazione gratuita dopo un annullamento con preavviso (nuova journey, Fase 4a): stessa forma di risposta. */
+export const FUNZIONE_RIPRENOTAZIONE = 'rebook_free_appointment';
 /** Le due email che la web app invia dopo `confirmed` (fire-and-forget, body { appointmentId }, sessione del cliente). */
 export const FUNZIONI_EMAIL_CONFERMA = ['send-appointment-confirmation-v2', 'send-booking-notification-v2'] as const;
 
@@ -16,6 +18,13 @@ export type ParametriConferma = { p_client_id: string; p_date?: string; p_start_
 export function parametriConferma(clientId: string, scelta: OrarioDisponibile | null): ParametriConferma {
   if (!scelta) return { p_client_id: clientId };
   return { p_client_id: clientId, p_date: scelta.date, p_start_time: oraPerFunzione(scelta.time) };
+}
+
+/** Parametri di `rebook_free_appointment`: data e ora sempre (non c'è un orario del lead a cui ripiegare). */
+export type ParametriRiprenotazione = { p_client_id: string; p_date: string | null; p_start_time: string | null };
+
+export function parametriRiprenotazione(clientId: string, scelta: OrarioDisponibile | null): ParametriRiprenotazione {
+  return { p_client_id: clientId, p_date: scelta ? scelta.date : null, p_start_time: scelta ? oraPerFunzione(scelta.time) : null };
 }
 
 /** `HH:MM` → `HH:MM:00`, il formato che la web app passa a p_start_time (SlotPickerDrawer.tsx:136). */
@@ -40,9 +49,12 @@ export type RispostaConferma = { success?: boolean; code?: string; appointment?:
  * - statoNonValido → rilettura dello stato;
  * - senzaOrario → pannello di scelta (come D);
  * - errore (client_not_found, not_authorized, risposta inattesa) → Notifica breve di errore.
+ * Solo dalla riprenotazione: `confermata` con `giaInProgramma` (already_confirmed: Stati 5 senza nuove email) e
+ * `nessunOrario` (no_nutritionist: pannello "Nessun orario disponibile" con il supporto).
  */
 export type EsitoConferma =
-  | { tipo: 'confermata'; appuntamento: Appuntamento }
+  | { tipo: 'confermata'; appuntamento: Appuntamento; giaInProgramma?: boolean }
+  | { tipo: 'nessunOrario' }
   | { tipo: 'giaConfermata' }
   | { tipo: 'nonDisponibile' }
   | { tipo: 'orarioPassato' }
@@ -90,13 +102,52 @@ export function interpretaRispostaConferma(risposta: unknown): EsitoConferma {
   }
 }
 
-/** Motivo con cui si apre il pannello di scelta (varianti del componente Figma 555:422). */
-export type MotivoPannello = 'orarioPassato' | 'nonDisponibile' | 'modifica';
+/**
+ * Risposta di `rebook_free_appointment` (definizione in supabase/migrations/20261212185456_…): stessi esiti della prima
+ * conferma dove il codice coincide, più i codici propri della riprenotazione.
+ * - confirmed → confermata (email in sottofondo); already_confirmed → confermata senza nuove email (c'è già una consulenza
+ *   in programma: si mostra quella);
+ * - slot_taken, day_full, slot_unavailable → pannello "non più disponibile"; slot_in_past → "orario passato";
+ * - missing_parameters → pannello di scelta (nessun orario passato alla funzione);
+ * - no_nutritionist → pannello "Nessun orario disponibile" con il supporto;
+ * - not_eligible → lo stato è cambiato: si rilegge e si smista;
+ * - client_not_found, not_authorized, risposta inattesa → Notifica breve con "Riprova".
+ */
+export function interpretaRispostaRiprenotazione(risposta: unknown): EsitoConferma {
+  const r = (typeof risposta === 'object' && risposta !== null ? risposta : {}) as RispostaConferma;
+  const codice = r.code ?? '';
+  switch (codice) {
+    case 'confirmed':
+    case 'already_confirmed': {
+      const appuntamento = appuntamentoDaRisposta(r.appointment);
+      if (!appuntamento) return { tipo: 'giaConfermata' };
+      return codice === 'confirmed' ? { tipo: 'confermata', appuntamento } : { tipo: 'confermata', appuntamento, giaInProgramma: true };
+    }
+    case 'slot_taken':
+    case 'day_full':
+    case 'slot_unavailable':
+      return { tipo: 'nonDisponibile' };
+    case 'slot_in_past':
+      return { tipo: 'orarioPassato' };
+    case 'missing_parameters':
+      return { tipo: 'senzaOrario' };
+    case 'no_nutritionist':
+      return { tipo: 'nessunOrario' };
+    case 'not_eligible':
+      return { tipo: 'statoNonValido' };
+    default:
+      return { tipo: 'errore', codice: codice || 'risposta_inattesa' };
+  }
+}
+
+/** Motivo con cui si apre il pannello di scelta (varianti del componente Figma 555:422; `nuova` = Journey · 9, 1043:9768). */
+export type MotivoPannello = 'orarioPassato' | 'nonDisponibile' | 'modifica' | 'nuova';
 
 export const TESTI_PANNELLO: Record<MotivoPannello, { titolo: string; avviso: string | null }> = {
   orarioPassato: { titolo: 'Scegli un nuovo orario', avviso: "L'orario che avevi scelto è passato. Scegli un nuovo giorno e un nuovo orario." },
   nonDisponibile: { titolo: 'Scegli un nuovo orario', avviso: 'Questo orario non è più disponibile: è stato appena prenotato. Scegli un nuovo giorno e un nuovo orario.' },
   modifica: { titolo: 'Cambia orario', avviso: null },
+  nuova: { titolo: 'Scegli un orario', avviso: null },
 };
 
 export const TESTI_NESSUN_ORARIO = {

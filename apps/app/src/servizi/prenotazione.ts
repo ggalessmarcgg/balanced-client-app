@@ -5,10 +5,11 @@
 //   silenziosa dopo 300 ms su errore, come il funnel.
 // - Conferma: confirm_initial_appointment con p_client_id e, se il cliente ha scelto un orario diverso, p_date e
 //   p_start_time ("HH:MM:00"). Scrive una riga in appointments e clients.status (lo fa la funzione, non l'app).
+// - Riprenotazione gratuita (situazione M, Fase 4a): rebook_free_appointment con p_client_id, p_date, p_start_time.
 // - Dopo `confirmed`: le due email della web app (send-appointment-confirmation-v2, send-booking-notification-v2)
 //   con body { appointmentId } e la sessione del cliente, una sola volta per appuntamento; un errore si registra
 //   senza bloccare il cliente.
-import { FUNZIONE_CONFERMA, FUNZIONI_EMAIL_CONFERMA, interpretaRispostaConferma, parametriConferma, type EsitoConferma } from '@/core/prenotazione/conferma';
+import { FUNZIONE_CONFERMA, FUNZIONE_RIPRENOTAZIONE, FUNZIONI_EMAIL_CONFERMA, interpretaRispostaConferma, interpretaRispostaRiprenotazione, parametriConferma, parametriRiprenotazione, type EsitoConferma } from '@/core/prenotazione/conferma';
 import { conUnaRipetizione, normalizzaOrari, type OrarioDisponibile } from '@/core/prenotazione/orari';
 import { supabase } from '@/servizi/supabase';
 
@@ -40,6 +41,21 @@ export async function confermaConsulenza(clientId: string, scelta: OrarioDisponi
     const { data, error } = await supabase.rpc(FUNZIONE_CONFERMA, parametriConferma(clientId, scelta));
     if (error) return { tipo: 'errore', codice: error.code || error.message || 'errore_chiamata' };
     return interpretaRispostaConferma(data);
+  } catch (e) {
+    return { tipo: 'errore', codice: e instanceof Error ? e.message : 'errore_chiamata' };
+  }
+}
+
+/**
+ * Riprenotazione gratuita dopo un annullamento con preavviso (nuova journey, Fase 4a): `rebook_free_appointment` con la
+ * sessione del cliente e l'orario scelto nel pannello. La nutrizionista è quella della scheda cliente e l'idoneità la
+ * decide la funzione (una sola regola, nel database). Scrive solo la funzione, mai l'app.
+ */
+export async function riprenotaConsulenza(clientId: string, scelta: OrarioDisponibile | null): Promise<EsitoConferma> {
+  try {
+    const { data, error } = await supabase.rpc(FUNZIONE_RIPRENOTAZIONE, parametriRiprenotazione(clientId, scelta));
+    if (error) return { tipo: 'errore', codice: error.code || error.message || 'errore_chiamata' };
+    return interpretaRispostaRiprenotazione(data);
   } catch (e) {
     return { tipo: 'errore', codice: e instanceof Error ? e.message : 'errore_chiamata' };
   }
