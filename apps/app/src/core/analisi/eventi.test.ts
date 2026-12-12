@@ -3,18 +3,24 @@ import { test } from 'node:test';
 
 import { DIARIO_VUOTO } from '../diario/modello.ts';
 import {
+  ambienteAnalisi,
+  AMBIENTI,
   analisiAttiva,
   blocchiCompilati,
   CATALOGO,
   codiceErrore,
+  conProprietaComuni,
   esitoVocale,
   fasciaAttesaLunga,
   fasciaAudio,
   fasciaTempo,
   filtraEventoInUscita,
   NOMI_EVENTI,
+  PASSI_PRENOTA,
+  PROPRIETA_COMUNI,
   RE_NOME,
   RE_VALORE,
+  situazioneMostrata,
   tipoNotifica,
   validaProprieta,
 } from './eventi.ts';
@@ -33,7 +39,7 @@ test('catalogo: nomi stabili in snake_case, nessun testo libero, nessun identifi
       assert.doesNotMatch(proprieta, NOMI_VIETATI, `proprietà vietata: ${evento}.${proprieta}`);
       if (f === 'booleano') continue;
       if (Array.isArray(f)) {
-        assert.ok(f.length > 0 && f.length <= 40, `elenco vuoto o troppo lungo: ${evento}.${proprieta}`);
+        assert.ok(f.length > 0 && f.length <= 64, `elenco vuoto o troppo lungo: ${evento}.${proprieta}`);
         for (const v of f) assert.match(String(v), RE_VALORE, `valore non stabile: ${evento}.${proprieta} = ${String(v)}`);
         continue;
       }
@@ -85,12 +91,13 @@ test('filtraEventoInUscita: via gli eventi fuori catalogo, le proprietà libere,
       $device_name: 'Pixel 9a',
       $session_id: UUID,
       $set: { email: 'x@y.it' },
+      ambiente: 'produzione',
     },
     $set: { email: 'x@y.it' },
     $set_once: { nome: 'A' },
   });
-  assert.deepEqual(filtrato, { event: 'diario_condiviso', properties: { modo: 'scritto', blocchi_compilati: 3, $app_version: '1.0.0', $os_name: 'Android', $session_id: UUID } });
-  assert.deepEqual(filtraEventoInUscita({ event: 'prova_analisi' }), { event: 'prova_analisi', properties: {} });
+  assert.deepEqual(filtrato, { event: 'diario_condiviso', properties: { modo: 'scritto', blocchi_compilati: 3, $app_version: '1.0.0', $os_name: 'Android', $session_id: UUID, ambiente: 'produzione' } });
+  assert.deepEqual(filtraEventoInUscita({ event: 'prova_analisi', properties: { ambiente: 'sviluppo' } }), { event: 'prova_analisi', properties: { ambiente: 'sviluppo' } });
 });
 
 test('fasce: tempo, attesa lunga dal secondo 10, durata audio', () => {
@@ -143,4 +150,91 @@ test('analisiAttiva: spenta in sviluppo senza la variabile di prova e sempre sen
   assert.equal(analisiAttiva({ sviluppo: false, chiave: 'phc_x', provaInSviluppo: false }), true);
   assert.equal(analisiAttiva({ sviluppo: false, chiave: undefined, provaInSviluppo: true }), false);
   assert.equal(analisiAttiva({ sviluppo: false, chiave: '', provaInSviluppo: false }), false);
+});
+
+// ---- Nuova journey (piano di traccia del 12/12/2026) ---------------------------------------------------------------
+
+/** Un esempio valido delle proprietà di ogni evento del catalogo (il primo valore di ogni elenco). */
+function esempio(evento: (typeof NOMI_EVENTI)[number]): Record<string, string | number | boolean> {
+  const forma = CATALOGO[evento] as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(forma).map(([chiave, f]) => [chiave, f === 'booleano' ? true : Array.isArray(f) ? (f[0] as string) : ((f as { intero: [number, number] }).intero[0] as number)]),
+  );
+}
+
+test('ambiente: presente su ogni evento, solo tra sviluppo, preview e produzione; senza, l\'evento non parte', () => {
+  assert.deepEqual([...AMBIENTI], ['sviluppo', 'preview', 'produzione']);
+  assert.deepEqual(Object.keys(PROPRIETA_COMUNI), ['ambiente']);
+  for (const evento of NOMI_EVENTI) {
+    const pulite = validaProprieta(evento, esempio(evento));
+    assert.ok(pulite, `esempio non valido: ${evento}`);
+    // Ciò che `misura` passa all'SDK porta sempre l'ambiente…
+    const inviate = conProprietaComuni(pulite, 'preview');
+    assert.equal(inviate.ambiente, 'preview');
+    assert.deepEqual(filtraEventoInUscita({ event: evento, properties: { ...inviate, $app_version: '1.0.0' } })?.properties, { ...inviate, $app_version: '1.0.0' });
+    // …e il filtro in uscita scarta l'evento se l'ambiente manca o è fuori elenco.
+    assert.equal(filtraEventoInUscita({ event: evento, properties: { ...pulite } }), null, `senza ambiente: ${evento}`);
+    assert.equal(filtraEventoInUscita({ event: evento, properties: { ...pulite, ambiente: 'staging' } }), null);
+    assert.equal(filtraEventoInUscita({ event: evento, properties: { ...pulite, ambiente: 'production' } }), null);
+    // Nessun evento del catalogo dichiara una proprietà con lo stesso nome di una comune.
+    assert.equal(Object.hasOwn(CATALOGO[evento], 'ambiente'), false);
+  }
+});
+
+test('ambienteAnalisi: dal profilo della build; ciò che non è certamente produzione è preview', () => {
+  assert.equal(ambienteAnalisi({ sviluppo: true, profilo: 'production' }), 'sviluppo');
+  assert.equal(ambienteAnalisi({ sviluppo: true, profilo: null }), 'sviluppo');
+  assert.equal(ambienteAnalisi({ sviluppo: false, profilo: 'production' }), 'produzione');
+  assert.equal(ambienteAnalisi({ sviluppo: false, profilo: 'preview' }), 'preview');
+  for (const profilo of [null, undefined, '', 'Production', 'development', 42]) assert.equal(ambienteAnalisi({ sviluppo: false, profilo }), 'preview');
+});
+
+test('catalogo chiuso sugli eventi della nuova journey: proprietà e valori fuori elenco non partono', () => {
+  assert.deepEqual(validaProprieta('prenota_passo', { passo: 'q6' }), { passo: 'q6' });
+  // I rami GLP-1 e DCA, q7a e q7b non sono passi ammessi: nemmeno per errore possono partire.
+  for (const passo of ['q6_1', 'q6_2', 'q6_3', 'q6_4', 'q6_5', 'q7a', 'q7b', 'glp1', 'dca']) {
+    assert.equal((PASSI_PRENOTA as readonly string[]).includes(passo), false);
+    assert.equal(validaProprieta('prenota_passo', { passo }), null);
+  }
+  assert.equal(validaProprieta('prenota_passo', { passo: 'q5', risposta: 'thyroid-issues' }), null);
+  assert.equal(validaProprieta('prenota_passo', { passo: 'q2', genere: 'female' }), null);
+  assert.equal(validaProprieta('prenota_esito', { esito: 'account_creato', email: 'x@y.it' }), null);
+  assert.equal(validaProprieta('prenota_esito', { esito: 'email_exists' }), null);
+  assert.deepEqual(validaProprieta('consulenza_confermata', { tipo: 'riprenotazione', orario_cambiato: false }), { tipo: 'riprenotazione', orario_cambiato: false });
+  assert.equal(validaProprieta('consulenza_confermata', { tipo: 'prima' }), null);
+  assert.equal(validaProprieta('consulenza_confermata', { tipo: 'prima', orario_cambiato: true, orario: '16:00' }), null);
+  assert.equal(validaProprieta('consulenza_confermata', { tipo: 'pagata', orario_cambiato: true }), null);
+  assert.equal(validaProprieta('orario_non_disponibile', { tipo: 'prima', codice: 'slot_taken' }), null);
+  assert.equal(validaProprieta('riprenota_avviata', { nutrizionista: UUID }), null);
+  assert.equal(validaProprieta('stato_mostrato', { situazione: 'abbonato' }), null);
+  assert.equal(validaProprieta('stato_mostrato', { situazione: 'consulenza_in_programma' }), null);
+  // In uscita: le proprietà fuori elenco vengono tolte, quelle del catalogo restano.
+  assert.deepEqual(
+    filtraEventoInUscita({ event: 'prenota_passo', properties: { passo: 'q5', risposta: 'thyroid-issues', domanda: 'q6_4', ambiente: 'produzione' } })?.properties,
+    { passo: 'q5', ambiente: 'produzione' },
+  );
+  assert.deepEqual(filtraEventoInUscita({ event: 'prenota_passo', properties: { passo: 'q6_4', ambiente: 'produzione' } })?.properties, { ambiente: 'produzione' });
+  assert.equal(filtraEventoInUscita({ event: 'prenota_risposta', properties: { ambiente: 'produzione' } }), null);
+});
+
+test('stato_mostrato: la situazione di ogni schermata di stato, mai per chi ha l\'app completa', () => {
+  assert.equal(situazioneMostrata('H', 'consulenza_svolta'), 'consulenza_svolta');
+  assert.equal(situazioneMostrata('I', 'consulenza_non_svolta'), 'consulenza_non_svolta');
+  assert.equal(situazioneMostrata('I', 'annullata_tardi'), 'annullata_tardi');
+  assert.equal(situazioneMostrata('I', null), 'consulenza_non_svolta');
+  assert.equal(situazioneMostrata('K', 'percorso_concluso'), 'percorso_concluso');
+  assert.equal(situazioneMostrata('K', 'ex_abbonato'), 'ex_abbonato');
+  assert.equal(situazioneMostrata('K', undefined), 'percorso_concluso');
+  assert.equal(situazioneMostrata('M', 'annullata_con_preavviso'), 'annullata_con_preavviso');
+  assert.equal(situazioneMostrata('O', 'qualcosa_di_nuovo'), 'sconosciuta');
+  assert.equal(situazioneMostrata('L', null), 'senza_percorso');
+  for (const codice of ['A', 'B', 'C', 'D', 'F', 'G', 'J', 'N']) assert.equal(situazioneMostrata(codice, 'abbonato'), null);
+});
+
+test('codici della prenotazione: ricondotti all\'elenco chiuso, rete e tempo scaduto con i nomi dell\'app', () => {
+  assert.equal(codiceErrore('network_error'), 'rete');
+  assert.equal(codiceErrore('timeout'), 'tempo_scaduto');
+  for (const codice of ['lead_expired', 'email_exists', 'slot_taken', 'slot_unavailable', 'day_full', 'not_eligible', 'no_nutritionist', 'no_nutritionist_available']) assert.equal(codiceErrore(codice), codice);
+  assert.equal(codiceErrore('http_503'), 'http_5xx');
+  assert.equal(codiceErrore('Maria Rossi ha scritto maria@email.it'), 'altro');
 });

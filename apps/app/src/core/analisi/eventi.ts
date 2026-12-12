@@ -33,7 +33,24 @@ export const ORIGINI_RICETTA = ['nuova', 'salvata'] as const;
 export const TIPI_NOTIFICA = ['nutritionist_comment', 'review_sent', 'review_unlocked', 'holiday_replacement', 'plan_sent', 'diary_reminder', 'measurement_update', 'weight_update', 'altro'] as const;
 export const ORIGINI_NOTIFICA = ['sistema', 'campanella'] as const;
 /** Le chiamate di rete di cui si misurano errori e attese: server degli agenti, funzione del piano, scritture del diario, avvio. */
-export const FUNZIONI = ['avvio', 'diario_salva', 'diario_condividi', 'piano', 'trascrivi', 'compila', 'alternative', 'idee', 'ricetta'] as const;
+export const FUNZIONI = [
+  'avvio',
+  'diario_salva',
+  'diario_condividi',
+  'piano',
+  'trascrivi',
+  'compila',
+  'alternative',
+  'idee',
+  'ricetta',
+  // Prenotazione in app (12/12/2026): `lead` = creazione, risposte, assegnazione e orario desiderato (upsert-lead-v3).
+  'lead',
+  'anteprima',
+  'orari',
+  'registrazione',
+  'conferma',
+  'riprenotazione',
+] as const;
 /**
  * Codici d'errore ammessi: quelli dell'app (`rete`, `tempo_scaduto`, …), quelli stabili del server degli agenti
  * (docs/server-*.md) e due classi per gli stati HTTP senza codice; tutto il resto diventa "altro" (`codiceErrore`).
@@ -73,10 +90,73 @@ export const CODICI_ERRORE = [
   'ricetta_non_disponibile',
   'ricette_fallita',
   'ricette_timeout',
+  // Funzioni della prenotazione (upsert-lead-v3, generate-plan-preview-v3, client-signup-v3) e della conferma
+  // (confirm_initial_appointment, rebook_free_appointment): codici stabili del server.
+  'lead_not_found',
+  'lead_not_open',
+  'lead_expired',
+  'lead_incomplete',
+  'lead_converted',
+  'invalid_field',
+  'insufficient_answers',
+  'generation_failed',
+  'no_nutritionist_available',
+  'nutritionist_not_assigned',
+  'invalid_slot_format',
+  'slot_in_past',
+  'invalid_input',
+  'consent_required',
+  'email_exists',
+  'internal_error',
+  'slot_taken',
+  'day_full',
+  'slot_unavailable',
+  'not_eligible',
+  'no_nutritionist',
+  'invalid_status',
+  'no_desired_slot',
+  'missing_parameters',
+  'client_not_found',
+  'not_authorized',
   'http_4xx',
   'http_5xx',
   'altro',
 ] as const;
+
+/** Da quale build arriva l'evento: il progetto PostHog è uno solo, le prove non si mescolano ai numeri veri. */
+export const AMBIENTI = ['sviluppo', 'preview', 'produzione'] as const;
+/**
+ * Passi della prenotazione in app. I rami GLP-1 e DCA (q6_1–q6_5) e q7a/q7b non ci sono: comparirebbero solo a chi ha
+ * dato una certa risposta (regole in core/prenota/traccia.ts e nel piano di traccia).
+ */
+export const PASSI_PRENOTA = [
+  'intro',
+  'q1',
+  'q2',
+  'q3',
+  'q4',
+  'q5',
+  'q6',
+  'q7',
+  'q8',
+  'q9',
+  'q10',
+  'intermezzo',
+  'attesa_anteprima',
+  'anteprima',
+  'ricerca_nutrizionista',
+  'nutrizionista',
+  'data_ora',
+  'account',
+  'controlla_email',
+  'nessuna_disponibilita',
+  'percorso_scaduto',
+] as const;
+export const ESITI_PRENOTA = ['account_creato', 'email_gia_registrata', 'dati_non_validi', 'errore_account', 'percorso_ripreso', 'percorso_ricominciato', 'rientro_automatico'] as const;
+/** Prima conferma (stati C e D) o riprenotazione gratuita (situazione M). */
+export const TIPI_CONSULENZA = ['prima', 'riprenotazione'] as const;
+/** Situazioni con una schermata di stato bloccata; `senza_percorso` = account senza scheda cliente. */
+export const SITUAZIONI_MOSTRATE = ['consulenza_svolta', 'consulenza_non_svolta', 'annullata_con_preavviso', 'annullata_tardi', 'percorso_concluso', 'ex_abbonato', 'sconosciuta', 'senza_percorso'] as const;
 
 // ---- Catalogo ----------------------------------------------------------------------------------------------------
 
@@ -95,6 +175,18 @@ export const CATALOGO = {
   consenso_ai: { risposta: SI_NO, dove: LUOGHI_CONSENSO },
   /** Risposta alla richiesta del permesso delle notifiche. */
   notifiche_permesso: { esito: ESITI_PERMESSO, dove: LUOGHI_PERMESSO },
+  // Prenotazione in app, conferma e riprenotazione (nuova journey, 12/12/2026)
+  /** Arrivo su una schermata della prenotazione; `q6` una volta sola per percorso, mai i rami q6_1–q6_5. */
+  prenota_passo: { passo: PASSI_PRENOTA },
+  prenota_esito: { esito: ESITI_PRENOTA },
+  /** La funzione ha risposto `confirmed` (mai su `already_confirmed`). */
+  consulenza_confermata: { tipo: TIPI_CONSULENZA, orario_cambiato: 'booleano' },
+  /** Alla conferma l'orario era preso, non più offerto o il giorno pieno. */
+  orario_non_disponibile: { tipo: TIPI_CONSULENZA },
+  /** "Scegli un nuovo orario" dopo un annullamento con preavviso. */
+  riprenota_avviata: {},
+  /** Apertura di una schermata di stato bloccata. */
+  stato_mostrato: { situazione: SITUAZIONI_MOSTRATE },
   // Diario
   /** Bozza di oggi scritta sul server (al cambio di blocco, all'uscita, in secondo piano). */
   diario_bozza_salvata: { blocchi_compilati: { intero: [0, 4] } },
@@ -129,6 +221,9 @@ export const CATALOGO = {
   /** Solo dalla pagina di sviluppo /sviluppo/monitoraggio: per verificare che gli eventi arrivino. */
   prova_analisi: {},
 } as const satisfies Record<string, FormaEvento>;
+
+/** Proprietà presenti su OGNI evento, oltre a quelle del catalogo (le aggiunge `misura`, le esige il filtro in uscita). */
+export const PROPRIETA_COMUNI = { ambiente: AMBIENTI } as const satisfies FormaEvento;
 
 export type NomeEvento = keyof typeof CATALOGO;
 export const NOMI_EVENTI = Object.keys(CATALOGO) as NomeEvento[];
@@ -187,7 +282,8 @@ const PROPRIETA_SDK_DA_TOGLIERE = new Set(['$device_name', '$set', '$set_once', 
 /**
  * Ultimo controllo prima dell'invio (`before_send`): passa solo un evento del catalogo con le proprietà del catalogo;
  * delle proprietà aggiunte dall'SDK restano quelle tecniche (versione dell'app, sistema, lingua, fuso, sessione), via
- * nome del telefono e qualunque proprietà di persona. Un evento che non è nel catalogo si scarta.
+ * nome del telefono e qualunque proprietà di persona. Un evento che non è nel catalogo, o senza le proprietà comuni
+ * (`ambiente`), si scarta.
  */
 export function filtraEventoInUscita<E extends EventoInUscita>(evento: E): E | null {
   const forma = Object.hasOwn(CATALOGO, evento.event) ? (CATALOGO[evento.event as NomeEvento] as FormaEvento) : null;
@@ -199,9 +295,11 @@ export function filtraEventoInUscita<E extends EventoInUscita>(evento: E): E | n
       proprieta[chiave] = valore;
       continue;
     }
-    const f = forma[chiave];
+    const f: FormaProprieta | undefined = forma[chiave] ?? (PROPRIETA_COMUNI as FormaEvento)[chiave];
     if (f !== undefined && valoreValido(f, valore)) proprieta[chiave] = valore;
   }
+  // Senza l'ambiente (o con un valore fuori elenco) l'evento non parte: non si saprebbe da quale build arriva.
+  for (const comune of Object.keys(PROPRIETA_COMUNI)) if (!Object.hasOwn(proprieta, comune)) return null;
   const { $set: _set, $set_once: _setOnce, ...resto } = evento;
   return { ...resto, properties: proprieta } as E;
 }
@@ -216,6 +314,11 @@ export type EsitoVocale = (typeof ESITI_VOCALE)[number];
 export type Funzione = (typeof FUNZIONI)[number];
 export type LuogoConsenso = (typeof LUOGHI_CONSENSO)[number];
 export type ModoDiario = (typeof MODI_DIARIO)[number];
+export type Ambiente = (typeof AMBIENTI)[number];
+export type PassoPrenota = (typeof PASSI_PRENOTA)[number];
+export type EsitoPrenota = (typeof ESITI_PRENOTA)[number];
+export type TipoConsulenza = (typeof TIPI_CONSULENZA)[number];
+export type SituazioneMostrata = (typeof SITUAZIONI_MOSTRATE)[number];
 
 /** Soglia dell'attesa lunga: dal secondo 10 (la barra d'attesa delle ricette dice "Circa 10 secondi"). */
 export const ATTESA_LUNGA_MS = 10_000;
@@ -245,6 +348,9 @@ export function fasciaAudio(ms: number | null | undefined): FasciaAudio {
 /** Un codice d'errore qualsiasi (app o server) ricondotto all'elenco chiuso. */
 export function codiceErrore(codice: unknown): CodiceErrore {
   if (typeof codice !== 'string') return 'altro';
+  // Il client della prenotazione chiama così la rete assente e il tempo scaduto.
+  if (codice === 'network_error') return 'rete';
+  if (codice === 'timeout') return 'tempo_scaduto';
   if ((CODICI_ERRORE as readonly string[]).includes(codice)) return codice as CodiceErrore;
   const http = /^http_(\d)\d\d$/.exec(codice);
   if (http) return http[1] === '4' ? 'http_4xx' : http[1] === '5' ? 'http_5xx' : 'altro';
@@ -286,4 +392,43 @@ export function blocchiCompilati(d: Diario): number {
 export function analisiAttiva(contesto: { sviluppo: boolean; chiave: string | undefined; provaInSviluppo: boolean }): boolean {
   const conChiave = typeof contesto.chiave === 'string' && contesto.chiave.length > 0;
   return conChiave && (!contesto.sviluppo || contesto.provaInSviluppo);
+}
+
+/**
+ * Da quale build arriva l'evento, dal profilo della build (`EAS_BUILD_PROFILE`, copiato in `extra.profiloBuild` da
+ * app.config.js): bundle di sviluppo → `sviluppo`; profilo `production` → `produzione`; tutto il resto (profilo
+ * `preview`, build di rilascio locale, profilo assente o nuovo) → `preview`, così ciò che non è certamente produzione
+ * non finisce mai tra i numeri veri.
+ */
+export function ambienteAnalisi(contesto: { sviluppo: boolean; profilo: unknown }): Ambiente {
+  if (contesto.sviluppo) return 'sviluppo';
+  return contesto.profilo === 'production' ? 'produzione' : 'preview';
+}
+
+/** Le proprietà di un evento con quelle comuni (`ambiente`): è ciò che `misura` passa all'SDK. */
+export function conProprietaComuni(proprieta: Record<string, ValoreProprieta>, ambiente: Ambiente): Record<string, ValoreProprieta> {
+  return { ...proprieta, ambiente };
+}
+
+/**
+ * La situazione da misurare per una schermata di stato: il codice dello stato dice quale schermata è, la situazione
+ * letta dal database distingue i due casi che condividono una schermata (I e K). Null = nessuna schermata di stato.
+ */
+export function situazioneMostrata(codice: string, situazione: unknown): SituazioneMostrata | null {
+  switch (codice) {
+    case 'H':
+      return 'consulenza_svolta';
+    case 'I':
+      return situazione === 'annullata_tardi' ? 'annullata_tardi' : 'consulenza_non_svolta';
+    case 'K':
+      return situazione === 'ex_abbonato' ? 'ex_abbonato' : 'percorso_concluso';
+    case 'M':
+      return 'annullata_con_preavviso';
+    case 'O':
+      return 'sconosciuta';
+    case 'L':
+      return 'senza_percorso';
+    default:
+      return null;
+  }
 }
