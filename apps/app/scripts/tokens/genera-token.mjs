@@ -35,6 +35,10 @@ const camel = (s) => s
   .replace(/[^A-Za-z0-9]/g, (c) => ({ 'à': 'a', 'è': 'e', 'é': 'e', 'ì': 'i', 'ò': 'o', 'ù': 'u' }[c] ?? ''));
 const pascal = (s) => s.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
 const r2 = (n) => Math.round(n * 100) / 100;
+// iOS misura un blocco di testo arrotondando in su al pixel fisico: con l'interlinea intera (22) un testo di una riga
+// risultava alto 22,33 (un pixel in più) e ogni blocco spostava il seguito di un terzo di punto. Un centesimo in meno
+// riporta la misura al valore di Figma (22, 44, 88…) senza effetti visibili (passaggio di uniformità del 12/12/2026).
+const MARGINE_MISURA = 0.01;
 const colore = (hex, alpha) => {
   if (alpha >= 1) return hex;
   const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
@@ -86,8 +90,11 @@ for (const s of t.textStyles.filter((x) => x.name.startsWith('App/'))) {
   if (!font) throw new Error(`Font non mappato: ${s.family} ${s.style} (${s.name})`);
   const k = camel(s.name.slice(4));
   const stile = { fontFamily: font, fontSize: s.size };
-  if (s.lineHeight.unit === 'PERCENT') stile.lineHeight = r2((s.size * s.lineHeight.value) / 100);
-  else if (s.lineHeight.unit === 'PIXELS') stile.lineHeight = r2(s.lineHeight.value);
+  // Interlinea in percentuale: Figma la arrotonda al pixel intero quando impagina (Body 16 al 140 % = 22, non 22,4: un
+  // testo di 4 righe è alto 88; Body details 14 al 120 % = 17; H2 = 29; Heading = 23). Con il valore non arrotondato ogni
+  // riga spostava ciò che segue di qualche decimo di punto (passaggio di uniformità del 12/12/2026).
+  if (s.lineHeight.unit === 'PERCENT') stile.lineHeight = Math.round((s.size * s.lineHeight.value) / 100) - MARGINE_MISURA;
+  else if (s.lineHeight.unit === 'PIXELS') stile.lineHeight = r2(s.lineHeight.value) - MARGINE_MISURA;
   // AUTO: interlinea naturale del font, come in Figma (nessun valore).
   if (s.letterSpacing.unit === 'PERCENT') stile.letterSpacing = r2((s.size * s.letterSpacing.value) / 100);
   else stile.letterSpacing = r2(s.letterSpacing.value);

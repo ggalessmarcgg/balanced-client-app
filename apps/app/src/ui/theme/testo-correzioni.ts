@@ -16,7 +16,8 @@ export const correzioneVerticale: Partial<Record<NomeStileTesto, number>> = {
   body: -2 / 3,
   bodyDetails: 1 / 3,
   caption: -3 / 3,
-  accentoSerif: 13 / 3,
+  // 16/3 dal 12/12/2026 (era 13/3): i titoli di scheda ("Piano", "Revisioni") stavano 1 pt più in alto che in Figma.
+  accentoSerif: 16 / 3,
   citazione: 0,
   // misurati su testi reali delle schermate (absoluteRenderBounds di Figma vs cella del simulatore)
   h1Accesso: 13 / 3,
