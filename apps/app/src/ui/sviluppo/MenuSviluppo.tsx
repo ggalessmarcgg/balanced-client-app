@@ -40,8 +40,8 @@ const FERIE: Ferie = {
 const NUTRIZIONISTA = { nome: 'Dott.ssa Ludovica Damiani', foto: null, iniziali: 'LD' };
 
 const PASSATI = [
-  { id: 'c2', scheduled_date: '2026-09-24', start_time: '09:00:00', end_time: '09:20:00', status: 'completed', is_initial: false, meeting_url: null },
-  { id: 'c3', scheduled_date: '2026-07-30', start_time: '09:00:00', end_time: '09:20:00', status: 'completed', is_initial: false, meeting_url: null },
+  { id: 'c2', scheduled_date: '2026-09-24', start_time: '09:00:00', end_time: '09:20:00', status: 'completed', meeting_url: null },
+  { id: 'c3', scheduled_date: '2026-07-30', start_time: '09:00:00', end_time: '09:20:00', status: 'completed', meeting_url: null },
 ];
 const PRIMA_PASSATA = { id: 'p', appointment_date: '2026-07-02', start_time: '10:00:00', end_time: '11:00:00', status: 'completed', meeting_url: null };
 const LINK = 'https://meet.google.com/abc-defg-hij';
@@ -50,7 +50,7 @@ function dati(prossima: Visita | null, passatiPresenti = true) {
   const riga = {
     id: 'c',
     appointments: [PRIMA_PASSATA, ...(prossima?.tipo === 'prima' ? [{ id: prossima.id, appointment_date: prossima.data, start_time: `${prossima.inizio}:00`, end_time: `${prossima.fine}:00`, status: 'scheduled', meeting_url: prossima.linkVideochiamata }] : [])],
-    control_visits: [...PASSATI, ...(prossima?.tipo === 'controllo' ? [{ id: prossima.id, scheduled_date: prossima.data, start_time: `${prossima.inizio}:00`, end_time: `${prossima.fine}:00`, status: 'scheduled', is_initial: false, meeting_url: prossima.linkVideochiamata }] : [])],
+    control_visits: [...PASSATI, ...(prossima?.tipo === 'controllo' ? [{ id: prossima.id, scheduled_date: prossima.data, start_time: `${prossima.inizio}:00`, end_time: `${prossima.fine}:00`, status: 'scheduled', meeting_url: prossima.linkVideochiamata }] : [])],
   };
   const a = appuntamenti(passatiPresenti ? riga : { ...riga, appointments: [], control_visits: riga.control_visits.filter((c) => c.status === 'scheduled') }, ADESSO);
   return { tipo: 'pronto' as const, prossimo: a.prossimo, passati: a.passati, adesso: ADESSO };

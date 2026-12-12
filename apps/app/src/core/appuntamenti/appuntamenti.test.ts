@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { appuntamenti, DURATA_VISITA_MINUTI, etichettaOrario, etichettaPassato, etichettaQuando, etichettaVideochiamata, fasciaOraria, oraPiuMinuti, promemoriaConsulenza, visitaDaConsulenza, type RigaAppuntamenti } from './appuntamenti.ts';
+import { appuntamenti, durataDaOrari, DURATA_VISITA_MINUTI, ETICHETTA_TIPO, etichettaOrario, etichettaPassato, etichettaQuando, etichettaVideochiamata, fasciaOraria, oraPiuMinuti, promemoriaConsulenza, visitaDaConsulenza, type RigaAppuntamenti } from './appuntamenti.ts';
 
 // Giovedì 15 ottobre 2026, 12:00 a Roma (ora legale).
 const ADESSO = new Date('2026-10-15T10:00:00.000Z');
 const prima = (id: string, data: string, inizio: string, fine: string, status = 'scheduled', meeting_url: string | null = 'https://meet.google.com/abc') => ({ id, appointment_date: data, start_time: inizio, end_time: fine, status, meeting_url });
-const controllo = (id: string, data: string, inizio: string, fine: string, status = 'scheduled', is_initial = false, meeting_url: string | null = null) => ({ id, scheduled_date: data, start_time: inizio, end_time: fine, status, is_initial, meeting_url });
+const controllo = (id: string, data: string, inizio: string, fine: string, status = 'scheduled', meeting_url: string | null = null) => ({ id, scheduled_date: data, start_time: inizio, end_time: fine, status, meeting_url });
 const riga = (appointments: RigaAppuntamenti['appointments'], control_visits: RigaAppuntamenti['control_visits']): RigaAppuntamenti => ({ id: 'c', appointments, control_visits });
 
 describe('appuntamenti', () => {
@@ -23,16 +23,35 @@ describe('appuntamenti', () => {
       ['c2', 'c4', 'p'],
     );
   });
-  it('una scheduled già finita (mai chiusa nel CRM) va tra i passati; le cancellate non si mostrano; is_initial = prima visita', () => {
-    const a = appuntamenti(riga([], [controllo('vecchia', '2026-10-14', '09:00:00', '09:20:00'), controllo('ann', '2026-10-20', '09:00:00', '09:20:00', 'cancelled'), controllo('iniziale', '2026-06-01', '09:00:00', '10:00:00', 'completed', true)]), ADESSO);
+  it('una scheduled già finita (mai chiusa nel CRM) va tra i passati; le cancellate non si mostrano', () => {
+    const a = appuntamenti(riga([], [controllo('vecchia', '2026-10-14', '09:00:00', '09:20:00'), controllo('ann', '2026-10-20', '09:00:00', '09:20:00', 'cancelled'), controllo('iniziale', '2026-06-01', '09:00:00', '09:20:00', 'completed')]), ADESSO);
     assert.equal(a.prossimo, null);
     assert.deepEqual(
       a.passati.map((v) => [v.id, v.tipo]),
       [
         ['vecchia', 'controllo'],
-        ['iniziale', 'prima'],
+        ['iniziale', 'controllo'],
       ],
     );
+  });
+  it('il primo controllo (segnato come iniziale a database) è una visita di controllo come le altre, con la durata della riga', () => {
+    // La riga arriva dalla copia su file di una versione precedente con `is_initial`: il campo non conta più.
+    const primoControllo = { ...controllo('primo', '2026-10-22', '18:30:00', '18:50:59'), is_initial: true };
+    const a = appuntamenti(riga([], [primoControllo]), ADESSO);
+    assert.equal(a.prossimo?.tipo, 'controllo');
+    assert.equal(a.prossimo && ETICHETTA_TIPO[a.prossimo.tipo], 'Visita di controllo');
+    assert.equal(a.prossimo && etichettaVideochiamata(a.prossimo), 'Videochiamata, 20 minuti');
+    assert.equal(a.prossimo && etichettaOrario(a.prossimo), '18:30 – 18:50');
+    // Durata dai dati anche quando il controllo non dura 20 minuti; senza orari validi resta la durata predefinita.
+    const lungo = appuntamenti(riga([], [controllo('lungo', '2026-10-22', '18:30:00', '19:00:00')]), ADESSO);
+    assert.equal(lungo.prossimo && etichettaVideochiamata(lungo.prossimo), 'Videochiamata, 30 minuti');
+    assert.equal(lungo.prossimo && etichettaOrario(lungo.prossimo), '18:30 – 19:00');
+    assert.equal(durataDaOrari('09:00:00', '09:20:30'), 20);
+    assert.equal(durataDaOrari('09:00:00', '09:00:40'), null);
+    assert.equal(durataDaOrari('09:00:00', 'x'), null);
+    // La prima visita (appointments) resta a 40 minuti anche con il blocco di 60.
+    const prim = appuntamenti(riga([prima('p', '2026-10-22', '18:30:00', '19:30:00')], []), ADESSO);
+    assert.equal(prim.prossimo?.durataMinuti, DURATA_VISITA_MINUTI.prima);
   });
   it('una visita in corso (iniziata ma non finita) resta il prossimo appuntamento', () => {
     const a = appuntamenti(riga([], [controllo('ora', '2026-10-15', '11:50:00', '12:10:00')]), ADESSO);
@@ -59,13 +78,15 @@ describe('appuntamenti', () => {
 });
 
 describe('durate e fasce (decisione del 22/10/2026)', () => {
-  it('prima visita 40 minuti, controllo 20: la fascia è inizio – inizio + durata, qualunque sia end_time', () => {
+  it('prima visita 40 minuti qualunque sia end_time; controllo con la durata della riga (12/12/2026), 20 come riserva', () => {
     assert.deepEqual(DURATA_VISITA_MINUTI, { prima: 40, controllo: 20 });
     assert.equal(fasciaOraria('18:30', 40), '18:30 – 19:10');
     assert.equal(fasciaOraria('09:00:00', 20), '09:00 – 09:20');
-    const a = appuntamenti(riga([], [controllo('c', '2026-10-22', '18:30:00', '19:30:00')]), ADESSO);
+    const a = appuntamenti(riga([], [controllo('c', '2026-10-22', '18:30:00', '18:50:00')]), ADESSO);
     assert.equal(a.prossimo?.durataMinuti, 20);
     assert.equal(a.prossimo && etichettaOrario(a.prossimo), '18:30 – 18:50');
+    const prim = appuntamenti(riga([prima('p', '2026-10-22', '18:30:00', '19:30:00')], []), ADESSO);
+    assert.equal(prim.prossimo && etichettaOrario(prim.prossimo), '18:30 – 19:10');
     // La fine reale del blocco decide ancora se la visita è in corso: alle 12:00 una visita 11:00–12:30 è il prossimo appuntamento.
     const inCorso = appuntamenti(riga([prima('p', '2026-10-15', '11:00:00', '12:30:00')], []), ADESSO);
     assert.equal(inCorso.prossimo?.id, 'p');

@@ -1,5 +1,6 @@
 // Appuntamenti (censimento step 11, §2): prime visite in appointments (v2, per client_id) e visite di controllo in
-// control_visits (is_initial = prima visita v1). Date e orari sono "da orologio" dello studio: si leggono sempre in
+// control_visits (tutte visite di controllo, anche il primo controllo segnato come iniziale: Fase 5 della nuova journey,
+// 12/12/2026). Date e orari sono "da orologio" dello studio: si leggono sempre in
 // Europe/Rome (orarioRoma.ts), mai con il fuso del dispositivo. Nessuna scrittura: stati e link li gestiscono CRM e
 // trigger del calendario (meeting_url può arrivare qualche secondo dopo la creazione).
 import { etichettaData, etichettaGiornoMese } from '../diario/data.ts';
@@ -9,14 +10,14 @@ import type { Appuntamento } from '../stato/stato.ts';
 export const SELEZIONE_APPUNTAMENTI = [
   'id',
   'appointments!appointments_client_id_fkey(id,appointment_date,start_time,end_time,status,meeting_url)',
-  'control_visits!control_visits_client_id_fkey(id,scheduled_date,start_time,end_time,status,is_initial,meeting_url)',
+  'control_visits!control_visits_client_id_fkey(id,scheduled_date,start_time,end_time,status,meeting_url)',
 ].join(',');
 /** Le visite di controllo si leggono dalla più recente, con un limite (massimo reale oggi: poche decine per cliente). */
 export const LIMITE_VISITE = 24;
 export const LIMITE_PASSATI = 12;
 
 export type RigaPrimaVisita = { id: string; appointment_date: string; start_time: string; end_time: string; status: string; meeting_url: string | null };
-export type RigaVisitaControllo = { id: string; scheduled_date: string; start_time: string; end_time: string; status: string; is_initial: boolean | null; meeting_url: string | null };
+export type RigaVisitaControllo = { id: string; scheduled_date: string; start_time: string; end_time: string; status: string; meeting_url: string | null };
 export type RigaAppuntamenti = { id: string; appointments: RigaPrimaVisita[] | null; control_visits: RigaVisitaControllo[] | null };
 
 export type TipoVisita = 'prima' | 'controllo';
@@ -37,8 +38,9 @@ export const ETICHETTA_TIPO: Record<TipoVisita, string> = { prima: 'Prima visita
 
 /**
  * Durate mostrate al cliente (decisione del 22/10/2026, vale in tutta l'app): la durata della visita, non quella
- * del blocco in calendario (appointments dura 60 minuti nel database, control_visits anche di più). Prima visita
- * 40 minuti, visita di controllo 20. La fascia mostrata è inizio – inizio + durata (es. 18:30 – 19:10).
+ * del blocco in calendario (appointments dura 60 minuti nel database). Prima visita 40 minuti; visita di controllo:
+ * la durata della riga (`durataDaOrari`, oggi sempre 20 minuti), con 20 come riserva. La fascia mostrata è
+ * inizio – inizio + durata (es. 18:30 – 19:10).
  */
 export const DURATA_VISITA_MINUTI: Record<TipoVisita, number> = { prima: 40, controllo: 20 };
 
@@ -53,6 +55,15 @@ export function oraPiuMinuti(ora: string, minuti: number): string {
   return `${due(Math.floor(totale / 60))}:${due(totale % 60)}`;
 }
 
+/** Minuti tra due orari `HH:MM[:SS]` dello stesso giorno (i secondi non contano); null se non validi o se la fine non segue l'inizio. */
+export function durataDaOrari(inizio: string, fine: string): number | null {
+  const i = ORA.exec(inizio);
+  const f = ORA.exec(fine);
+  if (!i || !f) return null;
+  const minuti = Number(f[1]) * 60 + Number(f[2]) - (Number(i[1]) * 60 + Number(i[2]));
+  return minuti > 0 ? minuti : null;
+}
+
 /** "18:30 – 19:10": fascia dall'inizio alla fine della visita (inizio + durata). */
 export function fasciaOraria(inizio: string, durataMinuti: number): string {
   return `${inizio.slice(0, 5)} – ${oraPiuMinuti(inizio, durataMinuti)}`;
@@ -64,7 +75,7 @@ function visitaDa(id: string, tipo: TipoVisita, data: string, inizio: string, fi
   // la fine della visita (inizio + durata).
   const istanteFine = istanteRoma(data, fine) ?? istanteInizio;
   if (!istanteInizio || !istanteFine) return null;
-  const durataMinuti = DURATA_VISITA_MINUTI[tipo];
+  const durataMinuti = (tipo === 'controllo' ? durataDaOrari(inizio, fine) : null) ?? DURATA_VISITA_MINUTI[tipo];
   return {
     id,
     tipo,
@@ -87,7 +98,7 @@ function tutte(riga: RigaAppuntamenti | null): VisitaConStato[] {
     return v ? [{ ...v, stato: a.status }] : [];
   });
   const controlli = (riga.control_visits ?? []).flatMap((c) => {
-    const v = visitaDa(c.id, c.is_initial ? 'prima' : 'controllo', c.scheduled_date, c.start_time, c.end_time, c.meeting_url);
+    const v = visitaDa(c.id, 'controllo', c.scheduled_date, c.start_time, c.end_time, c.meeting_url);
     return v ? [{ ...v, stato: c.status }] : [];
   });
   return [...prime, ...controlli];
