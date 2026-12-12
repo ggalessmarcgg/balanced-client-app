@@ -8,8 +8,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { TESTI_CONFERMA, type EsitoConferma, type MotivoPannello } from '@/core/prenotazione/conferma';
 import type { OrarioDisponibile, StatoOrari } from '@/core/prenotazione/orari';
-import { apriPannello, chiudiPannello, confermaOrario, dopoEsitoConferma, esitoRiapreIlPannello, orarioDaConfermare, orariLetti, scegliOrario, slotMostrato, STATO_PANNELLO_INIZIALE, varianteSchermata, type SlotMostrato } from '@/core/prenotazione/pannello';
+import { apriPannello, chiudiPannello, confermaOrario, dopoEsitoConferma, esitoRiapreIlPannello, eventoDopoConferma, orarioDaConfermare, orariLetti, scegliOrario, slotMostrato, STATO_PANNELLO_INIZIALE, varianteSchermata, type SlotMostrato } from '@/core/prenotazione/pannello';
 import type { Appuntamento, StatoCliente } from '@/core/stato/stato';
+import { misura, registraChiamata } from '@/servizi/analisi';
 import { confermaConsulenza, inviaEmailConferma, leggiOrari, riprenotaConsulenza, type EsitoOrari } from '@/servizi/prenotazione';
 import { impostaStatoConfermato } from '@/servizi/statoCliente';
 
@@ -98,6 +99,8 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
   const router = useRouter();
   const clientId = statoCliente.profilo.clientId;
   const nutritionistId = statoCliente.profilo.nutrizionista?.id ?? null;
+  // Analisi (piano di traccia del 12/12/2026): la riprenotazione gratuita è la situazione M, il resto è la prima conferma.
+  const riprenotazione = statoCliente.codice === 'M';
   const [stato, setStato] = useState(STATO_PANNELLO_INIZIALE);
   const [orari, setOrari] = useState<StatoOrari>({ tipo: 'caricamento' });
   const [scheda, setScheda] = useState(0);
@@ -125,8 +128,10 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
     let attivo = true;
     // Lo stato "caricamento" lo imposta chi fa partire la lettura (apertura, Riprova, esito della conferma).
     // Senza nutrizionista assegnata non ci sono orari da leggere: variante "Nessun orario" con il supporto.
+    const inizio = Date.now();
     const lettura = nutritionistId ? servizi.leggiOrari(nutritionistId) : Promise.resolve({ tipo: 'ok' as const, orari: [] });
     lettura.then((esito) => {
+      if (nutritionistId) registraChiamata('orari', inizio, esito.tipo === 'ok' ? { tipo: 'ok' } : { tipo: 'errore' });
       if (!attivo) return;
       if (esito.tipo === 'ok') {
         setOrari({ tipo: 'pronto', orari: esito.orari });
@@ -152,7 +157,10 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
   );
   const onModifica = useCallback(() => apri('modifica'), [apri]);
   const onScegliNuovo = useCallback(() => apri('orarioPassato'), [apri]);
-  const onScegliOrario = useCallback(() => apri('nuova'), [apri]);
+  const onScegliOrario = useCallback(() => {
+    misura('riprenota_avviata', {});
+    apri('nuova');
+  }, [apri]);
   const onChiudiPannello = useCallback(() => setStato(chiudiPannello), []);
   const onOrario = useCallback((orario: OrarioDisponibile) => setStato((s) => scegliOrario(s, orario)), []);
   /** "Conferma orario": l'orario passa nella card e il pannello si chiude; nessuna chiamata, in ogni motivo. */
@@ -164,7 +172,13 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
   const onConferma = useCallback(async () => {
     if (confermando) return;
     setConfermando(true);
+    const inizio = Date.now();
     const esito = await servizi.confermaConsulenza(clientId, orarioDaConfermare(stato));
+    registraChiamata(riprenotazione ? 'riprenotazione' : 'conferma', inizio, esito.tipo === 'errore' ? { tipo: 'errore', errore: { codice: esito.codice } } : { tipo: 'ok' });
+    // Solo `confirmed` conta come consulenza confermata (regola in eventoDopoConferma).
+    const daMisurare = eventoDopoConferma(esito, stato, riprenotazione);
+    if (daMisurare?.evento === 'consulenza_confermata') misura('consulenza_confermata', daMisurare.proprieta);
+    else if (daMisurare) misura('orario_non_disponibile', daMisurare.proprieta);
     if (!montato.current) return;
     setConfermando(false);
     switch (esito.tipo) {
@@ -196,7 +210,7 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
         }
         return;
     }
-  }, [clientId, confermando, router, rileggiOrari, stato, servizi]);
+  }, [clientId, confermando, router, rileggiOrari, stato, servizi, riprenotazione]);
 
   // In M non c'è un orario del lead: la card compare solo con l'orario scelto nel pannello (variante "daConfermare");
   // senza, la rotta mostra Journey · 8.

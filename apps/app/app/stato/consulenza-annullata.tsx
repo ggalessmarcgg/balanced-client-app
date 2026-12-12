@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { statoCorrente } from '@/servizi/statoCliente';
 import { useAzioniStato } from '@/servizi/useAzioniStato';
 import { usePrenotazione, type StatoPrenotazione } from '@/servizi/usePrenotazione';
+import { useStatoMostrato } from '@/servizi/useStatoMostrato';
 import { FlussoRiprenotazione } from '@/ui/prenotazione/FlussoRiprenotazione';
 
 /**
@@ -21,6 +22,7 @@ function Riprenotazione({ stato }: { stato: Extract<StatoPrenotazione, { codice:
   const router = useRouter();
   const azioni = useAzioniStato();
   const prenotazione = usePrenotazione(stato);
+  useStatoMostrato(stato.codice);
   const onMenu = useCallback(() => router.push('/menu'), [router]);
   return <FlussoRiprenotazione profilo={stato.profilo} prenotazione={prenotazione} onMenu={onMenu} {...azioni} />;
 }

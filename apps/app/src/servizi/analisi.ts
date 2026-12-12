@@ -12,18 +12,27 @@
 // (`validaProprieta` prima dell'invio, `filtraEventoInUscita` come `before_send`): un evento o una proprietà fuori
 // elenco non parte.
 //
+// Ogni evento porta la proprietà `ambiente` (sviluppo, preview, produzione), ricavata dal profilo della build.
+//
 // Quando è attiva: nelle build di rilascio con la chiave; in sviluppo (__DEV__) spenta, salvo EXPO_PUBLIC_POSTHOG_IN_SVILUPPO=1
 // nel .env del Mac (prove sull'emulatore). Senza rete gli eventi restano in coda su file (al massimo 1000) e partono dopo.
+import Constants from 'expo-constants';
 import { PostHog, PostHogPersistedProperty } from 'posthog-react-native';
 import { AppState } from 'react-native';
 
-import { analisiAttiva, codiceErrore, fasciaAttesaLunga, filtraEventoInUscita, validaProprieta, type Funzione, type NomeEvento, type Proprieta } from '@/core/analisi/eventi';
+import { ambienteAnalisi, analisiAttiva, codiceErrore, conProprietaComuni, fasciaAttesaLunga, filtraEventoInUscita, validaProprieta, type Ambiente, type Funzione, type NomeEvento, type Proprieta } from '@/core/analisi/eventi';
 
 const CHIAVE = process.env.EXPO_PUBLIC_POSTHOG_KEY;
 const HOST_UE = 'https://eu.i.posthog.com';
 
 /** Vero se questa installazione manda gli eventi a PostHog (chiave presente e, in sviluppo, prove abilitate). */
 export const ANALISI_ATTIVA: boolean = analisiAttiva({ sviluppo: __DEV__, chiave: CHIAVE, provaInSviluppo: process.env.EXPO_PUBLIC_POSTHOG_IN_SVILUPPO === '1' });
+
+/**
+ * Da quale build arrivano gli eventi (proprietà `ambiente` di ogni evento): dal profilo della build, che app.config.js
+ * copia da `EAS_BUILD_PROFILE` in `extra.profiloBuild`. In sviluppo è sempre `sviluppo`.
+ */
+export const AMBIENTE_ANALISI: Ambiente = ambienteAnalisi({ sviluppo: __DEV__, profilo: (Constants.expoConfig?.extra as { profiloBuild?: unknown } | undefined)?.profiloBuild });
 
 let posthog: PostHog | null = null;
 /**
@@ -92,7 +101,7 @@ export function misura<E extends NomeEvento>(evento: E, proprieta: Proprieta<E>)
     if (__DEV__) console.warn(`[analisi] evento rifiutato: ${evento}`);
     return;
   }
-  posthog.capture(evento, pulite);
+  posthog.capture(evento, conProprietaComuni(pulite, AMBIENTE_ANALISI));
 }
 
 /** L'esito di una chiamata nella forma comune ai moduli del server (`tipo` più, in errore, il codice stabile). */

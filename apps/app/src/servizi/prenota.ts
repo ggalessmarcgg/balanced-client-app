@@ -16,13 +16,16 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Linking } from 'react-native';
 
+import type { EsitoPrenota, Funzione } from '@/core/analisi/eventi';
 import { creaClientPrenota, type ClientPrenota } from '@/core/prenota/client';
 import { creaAccessoFinto, creaClientFinto, type ScenarioFinto } from '@/core/prenota/clientFinto';
 import { creaFlussoPrenota, type ArchivioPrenota, type FlussoPrenota, type StatoPrenota } from '@/core/prenota/flusso';
 import { CHIAVE_PRENOTA, serializzaCopia, type CopiaPrenota } from '@/core/prenota/ripresa';
+import { creaTracciaPassi } from '@/core/prenota/traccia';
 import { URL_WHATSAPP } from '@/core/prenota/testi';
 import type { OrarioDisponibile } from '@/core/prenotazione/orari';
 import { accedi, reinviaConferma } from '@/servizi/accesso';
+import { misura, registraChiamata } from '@/servizi/analisi';
 import { leggi, rimuovi, scrivi } from '@/servizi/archivio';
 import { segnalaErrore } from '@/servizi/monitoraggio';
 
@@ -64,21 +67,53 @@ function creaFlusso(): FlussoPrenota {
     if (__DEV__) console.log(`prenota · ${punto}: ${codice}`);
     else segnalaErrore(new Error(`prenota_${punto}`), { origine: 'prenota', codice });
   };
-  if (PRENOTA_CLIENT_VERO) return creaFlussoPrenota({ client: clientVero(), accesso: { accedi, reinvia: reinviaConferma }, archivio: archivioPortachiavi(CHIAVE_PRENOTA), registra });
+  const esito = (nome: EsitoPrenota) => misura('prenota_esito', { esito: nome });
+  if (PRENOTA_CLIENT_VERO) return creaFlussoPrenota({ client: conMisure(clientVero()), accesso: { accedi, reinvia: reinviaConferma }, archivio: archivioPortachiavi(CHIAVE_PRENOTA), registra, esito });
   const attendi = (ms: number) => new Promise<void>((risolvi) => setTimeout(risolvi, ms));
   if (prova) {
     let memoria = prova.copia ? serializzaCopia({ token: 'finto-prova', ...prova.copia, salvatoIl: Date.now() }) : null;
     const archivio: ArchivioPrenota = { leggi: async () => memoria, scrivi: async (valore) => void (memoria = valore), rimuovi: async () => void (memoria = null) };
     const scenario = { ...SCENARIO_PREDEFINITO, ...prova.scenario };
-    return creaFlussoPrenota({ client: creaClientFinto(scenario), accesso: creaAccessoFinto(scenario, attendi), archivio, registra });
+    return creaFlussoPrenota({ client: conMisure(creaClientFinto(scenario)), accesso: creaAccessoFinto(scenario, attendi), archivio, registra, esito });
   }
-  return creaFlussoPrenota({ client: creaClientFinto(SCENARIO_PREDEFINITO), accesso: creaAccessoFinto(SCENARIO_PREDEFINITO, attendi), archivio: archivioPortachiavi(CHIAVE_FINTA), registra });
+  return creaFlussoPrenota({ client: conMisure(creaClientFinto(SCENARIO_PREDEFINITO)), accesso: creaAccessoFinto(SCENARIO_PREDEFINITO, attendi), archivio: archivioPortachiavi(CHIAVE_FINTA), registra, esito });
+}
+
+/**
+ * Le chiamate della prenotazione nell'analisi (`errore_chiamata`, `attesa_lunga`): solo la funzione, il codice stabile e
+ * la durata a fasce. `lead` = creazione, risposte, assegnazione e orario desiderato. Restano anche in Sentry (`registra`).
+ */
+function conMisure(client: ClientPrenota): ClientPrenota {
+  const misurata = <A extends unknown[], R extends { ok: boolean; code?: string }>(funzione: Funzione, chiama: (...argomenti: A) => Promise<R>) => {
+    return async (...argomenti: A): Promise<R> => {
+      const inizio = Date.now();
+      const esito = await chiama(...argomenti);
+      registraChiamata(funzione, inizio, esito.ok ? { tipo: 'ok' } : { tipo: 'errore', errore: { codice: esito.code ?? 'altro' } });
+      return esito;
+    };
+  };
+  return {
+    crea: misurata('lead', client.crea),
+    salvaRisposta: misurata('lead', client.salvaRisposta),
+    generaAnteprima: misurata('anteprima', client.generaAnteprima),
+    assegnaNutrizionista: misurata('lead', client.assegnaNutrizionista),
+    orari: misurata('orari', client.orari),
+    impostaOrario: misurata('lead', client.impostaOrario),
+    registra: misurata('registrazione', client.registra),
+  };
 }
 
 /** Il flusso della schermata: nasce con la schermata e alla chiusura smette di ascoltare le risposte in viaggio. */
 export function usePrenota(): { stato: StatoPrenota; flusso: FlussoPrenota } {
   const [flusso] = useState(creaFlusso);
   const stato = useSyncExternalStore(flusso.ascolta, flusso.stato);
+  // Evento `prenota_passo` all'arrivo su una schermata (regole in core/prenota/traccia.ts: mai i rami GLP-1 e DCA, q6 una volta).
+  const [traccia] = useState(creaTracciaPassi);
+  const fase = stato.fase;
+  useEffect(() => {
+    const passo = traccia(fase);
+    if (passo) misura('prenota_passo', { passo });
+  }, [fase, traccia]);
   useEffect(() => () => flusso.chiudi(), [flusso]);
   return { stato, flusso };
 }

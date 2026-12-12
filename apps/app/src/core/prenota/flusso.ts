@@ -17,7 +17,8 @@
 // porta allo smistamento, cioè alla conferma della consulenza), altrimenti si resta dove si è. Alla creazione
 // dell'account la copia del percorso sul telefono si cancella; chiudendo la schermata o l'app le credenziali si perdono.
 import { alternaScelta, sceltaAncoraValida, type OrarioDisponibile, type StatoOrari } from '../prenotazione/orari.ts';
-import { ATTESA_REINVIO_ACCOUNT_SECONDI, CAMPI_VUOTI, datiRegistrazione, esitoRegistrazione, TESTI_ACCOUNT, validaAccount, type CampiAccount, type CampoAccount } from './account.ts';
+import { ATTESA_REINVIO_ACCOUNT_SECONDI, CAMPI_VUOTI, datiRegistrazione, esitoRegistrazione, TESTI_ACCOUNT, validaAccount, type CampiAccount, type CampoAccount, type EsitoRegistrazione } from './account.ts';
+import type { EsitoPrenota } from '../analisi/eventi.ts';
 import { UTM_APP, type AccessoPrenota, type ClientPrenota } from './client.ts';
 import { domandaPerId, type IdDomanda } from './domande.ts';
 import { leggiCopia, puntoDiRipresa, serializzaCopia, type CopiaPrenota } from './ripresa.ts';
@@ -77,6 +78,8 @@ export type DipendenzeFlusso = {
   adesso?: () => number;
   /** Segnalazione di un esito inatteso: solo il punto e il codice del server, mai un contenuto. */
   registra?: (punto: string, codice: string) => void;
+  /** Esito da misurare (evento `prenota_esito` del piano di traccia): solo il nome, mai un dato. */
+  esito?: (esito: EsitoPrenota) => void;
 };
 
 export type FlussoPrenota = {
@@ -119,6 +122,16 @@ export type FlussoPrenota = {
 
 /** Ordine dei campi del modulo (il primo in errore viene portato in vista, come nel funnel). */
 const ORDINE_CAMPI: readonly CampoAccount[] = ['nome', 'email', 'telefono', 'password'];
+/** Esito della creazione dell'account → esito misurato; il percorso scaduto si vede dal passo `percorso_scaduto`. */
+const ESITO_MISURATO: Record<EsitoRegistrazione, EsitoPrenota | null> = {
+  creato: 'account_creato',
+  emailEsistente: 'email_gia_registrata',
+  datiNonValidi: 'dati_non_validi',
+  consensoMancante: 'dati_non_validi',
+  incompleto: 'errore_account',
+  riprova: 'errore_account',
+  scaduto: null,
+};
 const INTRODUZIONE: FasePrenota = { tipo: 'introduzione', avvio: false, errore: false };
 const pausa = (ms: number) => new Promise<void>((risolvi) => setTimeout(risolvi, ms));
 
@@ -126,7 +139,7 @@ function treFrasi(valore: unknown): valore is string[] {
   return Array.isArray(valore) && valore.length > 0 && valore.every((f) => typeof f === 'string' && f.trim() !== '');
 }
 
-export function creaFlussoPrenota({ client, accesso, archivio, attendi = pausa, adesso = Date.now, registra = () => {} }: DipendenzeFlusso): FlussoPrenota {
+export function creaFlussoPrenota({ client, accesso, archivio, attendi = pausa, adesso = Date.now, registra = () => {}, esito: misuraEsito = () => {} }: DipendenzeFlusso): FlussoPrenota {
   let stato: StatoPrenota = { fase: INTRODUZIONE, risposte: {} };
   let token: string | null = null;
   let segni = { assegnata: false, orarioScelto: false };
@@ -298,6 +311,7 @@ export function creaFlussoPrenota({ client, accesso, archivio, attendi = pausa, 
       const copia = leggiCopia(await archivio.leggi().catch(() => null), adesso());
       if (g !== generazione) return;
       if (copia) {
+        misuraEsito('percorso_ripreso');
         token = copia.token;
         segni = { assegnata: copia.assegnata, orarioScelto: copia.orarioScelto };
         const punto = puntoDiRipresa(copia);
@@ -481,7 +495,10 @@ export function creaFlussoPrenota({ client, accesso, archivio, attendi = pausa, 
       const errori = validaAccount(fase.campi);
       // Con errori di validazione nessuna chiamata parte: messaggi sotto i campi e primo campo in errore portato in vista.
       const primo = ORDINE_CAMPI.find((campo) => errori[campo]);
-      if (primo) return imposta({ ...fase, errori, avviso: null, richiamo: { campo: primo, volta: (fase.richiamo?.volta ?? 0) + 1 } });
+      if (primo) {
+        misuraEsito('dati_non_validi');
+        return imposta({ ...fase, errori, avviso: null, richiamo: { campo: primo, volta: (fase.richiamo?.volta ?? 0) + 1 } });
+      }
       const g = generazione;
       const dati = datiRegistrazione(fase.campi);
       inVolo = true;
@@ -491,6 +508,8 @@ export function creaFlussoPrenota({ client, accesso, archivio, attendi = pausa, 
         const esito = esitoRegistrazione(await client.registra(token, dati));
         if (g !== generazione) return;
         if (esito !== 'creato') registra('account', esito);
+        const misurato = ESITO_MISURATO[esito];
+        if (misurato) misuraEsito(misurato);
         switch (esito) {
           case 'creato':
             // L'account esiste: il percorso sul telefono non serve più e il lead è convertito. Le credenziali restano
@@ -545,6 +564,7 @@ export function creaFlussoPrenota({ client, accesso, archivio, attendi = pausa, 
       if (g !== generazione) return;
       if (esito.ok) {
         credenziali = null;
+        misuraEsito('rientro_automatico');
         return imposta({ tipo: 'entrato' });
       }
       // Email non ancora confermata (o rete assente): si resta su "Controlla la tua email", senza messaggi.
@@ -553,6 +573,7 @@ export function creaFlussoPrenota({ client, accesso, archivio, attendi = pausa, 
     },
 
     async ricomincia() {
+      misuraEsito('percorso_ricominciato');
       await azzera();
     },
 

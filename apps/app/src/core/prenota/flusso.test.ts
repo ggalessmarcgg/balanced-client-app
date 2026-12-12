@@ -31,7 +31,8 @@ function prepara(scenario: ScenarioFinto = {}, copia?: Partial<CopiaPrenota> | s
   const client = creaClientFinto(scenario, { attendi, oggi: () => OGGI });
   const accesso = creaAccessoFinto(scenario);
   const segnalazioni: string[] = [];
-  const flusso = creaFlussoPrenota({ client, accesso, archivio, attendi, adesso: () => adesso, registra: (punto, codice) => segnalazioni.push(`${punto}:${codice}`) });
+  const esiti: string[] = [];
+  const flusso = creaFlussoPrenota({ client, accesso, archivio, attendi, adesso: () => adesso, registra: (punto, codice) => segnalazioni.push(`${punto}:${codice}`), esito: (e) => esiti.push(e) });
   const fase = <T extends FasePrenota['tipo']>(tipo: T) => {
     assert.equal(flusso.stato().fase.tipo, tipo);
     return flusso.stato().fase as Extract<FasePrenota, { tipo: T }>;
@@ -44,7 +45,7 @@ function prepara(scenario: ScenarioFinto = {}, copia?: Partial<CopiaPrenota> | s
   };
   const punti = () => client.chiamate.map((c) => c.punto);
   const avanza = (ms: number) => void (adesso += ms);
-  return { flusso, client, accesso, attese, fase, copiaSalvata, rispondi, punti, segnalazioni, avanza, grezzo: () => salvato };
+  return { flusso, client, accesso, attese, fase, copiaSalvata, rispondi, punti, segnalazioni, esiti, avanza, grezzo: () => salvato };
 }
 
 /** Percorre il questionario base (12 domande) fino all'anteprima. */
@@ -543,6 +544,47 @@ describe('flusso del questionario · account, controlla la tua email e rientro',
     await t.flusso.creaAccount();
     await new Promise((r) => setImmediate(r));
     t.fase('dataOra');
+  });
+
+  it('esiti misurati (prenota_esito): solo il nome dell\'esito, uno per avvenimento', async () => {
+    // Ripresa, dati non validi al tocco, poi account creato e rientro riuscito al secondo ritorno in primo piano.
+    const t = await finoAllAccount({ emailConfermataAlTentativo: 2 });
+    assert.deepEqual(t.esiti, ['percorso_ripreso']);
+    compila(t, { email: 'maria@' });
+    await t.flusso.creaAccount();
+    assert.deepEqual(t.esiti, ['percorso_ripreso', 'dati_non_validi']);
+    compila(t);
+    await t.flusso.creaAccount();
+    await t.flusso.ritornoInPrimoPiano();
+    await t.flusso.ritornoInPrimoPiano();
+    assert.deepEqual(t.esiti, ['percorso_ripreso', 'dati_non_validi', 'account_creato', 'rientro_automatico']);
+    // Nessun dato dell'account tra gli esiti.
+    assert.equal(t.esiti.join(' ').includes('maria'), false);
+
+    const esitoPer = async (codice: string) => {
+      const u = await finoAllAccount({ errori: { registrazione: codice } });
+      compila(u);
+      await u.flusso.creaAccount();
+      return u.esiti.slice(1);
+    };
+    assert.deepEqual(await esitoPer('email_exists'), ['email_gia_registrata']);
+    assert.deepEqual(await esitoPer('invalid_input'), ['dati_non_validi']);
+    assert.deepEqual(await esitoPer('consent_required'), ['dati_non_validi']);
+    assert.deepEqual(await esitoPer('internal_error'), ['errore_account']);
+    assert.deepEqual(await esitoPer('network_error'), ['errore_account']);
+    // Il percorso scaduto si vede dal passo `percorso_scaduto`, non da un esito.
+    assert.deepEqual(await esitoPer('lead_expired'), []);
+
+    // Un percorso nuovo non è una ripresa; "Ricomincia" dal percorso scaduto sì che si misura.
+    const nuovo = prepara();
+    await nuovo.flusso.inizia();
+    assert.deepEqual(nuovo.esiti, []);
+    const scaduto = await finoAllAccount({ errori: { registrazione: 'lead_expired' } });
+    compila(scaduto);
+    await scaduto.flusso.creaAccount();
+    scaduto.fase('scaduto');
+    await scaduto.flusso.ricomincia();
+    assert.deepEqual(scaduto.esiti, ['percorso_ripreso', 'percorso_ricominciato']);
   });
 
   it('rientro con l\'email non ancora confermata: si resta su "Controlla la tua email"; al rientro successivo, confermata, si entra', async () => {

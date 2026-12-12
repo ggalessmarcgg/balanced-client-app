@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { FUNZIONE_CONFERMA, FUNZIONE_RIPRENOTAZIONE, interpretaRispostaConferma, interpretaRispostaRiprenotazione, parametriRiprenotazione, TESTI_PANNELLO } from './conferma.ts';
-import { apriPannello, confermaOrario, dopoEsitoConferma, esitoRiapreIlPannello, orarioDaConfermare, scegliOrario, slotMostrato, STATO_PANNELLO_INIZIALE, varianteSchermata } from './pannello.ts';
+import { apriPannello, confermaOrario, dopoEsitoConferma, esitoRiapreIlPannello, eventoDopoConferma, orarioDaConfermare, scegliOrario, slotMostrato, STATO_PANNELLO_INIZIALE, varianteSchermata } from './pannello.ts';
 
 const APPUNTAMENTO = { id: 'a2', date: '2026-12-21', start_time: '15:00:00', end_time: '16:00:00' };
 const ORARIO = { date: '2026-12-21', time: '15:00' };
@@ -85,5 +85,40 @@ describe('riprenotazione gratuita (situazione M, rebook_free_appointment)', () =
     assert.equal(nessuno.pannello.aperto, true);
     assert.equal(slotMostrato(null, nessuno), null);
     assert.equal(esitoRiapreIlPannello({ tipo: 'nessunOrario' }), false);
+  });
+});
+
+describe('eventi di analisi della conferma (piano di traccia del 12/12/2026)', () => {
+  const scelto = confermaOrario(scegliOrario(apriPannello(STATO_PANNELLO_INIZIALE, 'nuova'), ORARIO));
+  const cambiato = confermaOrario(scegliOrario(apriPannello(scelto, 'modifica'), { date: '2026-12-22', time: '11:00' }));
+
+  it('consulenza_confermata solo su confirmed, mai su already_confirmed', () => {
+    const confirmed = interpretaRispostaRiprenotazione({ success: true, code: 'confirmed', appointment: APPUNTAMENTO });
+    assert.deepEqual(eventoDopoConferma(confirmed, scelto, true), { evento: 'consulenza_confermata', proprieta: { tipo: 'riprenotazione', orario_cambiato: false } });
+    assert.deepEqual(eventoDopoConferma(confirmed, cambiato, true), { evento: 'consulenza_confermata', proprieta: { tipo: 'riprenotazione', orario_cambiato: true } });
+    // Riprenotazione con una consulenza già in programma: Stati 5, ma nessun evento di conferma.
+    const gia = interpretaRispostaRiprenotazione({ success: true, code: 'already_confirmed', appointment: APPUNTAMENTO });
+    assert.equal(gia.tipo, 'confermata');
+    assert.equal(eventoDopoConferma(gia, scelto, true), null);
+    // Prima conferma: already_confirmed è `giaConfermata`, nessun evento; confirmed sì.
+    assert.equal(eventoDopoConferma(interpretaRispostaConferma({ success: true, code: 'already_confirmed', appointment: APPUNTAMENTO }), STATO_PANNELLO_INIZIALE, false), null);
+    const prima = interpretaRispostaConferma({ success: true, code: 'confirmed', appointment: APPUNTAMENTO });
+    assert.deepEqual(eventoDopoConferma(prima, STATO_PANNELLO_INIZIALE, false), { evento: 'consulenza_confermata', proprieta: { tipo: 'prima', orario_cambiato: false } });
+    assert.deepEqual(eventoDopoConferma(prima, scelto, false), { evento: 'consulenza_confermata', proprieta: { tipo: 'prima', orario_cambiato: true } });
+  });
+
+  it('orario_non_disponibile per orario preso, non più offerto o giorno pieno; nessun evento per gli altri esiti', () => {
+    for (const code of ['slot_taken', 'slot_unavailable', 'day_full']) {
+      assert.deepEqual(eventoDopoConferma(interpretaRispostaRiprenotazione({ code }), scelto, true), { evento: 'orario_non_disponibile', proprieta: { tipo: 'riprenotazione' } });
+    }
+    assert.deepEqual(eventoDopoConferma(interpretaRispostaConferma({ code: 'slot_taken' }), scelto, false), { evento: 'orario_non_disponibile', proprieta: { tipo: 'prima' } });
+    for (const code of ['slot_in_past', 'no_nutritionist', 'not_eligible', 'not_authorized', 'missing_parameters']) assert.equal(eventoDopoConferma(interpretaRispostaRiprenotazione({ code }), scelto, true), null);
+  });
+
+  it('dopo un orario rifiutato e uno nuovo, la riprenotazione confermata conta come orario cambiato', () => {
+    const dopoRifiuto = dopoEsitoConferma(scelto, { tipo: 'nonDisponibile' });
+    const nuovo = confermaOrario(scegliOrario(dopoRifiuto, { date: '2026-12-22', time: '11:00' }));
+    const confirmed = interpretaRispostaRiprenotazione({ success: true, code: 'confirmed', appointment: APPUNTAMENTO });
+    assert.deepEqual(eventoDopoConferma(confirmed, nuovo, true)?.proprieta, { tipo: 'riprenotazione', orario_cambiato: true });
   });
 });

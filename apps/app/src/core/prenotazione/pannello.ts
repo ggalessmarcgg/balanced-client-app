@@ -3,6 +3,7 @@
 // pannello e aggiorna la card della consulenza con l'orario scelto, che resta solo in memoria (mai sul lead); la
 // prenotazione avviene solo con "Conferma la consulenza", che passa l'orario in memoria alla funzione del database.
 // Niente React: l'hook usePrenotazione applica queste transizioni e fa le chiamate.
+import type { TipoConsulenza } from '../analisi/eventi.ts';
 import type { EsitoConferma, MotivoPannello } from './conferma.ts';
 import { alternaScelta, sceltaAncoraValida, type OrarioDisponibile } from './orari.ts';
 
@@ -14,6 +15,8 @@ export type StatoPannello = {
   sceltaLocale: OrarioDisponibile | null;
   /** Il server ha risposto che l'orario mostrato è passato o manca: la card resta barrata finché non se ne sceglie uno nuovo. */
   orarioNonValido: boolean;
+  /** Quante volte un orario è stato confermato nel pannello (per `orario_cambiato` dell'evento di conferma). */
+  scelteConfermate: number;
 };
 
 export const STATO_PANNELLO_INIZIALE: StatoPannello = {
@@ -21,6 +24,7 @@ export const STATO_PANNELLO_INIZIALE: StatoPannello = {
   scelta: null,
   sceltaLocale: null,
   orarioNonValido: false,
+  scelteConfermate: 0,
 };
 
 /** "Modifica" (C) e "Scegli un nuovo orario" (D): pannello aperto con il motivo, nessuna scelta in corso. */
@@ -49,7 +53,7 @@ export function orariLetti(stato: StatoPannello, orari: OrarioDisponibile[]): St
  */
 export function confermaOrario(stato: StatoPannello): StatoPannello {
   if (!stato.scelta) return stato;
-  return { pannello: { ...stato.pannello, aperto: false }, scelta: null, sceltaLocale: stato.scelta, orarioNonValido: false };
+  return { pannello: { ...stato.pannello, aperto: false }, scelta: null, sceltaLocale: stato.scelta, orarioNonValido: false, scelteConfermate: stato.scelteConfermate + 1 };
 }
 
 /**
@@ -63,7 +67,7 @@ export function dopoEsitoConferma(stato: StatoPannello, esito: EsitoConferma): S
       return { ...stato, pannello: { aperto: true, motivo: 'nonDisponibile' }, scelta: null, sceltaLocale: null };
     case 'orarioPassato':
     case 'senzaOrario':
-      return { pannello: { aperto: true, motivo: 'orarioPassato' }, scelta: null, sceltaLocale: null, orarioNonValido: true };
+      return { ...stato, pannello: { aperto: true, motivo: 'orarioPassato' }, scelta: null, sceltaLocale: null, orarioNonValido: true };
     case 'nessunOrario':
       // Riprenotazione senza nutrizionista attiva: il pannello si apre sulla variante "Nessun orario disponibile"
       // (l'elenco vuoto lo mette l'hook, senza rileggere gli orari).
@@ -99,4 +103,29 @@ export function slotMostrato(slotLead: SlotMostrato, stato: StatoPannello): Slot
 /** Orario da passare a `confirm_initial_appointment`: quello in memoria, oppure nessuno (la funzione usa il lead). */
 export function orarioDaConfermare(stato: StatoPannello): OrarioDisponibile | null {
   return stato.sceltaLocale;
+}
+
+/**
+ * `orario_cambiato` dell'evento `consulenza_confermata`: nella prima conferma l'orario confermato è stato scelto nell'app
+ * al posto di quello del funnel; nella riprenotazione (dove un orario si sceglie sempre) è stato scelto più di una volta.
+ */
+export function orarioCambiato(stato: StatoPannello, riprenotazione: boolean): boolean {
+  return riprenotazione ? stato.scelteConfermate > 1 : stato.sceltaLocale !== null;
+}
+
+/** Evento di analisi dopo "Conferma la consulenza" (piano di traccia del 12/12/2026), oppure null. */
+export type EventoConferma =
+  | { evento: 'consulenza_confermata'; proprieta: { tipo: TipoConsulenza; orario_cambiato: boolean } }
+  | { evento: 'orario_non_disponibile'; proprieta: { tipo: TipoConsulenza } };
+
+/**
+ * `consulenza_confermata` solo quando la funzione ha risposto `confirmed`: mai su `already_confirmed` (prima conferma:
+ * `giaConfermata`; riprenotazione: `confermata` con `giaInProgramma`), che non è una prenotazione nuova.
+ * `orario_non_disponibile` per orario preso, non più offerto o giorno pieno. Ogni altro esito: nessun evento.
+ */
+export function eventoDopoConferma(esito: EsitoConferma, stato: StatoPannello, riprenotazione: boolean): EventoConferma | null {
+  const tipo: TipoConsulenza = riprenotazione ? 'riprenotazione' : 'prima';
+  if (esito.tipo === 'confermata' && !esito.giaInProgramma) return { evento: 'consulenza_confermata', proprieta: { tipo, orario_cambiato: orarioCambiato(stato, riprenotazione) } };
+  if (esito.tipo === 'nonDisponibile') return { evento: 'orario_non_disponibile', proprieta: { tipo } };
+  return null;
 }

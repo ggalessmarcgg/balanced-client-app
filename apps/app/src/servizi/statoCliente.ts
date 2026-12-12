@@ -50,6 +50,13 @@ function osserva(ascoltatore: () => void): () => void {
 }
 
 /** Stato già letto in questa sessione dell'app (null se non ancora letto o dopo l'uscita). */
+/** La situazione dell'ultima riga letta dal database (`stato_accesso.situazione`), per l'analisi; null se non c'è. */
+export function situazioneLetta(): string | null {
+  if (__DEV__ && forzata && forzata !== 'riga_assente') return forzata;
+  const situazione = ultimaCache?.riga?.stato_accesso?.situazione;
+  return typeof situazione === 'string' ? situazione : null;
+}
+
 export function statoCorrente(): StatoCliente | null {
   return inMemoria;
 }
