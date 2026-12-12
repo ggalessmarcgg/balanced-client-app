@@ -132,6 +132,16 @@ test('codiceErrore, tipoNotifica, esitoVocale: tutto ricondotto agli elenchi chi
   assert.equal(tipoNotifica('review_sent'), 'review_sent');
   assert.equal(tipoNotifica('tipo_sconosciuto'), 'altro');
   assert.equal(tipoNotifica(null), 'altro');
+  // Promemoria di consulenze e visite di controllo (Fase 5): nome breve del piano di traccia, mai "altro".
+  assert.equal(tipoNotifica('consultation_reminder_day_before'), 'consulenza_domani');
+  assert.equal(tipoNotifica('consultation_reminder_hour_before'), 'consulenza_tra_un_ora');
+  assert.equal(tipoNotifica('control_visit_reminder_day_before'), 'controllo_domani');
+  assert.equal(tipoNotifica('control_visit_reminder_hour_before'), 'controllo_tra_un_ora');
+  for (const valore of ['consulenza_domani', 'consulenza_tra_un_ora', 'controllo_domani', 'controllo_tra_un_ora'] as const) {
+    assert.deepEqual(validaProprieta('notifica_aperta', { tipo: valore, origine: 'sistema' }), { tipo: valore, origine: 'sistema' });
+  }
+  assert.equal(tipoNotifica('measurement_update'), 'measurement_update');
+  assert.equal(tipoNotifica('constructor'), 'altro');
   assert.equal(esitoVocale('nonDisponibile'), 'non_disponibile');
   assert.equal(esitoVocale('consensoMancante'), 'consenso_mancante');
   assert.equal(esitoVocale('riprovabile'), 'riprovabile');

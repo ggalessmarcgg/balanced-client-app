@@ -29,8 +29,25 @@ export const TIPI_PIANO_APERTO = ['fisso', 'variabile', 'nessuno'] as const;
 export const ESITI_SOSTITUZIONE = ['alternative', 'nessuna_alternativa', 'non_riconosciuto', 'errore'] as const;
 export const ESITI_IDEE = ['idee', 'nessuna_idea', 'errore'] as const;
 export const ORIGINI_RICETTA = ['nuova', 'salvata'] as const;
-/** `notification_type` di client_notifications (contratto notifiche v0.2 §2); "altro" per i tipi non previsti. */
-export const TIPI_NOTIFICA = ['nutritionist_comment', 'review_sent', 'review_unlocked', 'holiday_replacement', 'plan_sent', 'diary_reminder', 'measurement_update', 'weight_update', 'altro'] as const;
+/**
+ * `notification_type` di client_notifications (contratto notifiche v0.2 §2); "altro" per i tipi non previsti. I promemoria
+ * di consulenze e visite di controllo (contratto v0.4, Fase 5) hanno un nome breve proprio: `VALORE_PER_TIPO_NOTIFICA`.
+ */
+export const TIPI_NOTIFICA = [
+  'nutritionist_comment',
+  'review_sent',
+  'review_unlocked',
+  'holiday_replacement',
+  'plan_sent',
+  'diary_reminder',
+  'measurement_update',
+  'weight_update',
+  'consulenza_domani',
+  'consulenza_tra_un_ora',
+  'controllo_domani',
+  'controllo_tra_un_ora',
+  'altro',
+] as const;
 export const ORIGINI_NOTIFICA = ['sistema', 'campanella'] as const;
 /** Le chiamate di rete di cui si misurano errori e attese: server degli agenti, funzione del piano, scritture del diario, avvio. */
 export const FUNZIONI = [
@@ -357,9 +374,19 @@ export function codiceErrore(codice: unknown): CodiceErrore {
   return 'altro';
 }
 
+/** I `notification_type` che nell'evento hanno un nome diverso da quello del database (piano di traccia, `notifica_aperta`). */
+export const VALORE_PER_TIPO_NOTIFICA: Readonly<Record<string, TipoNotifica>> = {
+  consultation_reminder_day_before: 'consulenza_domani',
+  consultation_reminder_hour_before: 'consulenza_tra_un_ora',
+  control_visit_reminder_day_before: 'controllo_domani',
+  control_visit_reminder_hour_before: 'controllo_tra_un_ora',
+};
+
 /** Il `notification_type` ricondotto all'elenco chiuso. */
 export function tipoNotifica(tipo: unknown): TipoNotifica {
-  return typeof tipo === 'string' && (TIPI_NOTIFICA as readonly string[]).includes(tipo) ? (tipo as TipoNotifica) : 'altro';
+  if (typeof tipo !== 'string') return 'altro';
+  if (Object.hasOwn(VALORE_PER_TIPO_NOTIFICA, tipo)) return VALORE_PER_TIPO_NOTIFICA[tipo] ?? 'altro';
+  return (TIPI_NOTIFICA as readonly string[]).includes(tipo) ? (tipo as TipoNotifica) : 'altro';
 }
 
 /** Gli esiti d'errore delle chiamate (camelCase nei moduli del server) nel nome stabile dell'evento. */

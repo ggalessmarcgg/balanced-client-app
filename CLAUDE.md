@@ -1023,7 +1023,8 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - **Menu · Appuntamenti**: ogni riga di `control_visits` è una "Visita di controllo", anche il primo controllo (`is_initial` non
   si legge più); la durata dei controlli viene dalla riga (`durataDaOrari`, 20 minuti come riserva), quella della prima visita
   (`appointments`) resta 40 minuti qualunque sia il blocco in calendario.
-- Analisi: i quattro tipi nell'evento `notifica_aperta` valgono `altro` finché non si aggiorna `docs/piano-di-traccia.md`.
+- Analisi: nell'evento `notifica_aperta` i quattro tipi valgono `consulenza_domani`, `consulenza_tra_un_ora`, `controllo_domani`,
+  `controllo_tra_un_ora` (`VALORE_PER_TIPO_NOTIFICA` in `src/core/analisi/eventi.ts`, piano di traccia aggiornato).
 - Prove: `/sviluppo/notifiche-prova` ha una notifica locale per ogni promemoria (nessuna push vera); verifica dell'apertura
   dal debugger in `~/Desktop/censimenti-app/journey-fase5/`.
 

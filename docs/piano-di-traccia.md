@@ -125,7 +125,7 @@ Regole di questi eventi:
 
 | Evento | Proprietà | Domanda di prodotto | Dove si emette |
 |---|---|---|---|
-| `notifica_aperta` | `tipo` ∈ nutritionist_comment, review_sent, review_unlocked, holiday_replacement, plan_sent, diary_reminder, measurement_update, weight_update, altro; `origine` ∈ sistema (banner, tendina, app chiusa), campanella (elenco nell'app) | tasso di apertura per tipo (confronto con `push_delivery_events`); i promemoria portano a un diario condiviso nella stessa sessione? | `servizi/aperturaNotifiche.ts` (tocco di sistema), `servizi/useNotifiche.ts` (riga della campanella) |
+| `notifica_aperta` | `tipo` ∈ nutritionist_comment, review_sent, review_unlocked, holiday_replacement, plan_sent, diary_reminder, measurement_update, weight_update, consulenza_domani, consulenza_tra_un_ora, controllo_domani, controllo_tra_un_ora (dal 12/12/2026: i promemoria di consulenze e visite di controllo, cioè i tipi `consultation_reminder_day_before`, `consultation_reminder_hour_before`, `control_visit_reminder_day_before`, `control_visit_reminder_hour_before`), altro; `origine` ∈ sistema (banner, tendina, app chiusa), campanella (elenco nell'app) | tasso di apertura per tipo (confronto con `push_delivery_events`); i promemoria portano a un diario condiviso nella stessa sessione? | `servizi/aperturaNotifiche.ts` (tocco di sistema), `servizi/useNotifiche.ts` (riga della campanella) |
 
 ### Errori e tempi
 
