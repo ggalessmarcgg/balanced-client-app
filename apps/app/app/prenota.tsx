@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo } from 'react';
 import { BackHandler } from 'react-native';
 
@@ -14,6 +14,11 @@ import { SchermataPrenota, type AzioniPrenota } from '@/ui/schermate/SchermataPr
 export default function RottaPrenota() {
   const router = useRouter();
   const { stato, flusso } = usePrenota();
+  // Solo sviluppo: /prenota?avvio=1 tocca "Inizia" da sé, per fotografare le prove di /sviluppo/prenota senza tocchi.
+  const { avvio } = useLocalSearchParams<{ avvio?: string }>();
+  useEffect(() => {
+    if (__DEV__ && avvio === '1') void flusso.inizia();
+  }, [avvio, flusso]);
   const esci = useCallback(() => {
     if (router.canGoBack()) router.back();
     else router.replace('/accesso');

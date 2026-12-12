@@ -1089,3 +1089,49 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - Expo CLI punta sempre all'ultimo simulatore aperto: con più simulatori
   accesi usare `--device`.
 - Requisiti SDK 58: Xcode 26.4+, Node 22.13+/24.3+/26+, iOS 16.4+ a runtime.
+
+## Nuova customer journey · Fase 3, lotto A (12/12/2026): questionario della prima prenotazione in app
+
+- Riferimenti: censimento `~/Desktop/censimenti-app/censimento-fase3-prenotazione-in-app.md` (sezione A: funnel; §R: riuso), funnel
+  `~/Desktop/onboarding-v2` (sola lettura), Figma sezione "12 · Nuova journey · Ingresso e prenotazione" `1040:8735` (Prenota · 1
+  `1040:8737`, 2 `1040:8767`, 3 `1040:8832`, 4 `1040:8888`, 5 `1040:8948`, 6 `1040:8994`, 7 `1041:8908`, 8 `1041:8945`, 9 `1041:9017`,
+  10 `1041:9053`, 11 `1041:9162`, 15 `1042:9304`, 16 `1102:10000`). Stesso questionario e stesse funzioni del funnel standard
+  (`upsert-lead-v3`, `generate-plan-preview-v3`, RPC degli orari); endocrinologo escluso, rami GLP-1 e DCA inclusi. Account e conferma
+  (Prenota 12–14) sono il lotto B: oggi "Continua" di data e ora porta a un segnaposto.
+- **Logica pura in `src/core/prenota/`**, portata dal funnel: `vocabolari.ts`, `tipi.ts`, `domande.ts` (17 domande, condizioni come
+  nomi: `nonUomo`, `glp1`, `dca`), `sequenza.ts`, `selezione.ts` (regole delle risposte, nel funnel dentro `QuestionTemplate`),
+  `competenze.ts` (badge "Perché è adatta a te" e riserve del profilo, nel funnel dentro `NutritionistPage.tsx`), `client.ts`
+  (`ClientPrenota`, sola chiave pubblica, `UTM_APP` = `utm_source: "app"`), `ripresa.ts`, `testi.ts`, `flusso.ts` (l'orchestrazione
+  di `Questionnaire.tsx` con client, archivio, attese e orologio iniettati), `clientFinto.ts`. **`divergenza.test.ts` importa i
+  moduli di `onboarding-v2/src/core` e legge le pagine web**: vocabolari, domande, sequenza in ogni ramo, mappe dei badge, tempi,
+  codici e testi devono coincidere (si salta se il repo non è sul disco). Dove i testi divergono vale Figma ("Inizia · 4 minuti",
+  nota del numero d'albo, "Biologa Nutrizionista", frase degli obiettivi senza punto).
+- **Comportamenti (come il funnel)**: lead creato su "Inizia", un `update` a ogni "Avanti"; temporanei (`network_error`,
+  `internal_error`) → ripetizioni a 300 e 900 ms, poi si procede senza aggiornare la copia; ciclo di vita (`lead_not_found`,
+  `lead_not_open`, `lead_expired`) → "Percorso scaduto" a metà percorso, ritorno silenzioso all'introduzione alla ripresa;
+  intermezzo dopo il gruppo q6 (mai alla ripresa); anteprima: una chiamata, minimo 2,5 s, tempo massimo 30 s, frasi a rotazione
+  ogni 2,5 s, riga fissa che dopo 12 s diventa "Ci siamo quasi..", ogni altro errore → frasi di riserva; assegnazione solo dal
+  pulsante dell'anteprima (minimo 1,5 s, una ripetizione), 503 → "Nessuna disponibilità"; orari letti all'apertura di "Data e ora",
+  `set_desired_slot` su "Continua". Niente "Indietro" in anteprima, nessuna disponibilità e percorso scaduto.
+- **Client finto finché il flusso non è completo**: `PRENOTA_CLIENT_VERO = false` in `src/servizi/prenota.ts`. Con falso nessuna
+  funzione reale viene chiamata, la rotta `/prenota` e il link del login esistono solo in sviluppo (`PRENOTA_DISPONIBILE`,
+  `Stack.Protected`) e in una build di rilascio il login mostra la nota di prima. **Mai chiamare le funzioni vere da test o simulatore.**
+- **Ripresa**: sul telefono solo token e copia delle risposte con i due segni (`assegnata`, `orarioScelto`), nel **portachiavi**
+  sotto l'unica chiave `balanced.prenota` (`balanced.prenota.finto` con il client finto), con data di salvataggio: scartata dopo 30
+  giorni; cancellata su "Ricomincia", sui codici di ciclo di vita alla ripresa, a un accesso riuscito dal login (`svuotaPrenota`) e,
+  nel lotto B, alla creazione dell'account. Sono risposte sulla salute: **mai nei parametri di rotta, in Sentry o in PostHog** (per
+  questo `/prenota` è una sola rotta e le fasi sono stato del flusso; `registra` passa solo punto e codice). Tre livelli: orario
+  scelto → account senza chiamate; assegnata → assegnazione idempotente → nutrizionista; altrimenti anteprima.
+- **Interfaccia**: `SchermataPrenota` (una schermata per fase, sola presentazione), componenti in `src/ui/prenota/` (`ServeAiuto`
+  1052:456, `AvanzamentoQuestionario` 1038:453, `BarraTempo`, `IndicatorePassi` 1046:482, `Risposta` 1040:9187, `Recensione`
+  1046:483 a testo fisso), `SelettoreOrari` e `NotaAnticipo` in `src/ui/prenotazione/` condivisi con il Pannello scelta orario,
+  icone `20/Punto elenco` (SVG), `20/Obiettivi`, `20/Orologio`, stile `bodyDetailsCorsivo` (DM Sans Italic). Colori dei marchi
+  (WhatsApp, Trustpilot) in `src/ui/theme/marchi.ts` (`coloriMarchi`): non sono token. **"Serve aiuto?" e "Scrivici su WhatsApp"
+  aprono WhatsApp fuori dall'app** con il link del funnel: eccezione voluta alla regola dei contatti copiati. Il gesto dal bordo è
+  spento sulla rotta: "Indietro" e il tasto di Android li governa il flusso (`flusso.indietro()`).
+- **Tracciamento**: nessun evento in questo lotto; prima va aggiornato `docs/piano-di-traccia.md`.
+- Sviluppo: `/sviluppo/prenota` (percorsi di prova con il client finto e la copia in memoria: base, GLP-1, DCA, anteprima di
+  riserva e lenta, nessuna disponibilità, percorso scaduto, riprese, orari); `/prenota?avvio=1` tocca "Inizia" da sé (solo
+  `__DEV__`); pagina degli stati `prenota-1-accesso|prenota-2-introduzione|prenota-3-singola|prenota-4-multipla|prenota-4-uomo|prenota-4-lunga|prenota-5-intermezzo|prenota-6-ultima|prenota-7-attesa|prenota-7-quasi|prenota-8-anteprima|prenota-8-riserva|prenota-9-ricerca|prenota-10-nutrizionista|prenota-11-data-ora|prenota-11-nessun-orario|prenota-15-nessuna-disponibilita|prenota-16-scaduto|…`
+  (elenco in `src/ui/sviluppo/PrenotaSviluppo.tsx`). Con Metro già acceso si passa da una schermata all'altra dal debugger
+  (`router.replace` con `strumenti/valuta.mjs`), senza riavviarlo. Confronti in `~/Desktop/censimenti-app/journey-fase3-lottoA/`.

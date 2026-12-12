@@ -68,7 +68,8 @@ export const ATTESA_ASSEGNAZIONE = {
 export const TESTI_ANTEPRIMA = {
   titoloSupporto: 'Come ti seguiremo nel tuo percorso',
   titoloPiano: 'Quali caratteristiche avrà il tuo piano alimentare',
-  obiettivi: 'Gli obiettivi del tuo percorso saranno approfonditi con la tua nutrizionista.',
+  /** Senza punto finale come in Figma 1046:10077 (nel funnel la frase finisce con il punto). */
+  obiettivi: 'Gli obiettivi del tuo percorso saranno approfonditi con la tua nutrizionista',
   azione: 'Scopri la nutrizionista e prenota',
 } as const;
 

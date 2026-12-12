@@ -223,6 +223,29 @@ Tutorial · 4, 5 e 6 aggiunti il 23/10/2026 (step 10): schema comune delle scher
 
 Totale: 13 sezioni, 105 schermate.
 
+### 12 · Nuova journey · Ingresso e prenotazione · `1040:8735` · 18 schermate
+
+| Schermata | Node |
+|---|---|
+| Prenota · 0 · Benvenuto (due ingressi) · in attesa, non usare | `1080:9980` |
+| Prenota · 1 · Accesso con la prenotazione | `1040:8737` |
+| Prenota · 2 · Introduzione | `1040:8767` |
+| Prenota · 3 · Domanda a risposta singola | `1040:8832` |
+| Prenota · 4 · Domanda a risposta multipla | `1040:8888` |
+| Prenota · 5 · Intermezzo | `1040:8948` |
+| Prenota · 6 · Ultima domanda | `1040:8994` |
+| Prenota · 7 · Attesa dell'anteprima | `1041:8908` |
+| Prenota · 8 · Anteprima del percorso | `1041:8945` |
+| Prenota · 9 · Ricerca della nutrizionista | `1041:9017` |
+| Prenota · 10 · La tua nutrizionista | `1041:9053` |
+| Prenota · 11 · Data e ora | `1041:9162` |
+| Prenota · 12 · Crea il tuo account (lotto B) | `1042:9043` |
+| Prenota · 12.1 · Crea il tuo account · consenso accettato (lotto B) | `1059:9914` |
+| Prenota · 13 · Email già registrata (lotto B) | `1042:9147` |
+| Prenota · 14 · Controlla la tua email (lotto B) | `1042:9249` |
+| Prenota · 15 · Nessuna disponibilità | `1042:9304` |
+| Prenota · 16 · Percorso scaduto | `1102:10000` |
+
 ## Note di lettura
 
 - Ogni schermata è un frame 393×N (iPhone con Dynamic Island): barra di stato `437:2` in alto (59), indicatore home `437:18` in basso (34). Le schermate con altezza > 852 sono pagine scrollabili disegnate per intero.

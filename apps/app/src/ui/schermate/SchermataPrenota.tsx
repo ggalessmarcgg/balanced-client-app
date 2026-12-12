@@ -195,7 +195,7 @@ function Azioni({ principale, indietro, sopra }: { principale?: { etichetta: str
     <View style={stili.azioni}>
       {sopra}
       {principale ? <Pulsante etichetta={principale.etichetta} stato={principale.stato ?? 'normale'} onPress={principale.onPress} /> : null}
-      {indietro ? <Pulsante etichetta={TESTI_DOMANDA.indietro} livello="terziario" onPress={indietro} /> : null}
+      {indietro ? <Pulsante etichetta={TESTI_DOMANDA.indietro} livello="terziario" onPress={indietro} style={stili.centrato} /> : null}
     </View>
   );
 }
@@ -236,7 +236,7 @@ function Introduzione({ fase, azioni, sovrapposti }: { fase: Extract<FasePrenota
         <View style={stili.azioni}>
           {fase.errore ? <Messaggio tipo="errore" testo={TESTI_INTRO.errore} /> : null}
           <Pulsante etichetta={TESTI_INTRO.inizia} stato={fase.avvio ? 'caricamento' : 'normale'} onPress={azioni.onInizia} />
-          <Pulsante etichetta={TESTI_INTRO.accedi} livello="terziario" onPress={azioni.onEsci} />
+          <Pulsante etichetta={TESTI_INTRO.accedi} livello="terziario" onPress={azioni.onEsci} style={stili.centrato} />
         </View>
       }
     >
@@ -510,6 +510,7 @@ function PaginaDataOra({ fase, azioni, sovrapposti }: { fase: Extract<FasePrenot
 
 const stili = StyleSheet.create({
   cresce: { flex: 1 },
+  centrato: { alignSelf: 'center' },
   testoPieno: { alignSelf: 'stretch' },
   testoCentrato: { alignSelf: 'stretch', textAlign: 'center' },
   aiuto: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: margine.pagina, paddingVertical: spazio[8] },
