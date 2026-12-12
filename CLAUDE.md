@@ -1130,13 +1130,16 @@ npx expo install --fix                   # riallinea versioni alla SDK
   (WhatsApp, Trustpilot) in `src/ui/theme/marchi.ts` (`coloriMarchi`): non sono token. **"Serve aiuto?" e "Scrivici su WhatsApp"
   aprono WhatsApp fuori dall'app** con il link del funnel: eccezione voluta alla regola dei contatti copiati. Il gesto dal bordo è
   spento sulla rotta: "Indietro" e il tasto di Android li governa il flusso (`flusso.indietro()`).
-- **Transizioni** (`TRANSIZIONI_PRENOTA` in `testi.ts`, tempi del funnel verificati dal test di divergenza): tra domande e
-  intermezzo il corpo entra in dissolvenza (200 ms ease-out, `dissolve.css`; barra e azioni restano ferme e la barra scorre al
-  nuovo valore; nel funnel la dissolvenza è solo sulle pagine finali, tra le domande l'ha chiesta Alessandro il 12/12/2026); tra
-  i tre passi finali contenuto e azioni scorrono di lato in 250 ms ease-out (`StepPush.tsx`: avanti entra da destra, indietro da
-  sinistra) con "Serve aiuto?" e tacche fermi: la pagina che esce è la stessa istanza (`Strato` con chiave per fase) e mostra lo
-  stato di prima, tenuto in `SchermataPrenota` per la durata dello scorrimento. Con "Riduci movimento" nessuna delle due. La
-  frase delle attese riserva sempre due righe di H1 (testo in basso): la barra del tempo non si sposta.
+- **Transizioni come nel funnel** (`TRANSIZIONI_PRENOTA` in `testi.ts`, tempi verificati dal test di divergenza): tra domande e
+  intermezzo **nessuna animazione** (il corpo cambia e riparte dall'alto, la barra scorre al nuovo valore); le card
+  dell'anteprima entrano con una piccola salita (`ob2-rise`: opacità e 12 px in 300 ms ease-out, la seconda sezione e la card
+  degli obiettivi 150 ms dopo); tra i tre passi finali contenuto e azioni scorrono di lato in 250 ms ease-out (`StepPush.tsx`:
+  avanti entra da destra, indietro da sinistra) con "Serve aiuto?" e tacche fermi: la pagina che esce è la stessa istanza
+  (`Strato` con chiave per fase) e mostra lo stato di prima, tenuto in `SchermataPrenota` per la durata dello scorrimento; le
+  pagine finali alla prima comparsa e le due pagine d'errore entrano in dissolvenza (200 ms, `dissolve.css`). Con "Riduci
+  movimento" nessuna. La frase delle attese riserva sempre due righe di H1 (testo in basso): la barra del tempo non si sposta.
+- **Icone delle card nere** (12/12/2026): `20/Obiettivi`, `20/Orologio` e `20/Punto elenco` sono legate a `icona/primaria` come
+  le altre; resta verde solo WhatsApp (colore del marchio). Sotto le tre tacche ci sono 8 di spazio (Passi, 1047:9882).
 - **Tracciamento**: nessun evento in questo lotto; prima va aggiornato `docs/piano-di-traccia.md`.
 - Sviluppo: `/sviluppo/prenota` (percorsi di prova con il client finto e la copia in memoria: base, GLP-1, DCA, anteprima di
   riserva e lenta, nessuna disponibilità, percorso scaduto, riprese, orari); `/prenota?avvio=1` tocca "Inizia" da sé (solo
