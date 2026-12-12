@@ -13,7 +13,7 @@ import { badgeCompetenze, COMPETENZA_PER_CONDIZIONE, COMPETENZA_PER_OBIETTIVO, C
 import { DOMANDE } from './domande.ts';
 import { ATTESA_MINIMA_ANTEPRIMA_MS, ATTESA_MINIMA_ASSEGNAZIONE_MS, CODICI_CICLO_DI_VITA, CODICI_TEMPORANEI, RITARDI_RIPETIZIONE_MS } from './flusso.ts';
 import { avanzamento, condizioneVera, opzioniVisibili, passoPrecedente, passoSuccessivo, potaRisposteDipendenti, primoPassoIncompleto, type Passo } from './sequenza.ts';
-import { ANTEPRIMA_DI_RISERVA, ATTESA_ANTEPRIMA, ATTESA_ASSEGNAZIONE, TESTI_ANTEPRIMA, TESTI_DATA_ORA, TESTI_DOMANDA, TESTI_INTERMEZZO, TESTI_INTRO, TESTI_NESSUNA_DISPONIBILITA, TESTI_SCADUTO, URL_WHATSAPP } from './testi.ts';
+import { ANTEPRIMA_DI_RISERVA, ATTESA_ANTEPRIMA, ATTESA_ASSEGNAZIONE, TESTI_ANTEPRIMA, TESTI_DATA_ORA, TESTI_DOMANDA, TESTI_INTERMEZZO, TESTI_INTRO, TESTI_NESSUNA_DISPONIBILITA, TESTI_SCADUTO, TRANSIZIONI_PRENOTA, URL_WHATSAPP } from './testi.ts';
 import type { Risposte } from './tipi.ts';
 import * as vocabolari from './vocabolari.ts';
 
@@ -137,6 +137,11 @@ describe('divergenza dal funnel (onboarding-v2)', { skip: presente ? false : `fu
     const testoAttesa = piatto(attesa);
     assert.ok(testoAttesa.includes(ATTESA_ANTEPRIMA.rigaFissa.prima.trim()) && testoAttesa.includes(`>${ATTESA_ANTEPRIMA.rigaFissa.evidenza}<`));
     assert.ok(testoAttesa.includes(`${ATTESA_ANTEPRIMA.rigaQuasi.prima}<span style={{ fontWeight: 600 }}>${ATTESA_ANTEPRIMA.rigaQuasi.evidenza}</span>${ATTESA_ANTEPRIMA.rigaQuasi.dopo}`));
+    assert.ok(/animation: ob2-dissolve-in 0\.2s ease-out/.test(sorgente('ui', 'components', 'dissolve.css')) && TRANSIZIONI_PRENOTA.dissolvenzaMs === 200, 'dissolvenza del funnel');
+    const scorrimento = sorgente('ui', 'components', 'StepPush.tsx');
+    assert.equal(TRANSIZIONI_PRENOTA.scorrimentoMs, numero(scorrimento, 'PUSH_MS'));
+    assert.ok(scorrimento.includes(`PUSH_MS + ${TRANSIZIONI_PRENOTA.margineScorrimentoMs}`));
+    assert.ok(sorgente('ui', 'components', 'step-push.css').includes(`${TRANSIZIONI_PRENOTA.scorrimentoMs}ms ease-out`));
     const f = ATTESA_ASSEGNAZIONE.frase;
     assert.ok(sorgente('ui', 'pages', 'AssignLoading.tsx').includes(`'${f.prima}${f.accento}${f.dopo}'`));
   });

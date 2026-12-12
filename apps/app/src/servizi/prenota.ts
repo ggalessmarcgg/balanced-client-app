@@ -54,7 +54,8 @@ export function impostaProvaPrenota(nuova: typeof prova): void {
 function creaFlusso(): FlussoPrenota {
   const registra = (punto: string, codice: string) => {
     // Solo il punto e il codice del server: mai risposte, token o testi.
-    if (__DEV__) console.warn(`prenota · ${punto}: ${codice}`);
+    // In sviluppo una riga nel registro di Metro (non un avviso: il riquadro di LogBox coprirebbe le azioni in fondo).
+    if (__DEV__) console.log(`prenota · ${punto}: ${codice}`);
     else segnalaErrore(new Error(`prenota_${punto}`), { origine: 'prenota', codice });
   };
   if (PRENOTA_CLIENT_VERO) return creaFlussoPrenota({ client: clientVero(), archivio: archivioPortachiavi(CHIAVE_PRENOTA), registra });

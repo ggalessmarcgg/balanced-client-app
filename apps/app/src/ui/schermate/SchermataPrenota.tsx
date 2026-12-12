@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { domandaPerId } from '@/core/prenota/domande';
 import { profiloMostrato } from '@/core/prenota/competenze';
@@ -18,6 +18,7 @@ import {
   TESTI_NESSUNA_DISPONIBILITA,
   TESTI_NUTRIZIONISTA,
   TESTI_SCADUTO,
+  TRANSIZIONI_PRENOTA,
   type TitoloAccentato,
 } from '@/core/prenota/testi';
 import { TESTI_NESSUN_ORARIO } from '@/core/prenotazione/conferma';
@@ -76,35 +77,46 @@ export type SchermataPrenotaProps = {
  * px 20, gap 24) e "Azioni" fisse in fondo (pt 12, pb 8, px 20, gap 4) con il pulsante principale e "Indietro" sotto.
  */
 export function SchermataPrenota({ stato, azioni, attesaFerma, sovrapposti }: SchermataPrenotaProps) {
-  const { fase, risposte } = stato;
+  const riduci = useRiduciMovimento();
+  // Scorrimento tra i tre passi finali: al cambio di passo lo stato di prima resta per il tempo dello scorrimento, così la
+  // pagina che esce continua a mostrare ciò che mostrava (stato "di prima" tenuto come informazione del render precedente).
+  const [memoria, setMemoria] = useState<{ stato: StatoPrenota; uscente: StatoPrenota | null; avanti: boolean }>({ stato, uscente: null, avanti: true });
+  if (memoria.stato !== stato) {
+    const da = passoFinale(memoria.stato.fase);
+    const a = passoFinale(stato.fase);
+    if (da !== null && a !== null && da !== a && !riduci) setMemoria({ stato, uscente: memoria.stato, avanti: a > da });
+    else setMemoria({ stato, uscente: a !== null && memoria.uscente && passoFinale(memoria.uscente.fase) !== a ? memoria.uscente : null, avanti: memoria.avanti });
+  }
+  const uscente = memoria.uscente;
+  useEffect(() => {
+    if (!uscente) return undefined;
+    const timer = setTimeout(() => setMemoria((m) => (m.uscente === uscente ? { ...m, uscente: null } : m)), TRANSIZIONI_PRENOTA.scorrimentoMs + TRANSIZIONI_PRENOTA.margineScorrimentoMs);
+    return () => clearTimeout(timer);
+  }, [uscente]);
+  return (
+    <Riduci.Provider value={riduci}>
+      <Fase stato={stato} uscente={uscente} avanti={memoria.avanti} azioni={azioni} attesaFerma={attesaFerma} sovrapposti={sovrapposti} />
+    </Riduci.Provider>
+  );
+}
+
+function Fase({ stato, uscente, avanti, azioni, attesaFerma, sovrapposti }: SchermataPrenotaProps & { uscente: StatoPrenota | null; avanti: boolean }) {
+  const { fase } = stato;
   switch (fase.tipo) {
     case 'introduzione':
       return <Introduzione fase={fase} azioni={azioni} sovrapposti={sovrapposti} />;
     case 'domanda':
-      return <DomandaQuestionario fase={fase} stato={stato} azioni={azioni} sovrapposti={sovrapposti} />;
-    case 'intermezzo': {
-      const a = avanzamento(fase.passo, risposte);
-      return (
-        <Struttura
-          azioni={azioni}
-          sovrapposti={sovrapposti}
-          testata={a && <AvanzamentoQuestionario valore={a.valore} totale={a.totale} />}
-          centrato
-          piede={<Azioni principale={{ etichetta: TESTI_INTERMEZZO.continua, onPress: azioni.onContinua }} indietro={azioni.onIndietro} />}
-        >
-          <Titolo titolo={TESTI_INTERMEZZO.titolo} centrato />
-          <Recensione />
-          <TestoConEvidenza {...TESTI_INTERMEZZO.testo} centrato />
-        </Struttura>
-      );
-    }
+    case 'intermezzo':
+      return <Questionario fase={fase} stato={stato} azioni={azioni} sovrapposti={sovrapposti} />;
     case 'attesaAnteprima':
       return <AttesaAnteprima azioni={azioni} ferma={attesaFerma} sovrapposti={sovrapposti} />;
     case 'attesaAssegnazione':
       return (
         <Struttura azioni={azioni} sovrapposti={sovrapposti} scorrevole={false}>
           <View style={stili.attesa} accessibilityRole="progressbar" accessibilityLiveRegion="polite">
-            <Titolo titolo={ATTESA_ASSEGNAZIONE.frase} centrato />
+            <View style={stili.fraseAttesa}>
+              <Titolo titolo={ATTESA_ASSEGNAZIONE.frase} centrato />
+            </View>
             <View style={stili.barraTempo}>
               <BarraTempo stimaMs={ATTESA_ASSEGNAZIONE.stimaMs} ferma={attesaFerma?.barra} />
             </View>
@@ -125,27 +137,25 @@ export function SchermataPrenota({ stato, azioni, attesaFerma, sovrapposti }: Sc
         </Struttura>
       );
     case 'nutrizionista':
-      return <PaginaNutrizionista fase={fase} stato={stato} azioni={azioni} sovrapposti={sovrapposti} />;
     case 'dataOra':
-      return <PaginaDataOra fase={fase} azioni={azioni} sovrapposti={sovrapposti} />;
     case 'account':
-      // Segnaposto del lotto B (account e conferma): solo per chiudere il percorso in sviluppo, nessun disegno.
-      return (
-        <Struttura azioni={azioni} sovrapposti={sovrapposti} testata={<IndicatorePassi passo={3} />} testataCentrata piede={<Azioni indietro={azioni.onIndietro} />}>
-          <Titolo titolo={{ prima: 'Crea il tuo ', accento: 'account' }} />
-          <Messaggio tipo="info" testo="Segnaposto: la creazione dell'account e la conferma arrivano con il lotto B. L'orario scelto è stato registrato sul lead." />
-        </Struttura>
-      );
+      return <PassiFinali stato={stato} uscente={uscente} avanti={avanti} azioni={azioni} sovrapposti={sovrapposti} />;
     case 'nessunaDisponibilita':
+      // Prenota · 15 (1042:9304): "Torna all'accesso" (1105:10018) riporta al login senza cancellare il percorso salvato.
       return (
-        <Struttura azioni={azioni} sovrapposti={sovrapposti} piede={<Azioni principale={{ etichetta: TESTI_NESSUNA_DISPONIBILITA.azione, onPress: azioni.onWhatsApp }} />}>
+        <Struttura
+          azioni={azioni}
+          sovrapposti={sovrapposti}
+          dissolvenza="nessunaDisponibilita"
+          piede={<Azioni principale={{ etichetta: TESTI_NESSUNA_DISPONIBILITA.azione, onPress: azioni.onWhatsApp }} secondaria={{ etichetta: TESTI_NESSUNA_DISPONIBILITA.accesso, onPress: azioni.onEsci }} />}
+        >
           <Titolo titolo={TESTI_NESSUNA_DISPONIBILITA.titolo} />
           <TestoConEvidenza {...TESTI_NESSUNA_DISPONIBILITA.testo} />
         </Struttura>
       );
     case 'scaduto':
       return (
-        <Struttura azioni={azioni} sovrapposti={sovrapposti} piede={<Azioni principale={{ etichetta: TESTI_SCADUTO.azione, onPress: azioni.onRicomincia }} />}>
+        <Struttura azioni={azioni} sovrapposti={sovrapposti} dissolvenza="scaduto" piede={<Azioni principale={{ etichetta: TESTI_SCADUTO.azione, onPress: azioni.onRicomincia }} />}>
           <Titolo titolo={TESTI_SCADUTO.titolo} />
           <TestoConEvidenza {...TESTI_SCADUTO.testo} />
         </Struttura>
@@ -153,15 +163,106 @@ export function SchermataPrenota({ stato, azioni, attesaFerma, sovrapposti }: Sc
   }
 }
 
+// ── Transizioni ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** "Riduci movimento" letto una volta in cima alla schermata: le parti che compaiono dopo lo trovano già risolto. */
+const Riduci = createContext(false);
+
+/** Dissolvenza d'ingresso del funnel (solo opacità, 0,2 s ease-out); nessuna con "Riduci movimento". */
+function Dissolvenza({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const riduci = useContext(Riduci);
+  const [opacita] = useState(() => new Animated.Value(riduci ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(opacita, { toValue: 1, duration: riduci ? 0 : TRANSIZIONI_PRENOTA.dissolvenzaMs, easing: Easing.out(Easing.ease), useNativeDriver: true }).start();
+  }, [opacita, riduci]);
+  return <Animated.View style={[style, { opacity: opacita }]}>{children}</Animated.View>;
+}
+
+type RuoloStrato = 'fermo' | 'entra' | 'esce';
+
+/**
+ * Una pagina dei tre passi finali: scorre in 250 ms ease-out, il contenuto con le sue azioni (le tacche restano ferme).
+ * Chi entra parte da fuori schermo (da destra andando avanti, da sinistra tornando indietro); chi esce va dal lato
+ * opposto e non riceve tocchi. È la stessa istanza prima e dopo: lo scorrimento del contenuto non si perde.
+ */
+function Strato({ ruolo, avanti, children }: { ruolo: RuoloStrato; avanti: boolean; children: ReactNode }) {
+  const { width } = useWindowDimensions();
+  const [x] = useState(() => new Animated.Value(ruolo === 'entra' ? (avanti ? width : -width) : 0));
+  useEffect(() => {
+    if (ruolo === 'fermo') return;
+    Animated.timing(x, { toValue: ruolo === 'entra' ? 0 : avanti ? -width : width, duration: TRANSIZIONI_PRENOTA.scorrimentoMs, easing: Easing.out(Easing.ease), useNativeDriver: true }).start();
+  }, [ruolo, avanti, width, x]);
+  return (
+    <Animated.View pointerEvents={ruolo === 'esce' ? 'none' : 'auto'} style={[ruolo === 'esce' ? StyleSheet.absoluteFill : stili.cresce, { transform: [{ translateX: x }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+const PASSO_FINALE = { nutrizionista: 1, dataOra: 2, account: 3 } as const;
+type FaseFinale = Extract<FasePrenota, { tipo: keyof typeof PASSO_FINALE }>;
+
+function passoFinale(fase: FasePrenota): 1 | 2 | 3 | null {
+  return fase.tipo === 'nutrizionista' || fase.tipo === 'dataOra' || fase.tipo === 'account' ? PASSO_FINALE[fase.tipo] : null;
+}
+
+/**
+ * Prenota · 10 e 11 e il segnaposto dell'account: "Serve aiuto?" e le tre tacche restano fermi, sotto le pagine scorrono
+ * di lato. Alla prima comparsa (dall'attesa o dalla ripresa) la pagina entra in dissolvenza, come nel funnel.
+ */
+function PassiFinali({ stato, uscente, avanti, azioni, sovrapposti }: { stato: StatoPrenota; uscente: StatoPrenota | null; avanti: boolean; azioni: AzioniPrenota; sovrapposti?: ReactNode }) {
+  const strati: { stato: StatoPrenota; ruolo: RuoloStrato }[] = uscente && passoFinale(uscente.fase) !== null ? [{ stato: uscente, ruolo: 'esce' }, { stato, ruolo: 'entra' }] : [{ stato, ruolo: 'fermo' }];
+  return (
+    <Pagina scorrevole={false} sovrapposti={sovrapposti}>
+      <View style={stili.aiuto}>
+        <ServeAiuto onPress={azioni.onWhatsApp} />
+      </View>
+      <View style={stili.passi}>
+        <IndicatorePassi passo={passoFinale(stato.fase) ?? 1} />
+      </View>
+      <Dissolvenza style={stili.strati}>
+        {strati.map((strato) => (
+          <Strato key={strato.stato.fase.tipo} ruolo={strato.ruolo} avanti={avanti}>
+            <PaginaFinale stato={strato.stato} azioni={azioni} />
+          </Strato>
+        ))}
+      </Dissolvenza>
+    </Pagina>
+  );
+}
+
+function PaginaFinale({ stato, azioni }: { stato: StatoPrenota; azioni: AzioniPrenota }) {
+  const fase = stato.fase as FaseFinale;
+  if (fase.tipo === 'nutrizionista') return <PaginaNutrizionista fase={fase} stato={stato} azioni={azioni} />;
+  if (fase.tipo === 'dataOra') return <PaginaDataOra fase={fase} azioni={azioni} />;
+  // Segnaposto del lotto B (account e conferma): solo per chiudere il percorso in sviluppo, nessun disegno.
+  return (
+    <CorpoEAzioni piede={<Azioni indietro={azioni.onIndietro} />}>
+      <Titolo titolo={{ prima: 'Crea il tuo ', accento: 'account' }} />
+      <Messaggio tipo="info" testo="Segnaposto: la creazione dell'account e la conferma arrivano con il lotto B. L'orario scelto è stato registrato sul lead." />
+    </CorpoEAzioni>
+  );
+}
+
+/** Corpo scorrevole e azioni di una pagina dei passi finali (stesse misure della Struttura). */
+function CorpoEAzioni({ children, piede, spazioSotto = spazio[24] }: { children: ReactNode; piede: ReactNode; spazioSotto?: number }) {
+  return (
+    <>
+      <ScrollView {...PROPRIETA_SCORRIMENTO} style={stili.cresce} contentContainerStyle={[stili.corpo, { gap: spazio[24], paddingBottom: spazioSotto }]}>
+        {children}
+      </ScrollView>
+      {piede}
+    </>
+  );
+}
+
 // ── Struttura comune ─────────────────────────────────────────────────────────────────────────────────────────────
 
 type StrutturaProps = {
   azioni: AzioniPrenota;
   children: ReactNode;
-  /** Barra di avanzamento o tacche, fisse sotto "Serve aiuto?". */
+  /** Barra di avanzamento, fissa sotto "Serve aiuto?" a tutta larghezza con 16 sopra (Avanzamento, 1040:8925). */
   testata?: ReactNode;
-  /** Tacche centrate con 8 sopra (Passi, 1047:9882); altrimenti barra a tutta larghezza con 16 sopra (Avanzamento, 1040:8925). */
-  testataCentrata?: boolean;
   piede?: ReactNode;
   /** Corpo con gli elementi centrati (intermezzo). */
   centrato?: boolean;
@@ -169,33 +270,43 @@ type StrutturaProps = {
   /** Spazio in fondo al corpo scorrevole (24; 40 nella pagina della nutrizionista, 1041:9057). */
   spazioSotto?: number;
   scorrevole?: boolean;
+  /** Il corpo entra in dissolvenza a ogni cambio di questa chiave (domande, intermezzo, pagine d'errore) e riparte dall'alto. */
+  dissolvenza?: string;
   sovrapposti?: ReactNode;
 };
 
-function Struttura({ azioni, children, testata, testataCentrata = false, piede, centrato = false, spaziatura = spazio[24], spazioSotto = spazio[24], scorrevole = true, sovrapposti }: StrutturaProps) {
+function Struttura({ azioni, children, testata, piede, centrato = false, spaziatura = spazio[24], spazioSotto = spazio[24], scorrevole = true, dissolvenza, sovrapposti }: StrutturaProps) {
+  const corpo = (
+    <ScrollView {...PROPRIETA_SCORRIMENTO} style={stili.cresce} contentContainerStyle={[stili.corpo, { gap: spaziatura, paddingBottom: spazioSotto }, centrato && stili.corpoCentrato]}>
+      {children}
+    </ScrollView>
+  );
   return (
     <Pagina scorrevole={false} piede={piede} sovrapposti={sovrapposti}>
       <View style={stili.aiuto}>
         <ServeAiuto onPress={azioni.onWhatsApp} />
       </View>
-      {testata ? <View style={testataCentrata ? stili.passi : stili.avanzamento}>{testata}</View> : null}
-      {scorrevole ? (
-        <ScrollView {...PROPRIETA_SCORRIMENTO} style={stili.cresce} contentContainerStyle={[stili.corpo, { gap: spaziatura, paddingBottom: spazioSotto }, centrato && stili.corpoCentrato]}>
-          {children}
-        </ScrollView>
-      ) : (
+      {testata ? <View style={stili.avanzamento}>{testata}</View> : null}
+      {!scorrevole ? (
         <View style={stili.cresce}>{children}</View>
+      ) : dissolvenza ? (
+        <Dissolvenza key={dissolvenza} style={stili.cresce}>
+          {corpo}
+        </Dissolvenza>
+      ) : (
+        corpo
       )}
     </Pagina>
   );
 }
 
-function Azioni({ principale, indietro, sopra }: { principale?: { etichetta: string; onPress: () => void; stato?: 'normale' | 'disabilitato' | 'caricamento' }; indietro?: () => void; sopra?: ReactNode }) {
+function Azioni({ principale, indietro, secondaria, sopra }: { principale?: { etichetta: string; onPress: () => void; stato?: 'normale' | 'disabilitato' | 'caricamento' }; indietro?: () => void; secondaria?: { etichetta: string; onPress: () => void }; sopra?: ReactNode }) {
   return (
     <View style={stili.azioni}>
       {sopra}
       {principale ? <Pulsante etichetta={principale.etichetta} stato={principale.stato ?? 'normale'} onPress={principale.onPress} /> : null}
       {indietro ? <Pulsante etichetta={TESTI_DOMANDA.indietro} livello="terziario" onPress={indietro} style={stili.centrato} /> : null}
+      {secondaria ? <Pulsante etichetta={secondaria.etichetta} livello="terziario" onPress={secondaria.onPress} style={stili.centrato} /> : null}
     </View>
   );
 }
@@ -280,15 +391,28 @@ function Introduzione({ fase, azioni, sovrapposti }: { fase: Extract<FasePrenota
 
 // ── Prenota · 3, 4, 6 · Domande (1040:8832, 1040:8888, 1040:8994) ────────────────────────────────────────────────
 
-function DomandaQuestionario({ fase, stato, azioni, sovrapposti }: { fase: Extract<FasePrenota, { tipo: 'domanda' }>; stato: StatoPrenota; azioni: AzioniPrenota; sovrapposti?: ReactNode }) {
-  const domanda = domandaPerId(fase.passo);
+/** Domande e intermezzo nella stessa struttura: la barra resta montata e scorre al nuovo valore, il corpo entra in dissolvenza. */
+function Questionario({ fase, stato, azioni, sovrapposti }: { fase: Extract<FasePrenota, { tipo: 'domanda' | 'intermezzo' }>; stato: StatoPrenota; azioni: AzioniPrenota; sovrapposti?: ReactNode }) {
   const a = avanzamento(fase.passo, stato.risposte);
+  const testata = a && <AvanzamentoQuestionario valore={a.valore} totale={a.totale} />;
+  if (fase.tipo === 'intermezzo') {
+    // Prenota · 5 · Intermezzo (1040:8948)
+    return (
+      <Struttura azioni={azioni} sovrapposti={sovrapposti} testata={testata} centrato dissolvenza="intermezzo" piede={<Azioni principale={{ etichetta: TESTI_INTERMEZZO.continua, onPress: azioni.onContinua }} indietro={azioni.onIndietro} />}>
+        <Titolo titolo={TESTI_INTERMEZZO.titolo} centrato />
+        <Recensione />
+        <TestoConEvidenza {...TESTI_INTERMEZZO.testo} centrato />
+      </Struttura>
+    );
+  }
+  const domanda = domandaPerId(fase.passo);
   const valida = selezioneValida(domanda, fase.selezione);
   return (
     <Struttura
       azioni={azioni}
       sovrapposti={sovrapposti}
-      testata={a && <AvanzamentoQuestionario valore={a.valore} totale={a.totale} />}
+      testata={testata}
+      dissolvenza={fase.passo}
       piede={
         <Azioni
           sopra={fase.errore ? <Messaggio tipo="errore" testo={TESTI_DOMANDA.errore} /> : null}
@@ -320,7 +444,7 @@ function DomandaQuestionario({ fase, stato, azioni, sovrapposti }: { fase: Extra
 
 /** Frasi a rotazione con dissolvenza e riga fissa che dopo 12 s diventa "Ci siamo quasi..", con i tempi del funnel. */
 function AttesaAnteprima({ azioni, ferma, sovrapposti }: { azioni: AzioniPrenota; ferma?: SchermataPrenotaProps['attesaFerma']; sovrapposti?: ReactNode }) {
-  const riduci = useRiduciMovimento();
+  const riduci = useContext(Riduci);
   const [indice, setIndice] = useState(ferma?.frase ?? 0);
   const [quasi, setQuasi] = useState(ferma?.quasi ?? false);
   const [opacitaFrase] = useState(() => new Animated.Value(1));
@@ -345,7 +469,7 @@ function AttesaAnteprima({ azioni, ferma, sovrapposti }: { azioni: AzioniPrenota
   return (
     <Struttura azioni={azioni} sovrapposti={sovrapposti} scorrevole={false}>
       <View style={stili.attesa} accessibilityRole="progressbar" accessibilityLiveRegion="polite">
-        <Animated.View style={[stili.testoPieno, { opacity: opacitaFrase }]}>
+        <Animated.View style={[stili.fraseAttesa, { opacity: opacitaFrase }]}>
           <Titolo titolo={frase} centrato />
         </Animated.View>
         <View style={stili.barraTempo}>
@@ -385,17 +509,10 @@ function ElencoAnteprima({ titolo, frasi }: { titolo: string; frasi: string[] })
 
 const FOTO_NUTRIZIONISTA = { larghezza: 132, altezza: 164 };
 
-function PaginaNutrizionista({ fase, stato, azioni, sovrapposti }: { fase: Extract<FasePrenota, { tipo: 'nutrizionista' }>; stato: StatoPrenota; azioni: AzioniPrenota; sovrapposti?: ReactNode }) {
+function PaginaNutrizionista({ fase, stato, azioni }: { fase: Extract<FasePrenota, { tipo: 'nutrizionista' }>; stato: StatoPrenota; azioni: AzioniPrenota }) {
   const profilo = profiloMostrato(fase.nutrizionista, stato.risposte);
   return (
-    <Struttura
-      azioni={azioni}
-      sovrapposti={sovrapposti}
-      testata={<IndicatorePassi passo={1} />}
-      testataCentrata
-      spazioSotto={spazio[40]}
-      piede={<Azioni principale={{ etichetta: TESTI_NUTRIZIONISTA.azione, onPress: azioni.onScegliDataEOra }} indietro={azioni.onIndietro} />}
-    >
+    <CorpoEAzioni spazioSotto={spazio[40]} piede={<Azioni principale={{ etichetta: TESTI_NUTRIZIONISTA.azione, onPress: azioni.onScegliDataEOra }} indietro={azioni.onIndietro} />}>
       <Titolo titolo={TESTI_NUTRIZIONISTA.titolo} />
       <View style={stili.testataProfilo}>
         <View style={stili.fotoProfilo}>{profilo.foto ? <Image source={{ uri: profilo.foto }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" recyclingKey={profilo.foto} accessible={false} /> : null}</View>
@@ -453,21 +570,17 @@ function PaginaNutrizionista({ fase, stato, azioni, sovrapposti }: { fase: Extra
           </View>
         </View>
       </View>
-    </Struttura>
+    </CorpoEAzioni>
   );
 }
 
 // ── Prenota · 11 · Data e ora (1041:9162) ────────────────────────────────────────────────────────────────────────
 
-function PaginaDataOra({ fase, azioni, sovrapposti }: { fase: Extract<FasePrenota, { tipo: 'dataOra' }>; azioni: AzioniPrenota; sovrapposti?: ReactNode }) {
+function PaginaDataOra({ fase, azioni }: { fase: Extract<FasePrenota, { tipo: 'dataOra' }>; azioni: AzioniPrenota }) {
   const nessunOrario = fase.orari.tipo === 'pronto' && fase.orari.orari.length === 0;
   const errore = fase.errore === 'nonDisponibile' ? TESTI_DATA_ORA.nonDisponibile : fase.errore === 'generico' ? TESTI_DATA_ORA.errore : null;
   return (
-    <Struttura
-      azioni={azioni}
-      sovrapposti={sovrapposti}
-      testata={<IndicatorePassi passo={2} />}
-      testataCentrata
+    <CorpoEAzioni
       piede={
         <Azioni
           sopra={errore ? <Messaggio tipo="errore" testo={errore} /> : null}
@@ -504,7 +617,7 @@ function PaginaDataOra({ fase, azioni, sovrapposti }: { fase: Extract<FasePrenot
         <SelettoreOrari orari={fase.orari} scheda={fase.scheda} scelta={fase.scelta} onScheda={azioni.onScheda} onOrario={azioni.onOrario} onRiprova={azioni.onRiprovaOrari} testoErrore={TESTI_DATA_ORA.erroreOrari} />
       )}
       <NotaAnticipo />
-    </Struttura>
+    </CorpoEAzioni>
   );
 }
 
@@ -516,6 +629,7 @@ const stili = StyleSheet.create({
   aiuto: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: margine.pagina, paddingVertical: spazio[8] },
   avanzamento: { paddingTop: spazio[16], paddingHorizontal: margine.pagina },
   passi: { paddingTop: spazio[8], alignItems: 'center' },
+  strati: { flex: 1, overflow: 'hidden' },
   intestazione: { paddingTop: spazio[12], paddingHorizontal: margine.pagina },
   corpo: { flexGrow: 1, paddingTop: spazio[24], paddingBottom: spazio[24], paddingHorizontal: margine.pagina, alignItems: 'flex-start' },
   corpoCentrato: { alignItems: 'center' },
@@ -534,6 +648,8 @@ const stili = StyleSheet.create({
   opzioni: { alignSelf: 'stretch', gap: spazio[8] },
   // Attese
   attesa: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: spazio[16], paddingTop: spazio[24], paddingHorizontal: margine.pagina },
+  // Due righe di H1 sempre riservate, testo in basso: la barra sotto non si sposta quando la frase cambia lunghezza.
+  fraseAttesa: { alignSelf: 'stretch', minHeight: testi.h1.lineHeight * 2, justifyContent: 'flex-end' },
   barraTempo: { alignSelf: 'stretch', paddingTop: spazio[8] },
   rigaFissa: { paddingBottom: spazio[24], paddingHorizontal: margine.pagina },
   // Anteprima

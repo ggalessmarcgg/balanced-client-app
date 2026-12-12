@@ -119,6 +119,8 @@ export const TESTI_NESSUNA_DISPONIBILITA = {
   titolo: { prima: 'Non ci sono disponibilità, ', accento: 'per ora' } as TitoloAccentato,
   testo: { prima: 'In questo momento non ci sono disponibilità per una prima consulenza. ', evidenza: 'Scrivici su WhatsApp', dopo: ' e troviamo insieme una soluzione.' },
   azione: 'Scrivici su WhatsApp',
+  /** Figma 1105:10018 (12/12/2026): riporta al login senza cancellare il percorso salvato; nel funnel non c'è. */
+  accesso: "Torna all'accesso",
 } as const;
 
 export const TESTI_SCADUTO = {
@@ -129,3 +131,10 @@ export const TESTI_SCADUTO = {
 
 /** Nomi dei tre passi finali per lo screen reader (Indicatore dei passi, Figma 1046:482). */
 export const PASSI_FINALI = ['La tua nutrizionista', 'Data e ora', 'Account'] as const;
+
+/**
+ * Transizioni del funnel: dissolvenza d'ingresso (dissolve.css: solo opacità, 0,2 s ease-out) e scorrimento laterale tra
+ * i tre passi finali (StepPush.tsx e step-push.css: 250 ms ease-out, avanti il nuovo entra da destra e il vecchio esce
+ * a sinistra, indietro al contrario; la pagina che esce resta montata per altri 50 ms).
+ */
+export const TRANSIZIONI_PRENOTA = { dissolvenzaMs: 200, scorrimentoMs: 250, margineScorrimentoMs: 50 } as const;
