@@ -55,7 +55,8 @@ export type FasePiano =
   | { tipo: "rete" | "errore"; onRiprova: () => void }
   | { tipo: "pronto"; piano: PianoComposto | null; daCache: boolean }
   /** Consulenza in programma, non abbonato (Journey · 2, Figma 1043:9304): il piano arriva dopo la consulenza, nessuna lettura. */
-  | { tipo: "primaDelPercorso" };
+  // `senzaRete`: Avviso connessione in cima (qui il Piano non legge nulla: il segnale viene dalle altre letture dell'app).
+  | { tipo: "primaDelPercorso"; senzaRete?: boolean };
 
 /** Pannello "Sostituisci" (step 9): stato e azioni dall'hook useSostituzione; "La tua nutrizionista" chiude e apre il menu. */
 export type SostituzionePiano = {
@@ -201,7 +202,7 @@ export function SchermataPiano({
         <InElaborazione testi={TESTO_IN_ELABORAZIONE} {...cornice} />
       );
     case "primaDelPercorso":
-      return <InElaborazione testi={TESTO_PRIMA_DEL_PERCORSO} {...cornice} />;
+      return <InElaborazione testi={TESTO_PRIMA_DEL_PERCORSO} senzaRete={fase.senzaRete} {...cornice} />;
   }
 }
 
@@ -287,10 +288,11 @@ function Caricamento(cornice: Cornice) {
  * Piano · 3 (527:3174) e Journey · 2 (1043:9304): titolo, poi la card sfondo/card (padding 32, gap 16) con Heading e
  * Body details attenuato; contenuto con gap 16.
  */
-function InElaborazione({ testi, ...cornice }: Cornice & { testi: { titolo: string; testo: string } }) {
+function InElaborazione({ testi, senzaRete = false, ...cornice }: Cornice & { testi: { titolo: string; testo: string }; senzaRete?: boolean }) {
   return (
     <Impalcatura scorrevole {...cornice}>
       <View style={stili.contenutoInElaborazione}>
+        {senzaRete && <AvvisoConnessione posizione="nelContenuto" />}
         <Titolo />
         <View style={stili.card}>
           <Testo stile="heading" accessibilityRole="header">

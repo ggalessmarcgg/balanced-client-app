@@ -1,8 +1,9 @@
 import { Redirect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { haAppCompleta, primaDelPercorso, type Profilo } from '@/core/stato/stato';
 import { misura } from '@/servizi/analisi';
+import { useSenzaRete } from '@/servizi/connessione';
 import { useNuovaRevisione } from '@/servizi/memoriaRevisioni';
 import { useNotificheNuove } from '@/servizi/notifiche';
 import { statoCorrente } from '@/servizi/statoCliente';
@@ -22,14 +23,15 @@ export default function RottaPiano() {
   return <Piano profilo={stato.profilo} />;
 }
 
-const FASE_PRIMA_DEL_PERCORSO: FasePiano = { tipo: 'primaDelPercorso' };
-
 function PianoPrimaDelPercorso() {
   const router = useRouter();
   const notificheNuove = useNotificheNuove();
   const onMenu = useCallback(() => router.push('/menu'), [router]);
   const onNotifiche = useCallback(() => router.push('/notifiche'), [router]);
-  return <SchermataPiano fase={FASE_PRIMA_DEL_PERCORSO} onMenu={onMenu} onNotifiche={onNotifiche} notificheNuove={notificheNuove} />;
+  // Prima del percorso il Piano non legge nulla: l'avviso segue il segnale condiviso delle altre letture.
+  const senzaRete = useSenzaRete();
+  const fase = useMemo<FasePiano>(() => ({ tipo: 'primaDelPercorso', senzaRete }), [senzaRete]);
+  return <SchermataPiano fase={fase} onMenu={onMenu} onNotifiche={onNotifiche} notificheNuove={notificheNuove} />;
 }
 
 function Piano({ profilo }: { profilo: Profilo }) {
