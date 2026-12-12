@@ -532,6 +532,27 @@ npx expo install --fix                   # riallinea versioni alla SDK
   disponibili. Riprova tra poco.".
 - Durante la creazione dell'account anche il consenso è attenuato come i campi (Prenota · 12.3).
 
+## Passaggio di uniformità con Figma (12/12/2026): correzioni alla radice
+
+- Misure in `~/Desktop/censimenti-app/journey-fase3-uniformita/` (`figma/`, `prima/`, `dopo/`, `misure-*.txt`,
+  `tabella-prima-dopo.md`, `altre-prima/` e `altre-dopo/` per le schermate fuori dalla nuova journey); strumento
+  `~/Desktop/censimenti-app/strumenti/misura-fasce.mjs` (confronta le posizioni verticali di testi e card tra l'esportazione
+  di Figma e lo screenshot a 393 pt, stampa gli scarti di almeno 1 pt).
+- **Interlinee come le impagina Figma** (`scripts/tokens/genera-token.mjs`): le interlinee in percentuale si arrotondano al
+  pixel intero (Body 22, Body details 17, H2 29, Heading 23…) e si toglie un centesimo (`MARGINE_MISURA`), perché iOS misura
+  un blocco di testo arrotondando in su al pixel fisico: con 22,4 o con 22 esatto ogni blocco spostava ciò che segue di
+  qualche decimo e gli scarti si sommavano lungo la pagina (fino a 5 pt). Vale per **tutta l'app**.
+- **Titolo con la parola in corsivo** (`TitoloAccento`, iOS): la riga che contiene il serif sta 1,7 pt più in alto che in
+  Figma; la correzione della riga mista è nel componente (`CORREZIONE_RIGA_MISTA`). Nei titoli su più righe la riga solo sans
+  resta circa 1–1,7 pt più in basso. `accentoSerif` da solo: correzione 16/3.
+- **Messaggio** (419:92, 419:98): padding verticale 14, icona centrata sul testo anche in Info. **Campo di testo** (iOS):
+  valore e segnaposto 1,3 pt più in alto (`CORREZIONE_VALORE`). **Consenso**: riga alta 42 con hitSlop. **Segnaposto degli
+  orari**: 120.
+- Non corretti perché dipendono dal disegno (segnalati ad Alessandro): promemoria della consulenza (componente alto 96,
+  istanza di Journey 1 alta 75), pannello di Stati 4, 4.1 e 4.3 (14 e 4 pt più alto del pannello di Journey 9), titolo
+  dell'attesa dell'anteprima (Prenota 7 e 7.1 a 11 pt l'una dall'altra), q3 "Trovare una dieta adatta al mio stile di vita"
+  (in Figma su una riga, nell'app a capo per meno di un punto).
+
 ## Diario (step 5, lotto 1)
 
 - Logica pura in `src/core/diario/` (`data.ts` date in Europe/Rome, `modello.ts` formati dei campi,
