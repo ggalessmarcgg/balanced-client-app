@@ -1112,7 +1112,8 @@ npx expo install --fix                   # riallinea versioni alla SDK
   intermezzo dopo il gruppo q6 (mai alla ripresa); anteprima: una chiamata, minimo 2,5 s, tempo massimo 30 s, frasi a rotazione
   ogni 2,5 s, riga fissa che dopo 12 s diventa "Ci siamo quasi..", ogni altro errore → frasi di riserva; assegnazione solo dal
   pulsante dell'anteprima (minimo 1,5 s, una ripetizione), 503 → "Nessuna disponibilità"; orari letti all'apertura di "Data e ora",
-  `set_desired_slot` su "Continua". Niente "Indietro" in anteprima, nessuna disponibilità e percorso scaduto.
+  `set_desired_slot` su "Continua". Niente "Indietro" in anteprima, nessuna disponibilità e percorso scaduto; in "Nessuna
+  disponibilità" c'è "Torna all'accesso" (Figma 1105:10018, solo nell'app): riporta al login **senza cancellare** il percorso salvato.
 - **Client finto finché il flusso non è completo**: `PRENOTA_CLIENT_VERO = false` in `src/servizi/prenota.ts`. Con falso nessuna
   funzione reale viene chiamata, la rotta `/prenota` e il link del login esistono solo in sviluppo (`PRENOTA_DISPONIBILE`,
   `Stack.Protected`) e in una build di rilascio il login mostra la nota di prima. **Mai chiamare le funzioni vere da test o simulatore.**
@@ -1129,9 +1130,19 @@ npx expo install --fix                   # riallinea versioni alla SDK
   (WhatsApp, Trustpilot) in `src/ui/theme/marchi.ts` (`coloriMarchi`): non sono token. **"Serve aiuto?" e "Scrivici su WhatsApp"
   aprono WhatsApp fuori dall'app** con il link del funnel: eccezione voluta alla regola dei contatti copiati. Il gesto dal bordo è
   spento sulla rotta: "Indietro" e il tasto di Android li governa il flusso (`flusso.indietro()`).
+- **Transizioni** (`TRANSIZIONI_PRENOTA` in `testi.ts`, tempi del funnel verificati dal test di divergenza): tra domande e
+  intermezzo il corpo entra in dissolvenza (200 ms ease-out, `dissolve.css`; barra e azioni restano ferme e la barra scorre al
+  nuovo valore; nel funnel la dissolvenza è solo sulle pagine finali, tra le domande l'ha chiesta Alessandro il 12/12/2026); tra
+  i tre passi finali contenuto e azioni scorrono di lato in 250 ms ease-out (`StepPush.tsx`: avanti entra da destra, indietro da
+  sinistra) con "Serve aiuto?" e tacche fermi: la pagina che esce è la stessa istanza (`Strato` con chiave per fase) e mostra lo
+  stato di prima, tenuto in `SchermataPrenota` per la durata dello scorrimento. Con "Riduci movimento" nessuna delle due. La
+  frase delle attese riserva sempre due righe di H1 (testo in basso): la barra del tempo non si sposta.
 - **Tracciamento**: nessun evento in questo lotto; prima va aggiornato `docs/piano-di-traccia.md`.
 - Sviluppo: `/sviluppo/prenota` (percorsi di prova con il client finto e la copia in memoria: base, GLP-1, DCA, anteprima di
   riserva e lenta, nessuna disponibilità, percorso scaduto, riprese, orari); `/prenota?avvio=1` tocca "Inizia" da sé (solo
   `__DEV__`); pagina degli stati `prenota-1-accesso|prenota-2-introduzione|prenota-3-singola|prenota-4-multipla|prenota-4-uomo|prenota-4-lunga|prenota-5-intermezzo|prenota-6-ultima|prenota-7-attesa|prenota-7-quasi|prenota-8-anteprima|prenota-8-riserva|prenota-9-ricerca|prenota-10-nutrizionista|prenota-11-data-ora|prenota-11-nessun-orario|prenota-15-nessuna-disponibilita|prenota-16-scaduto|…`
   (elenco in `src/ui/sviluppo/PrenotaSviluppo.tsx`). Con Metro già acceso si passa da una schermata all'altra dal debugger
-  (`router.replace` con `strumenti/valuta.mjs`), senza riavviarlo. Confronti in `~/Desktop/censimenti-app/journey-fase3-lottoA/`.
+  (`router.replace` con `strumenti/valuta.mjs`), senza riavviarlo. Confronti in `~/Desktop/censimenti-app/journey-fase3-lottoA/`
+  (`verifica-tocchi/`: percorsi fatti con i tocchi sintetici su un iPhone 16, 393 pt come Figma; il simulatore si crea con
+  `xcrun simctl create` e ci si installa l'app già compilata con `simctl install`, senza build). `registra` in sviluppo scrive con
+  `console.log`: un `console.warn` apre il riquadro di LogBox sopra le azioni in fondo e i tocchi finiscono lì.
