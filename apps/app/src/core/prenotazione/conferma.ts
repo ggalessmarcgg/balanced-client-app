@@ -117,7 +117,8 @@ export const TESTI_CONFERMA = {
   senzaOrario: 'Non hai ancora un orario per la consulenza: scegline uno.',
   errore: 'Non siamo riusciti a confermare la consulenza. Riprova tra poco.',
   erroreOrari: 'Non riusciamo a caricare gli orari disponibili. Riprova tra poco.',
-  tornaAllaHome: 'Torna alla home',
+  /** Stati · 5 (550:3890, 12/12/2026): il solo "Continua"; porta allo smistamento (carosello al primo accesso, poi Oggi). */
+  continua: 'Continua',
 } as const;
 
 /** Testi della schermata G (Figma 550:3890). */

@@ -47,3 +47,13 @@ describe('carosello del primo accesso (contratto §7)', () => {
     assert.deepEqual(vaiAPagina(2, 2), { pagina: 2, effetti: [] });
   });
 });
+
+describe('carosello all\'avvio', () => {
+  it('dopo la conferma della consulenza: mai in C e D, sì negli altri stati con profilo, una volta sola', async () => {
+    const { caroselloAllAvvio } = await import('./carosello.ts');
+    for (const codice of ['C', 'D']) assert.equal(caroselloAllAvvio(codice, true, false), false, codice);
+    for (const codice of ['F', 'J', 'H', 'K', 'I', 'M', 'N', 'O']) assert.equal(caroselloAllAvvio(codice, true, false), true, codice);
+    assert.equal(caroselloAllAvvio('F', true, true), false);
+    assert.equal(caroselloAllAvvio('L', false, false), false);
+  });
+});

@@ -98,6 +98,6 @@ export function StatiSviluppo({ scenario }: { scenario: ScenarioStati }) {
     case 'pannelloErrore':
       return D({ sovrapposti: <PannelloFinto motivo="orarioPassato" orari={{ tipo: 'errore' }} scelta={null} /> });
     case 'confermata':
-      return <SchermataConsulenzaConfermata onTornaAllaHome={nulla} />;
+      return <SchermataConsulenzaConfermata onContinua={nulla} />;
   }
 }

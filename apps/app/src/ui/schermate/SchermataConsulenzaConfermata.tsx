@@ -2,7 +2,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { TESTI_CONFERMA, TESTI_CONFERMATA } from '@/core/prenotazione/conferma';
 import { Icona } from '@/ui/icone';
-import { Intestazione } from '@/ui/Intestazione';
 import { Pulsante } from '@/ui/Pulsante';
 import { Pagina } from '@/ui/schermate/Pagina';
 import { TitoloAccento } from '@/ui/schermate/TitoloAccento';
@@ -10,27 +9,24 @@ import { Testo } from '@/ui/Testo';
 import { colori, margine, raggio, spazio } from '@/ui/theme';
 
 export type SchermataConsulenzaConfermataProps = {
-  /** "Torna alla home" e l'icona Indietro: portano a F rileggendo lo stato. */
-  onTornaAllaHome: () => void;
+  /** "Continua": porta allo smistamento rileggendo lo stato (carosello del primo accesso se non ancora visto, poi Oggi). */
+  onContinua: () => void;
 };
 
 /**
  * Stati · 5 · Consulenza prenotata (Figma 550:3890, stato G): compare solo dopo una conferma fatta nell'app.
- * Intestazione con la sola icona Indietro, contenuto centrato (icona Conferma 36, titolo con "confermata" in
- * serif, card "I prossimi passi:"), in fondo "Torna alla home".
+ * Contenuto centrato (icona Conferma 36, titolo con "confermata" in serif, card "I prossimi passi:"), in fondo il solo
+ * "Continua" (dal 12/12/2026 senza icona Indietro: dopo la conferma si prosegue con il carosello del primo accesso e Oggi).
  */
-export function SchermataConsulenzaConfermata({ onTornaAllaHome }: SchermataConsulenzaConfermataProps) {
+export function SchermataConsulenzaConfermata({ onContinua }: SchermataConsulenzaConfermataProps) {
   return (
     <Pagina
       piede={
         <View style={stili.comandi}>
-          <Pulsante etichetta={TESTI_CONFERMA.tornaAllaHome} onPress={onTornaAllaHome} />
+          <Pulsante etichetta={TESTI_CONFERMA.continua} onPress={onContinua} />
         </View>
       }
     >
-      <View style={stili.intestazione}>
-        <Intestazione mostraTitolo={false} onIndietro={onTornaAllaHome} />
-      </View>
       <View style={stili.contenuto}>
         <Icona misura={36} nome="Conferma" etichetta="Confermata" />
         <TitoloAccento prima={TESTI_CONFERMATA.titoloPrima} accento={TESTI_CONFERMATA.titoloAccento} dopo={TESTI_CONFERMATA.titoloDopo} allineamento="centro" />
@@ -54,10 +50,9 @@ export function SchermataConsulenzaConfermata({ onTornaAllaHome }: SchermataCons
   );
 }
 
-// Misure da Figma 550:3890: Intestazione pt 12 / px 20; Contenuto centrato pt 20 / px 20, gap 24; card px 28 / py 32,
+// Misure da Figma 550:3890: Contenuto centrato pt 20 / px 20, gap 24; card px 28 / py 32,
 // gap 16, righe gap 12 (icona 20 + Body details, gap 8); Comandi pt 12 / pb 8 / px 20, gap 8.
 const stili = StyleSheet.create({
-  intestazione: { paddingTop: spazio[12], paddingHorizontal: margine.pagina },
   contenuto: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: spazio[20], paddingHorizontal: margine.pagina, paddingBottom: spazio[24], gap: spazio[24] },
   card: { alignSelf: 'stretch', paddingVertical: spazio[32], paddingHorizontal: spazio[28], gap: spazio[16], backgroundColor: colori.sfondo.card, borderRadius: raggio.card },
   righe: { alignSelf: 'stretch', gap: spazio[12] },

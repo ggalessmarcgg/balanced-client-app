@@ -10,6 +10,15 @@ export type EventoCarosello = 'avanti' | 'salta' | 'accetto' | 'nonOra' | 'attiv
 export type EffettoCarosello = 'registraConsenso' | 'chiediPermesso' | 'fine';
 export type Transizione = { pagina: number; effetti: EffettoCarosello[] };
 
+/**
+ * Il carosello all'avvio: una volta per telefono, per chi ha un profilo, ma MAI prima della conferma della consulenza.
+ * Chi è "da confermare" (stati C e D, da qualunque canale abbia prenotato) vede prima la conferma e Stati 5; da lì
+ * "Continua" ripassa dall'avvio con lo stato nuovo e il carosello compare, poi Oggi (decisione del 12/12/2026).
+ */
+export function caroselloAllAvvio(codice: string, haProfilo: boolean, visto: boolean): boolean {
+  return haProfilo && !visto && codice !== 'C' && codice !== 'D';
+}
+
 /** "Salta" c'è solo nelle pagine 1–3 (contratto §7). */
 export function mostraSalta(pagina: number): boolean {
   return pagina < PAGINA.ai;

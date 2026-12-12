@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
+import { caroselloAllAvvio } from '@/core/primoAccesso/carosello';
 import { misura } from '@/servizi/analisi';
 import { leggiConsenso } from '@/servizi/consenso';
 import { impostaStatoCliente, segnalaErrore } from '@/servizi/monitoraggio';
@@ -48,7 +49,8 @@ export default function Avvio() {
         }
         impostaStatoCliente(esito.tipo === 'ok' ? esito.stato.codice : null);
         if (esito.tipo === 'rete' || esito.tipo === 'errore') misura('errore_chiamata', { funzione: 'avvio', codice: esito.tipo === 'rete' ? 'rete' : 'altro' });
-        setAvvio({ esito, carosello: esito.tipo === 'ok' && 'profilo' in esito.stato && !visto });
+        // Il carosello del primo accesso viene dopo la conferma della consulenza: in C e D si va prima alla schermata dello stato.
+        setAvvio({ esito, carosello: esito.tipo === 'ok' && caroselloAllAvvio(esito.stato.codice, 'profilo' in esito.stato, visto) });
       })
       .catch((errore: unknown) => {
         segnalaErrore(errore, { origine: 'avvio' });
