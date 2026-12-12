@@ -20,6 +20,7 @@ import { OggiSviluppo } from '@/ui/sviluppo/OggiSviluppo';
 import { PianoRealeSviluppo, PianoSchermataSviluppo, RicettaConsensoSviluppo, RicetteSchermataSviluppo, SostituzioneConsensoSviluppo, SostituzioneSchermataSviluppo } from '@/ui/sviluppo/PianoSchermateSviluppo';
 import { PaginaRicettaSviluppo, RicetteSalvateSviluppo } from '@/ui/sviluppo/RicetteSviluppo';
 import { PianoSviluppo } from '@/ui/sviluppo/PianoSviluppo';
+import { PrenotaSviluppo, STATI_PRENOTA, type ChiaveStatoPrenota } from '@/ui/sviluppo/PrenotaSviluppo';
 import { RaccontaSviluppo } from '@/ui/sviluppo/RaccontaSviluppo';
 import { RevisioniSviluppo } from '@/ui/sviluppo/RevisioniSviluppo';
 import { RiepilogoSviluppo } from '@/ui/sviluppo/RiepilogoSviluppo';
@@ -60,6 +61,7 @@ export const STATI_SVILUPPO = [
   ['journey-3-revisioni', 'F · Journey 3 · Revisioni prima del percorso (1043:9342)'],
   ['journey-fuori-percorso', 'F · Fase 2 · Oggi con le giornate condivise fuori dal percorso (outside_path): cerchio bianco, apribili, andamento pieno'],
   ['journey-12', 'O · Journey 12 · Situazione non riconosciuta (1076:9957)'],
+  ...STATI_PRENOTA,
   ['tutorial-7-legenda', 'Tutorial 7 · Oggi · colori delle giornate (1071:9778)'],
   ['tutorial-7-legenda-promemoria', 'F · Tutorial 7 con il promemoria in cima: la pagina scorre per far stare la legenda sotto la card'],
   ['tutorial-8-diario', 'F · Tutorial 8 · Oggi · diario prima del percorso (1073:9810)'],
@@ -307,7 +309,9 @@ function Recupero() {
 }
 
 export function SchermataSviluppo({ chiave }: { chiave: ChiaveStatoSviluppo }) {
-  switch (chiave) {
+  // Prenotazione in app (nuova journey, Fase 3): le sue schermate stanno in PrenotaSviluppo.
+  if (STATI_PRENOTA.some(([c]) => c === chiave)) return <PrenotaSviluppo chiave={chiave as ChiaveStatoPrenota} />;
+  switch (chiave as Exclude<ChiaveStatoSviluppo, ChiaveStatoPrenota>) {
     case 'login':
       return <Accesso variante={{ tipo: 'normale' }} password="" />;
     case 'login-errore':

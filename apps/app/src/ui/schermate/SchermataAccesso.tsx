@@ -1,5 +1,5 @@
 import { useRef, type ComponentRef } from 'react';
-import { StyleSheet, Text, View, type TextInput } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
 
 import { messaggioLinkInviato, MESSAGGI_ERRORE, type TipoErroreAccesso } from '@/core/accesso/errori';
 import { CampoPassword } from '@/ui/CampoPassword';
@@ -39,9 +39,11 @@ export type SchermataAccessoProps = {
   sovrapposti?: React.ReactNode;
   /** Campo email a fuoco all'avvio (pagina di sviluppo: verifica della tastiera). */
   emailAFuoco?: boolean;
+  /** "Clicca per prenotare una consulenza" (nuova journey, Fase 3): se assente resta la nota non toccabile. */
+  onPrenota?: () => void;
 };
 
-export function SchermataAccesso({ email, password, onEmail, onPassword, onAccedi, onPasswordDimenticata, onReinvia, variante, inCorso = false, sovrapposti, emailAFuoco = false }: SchermataAccessoProps) {
+export function SchermataAccesso({ email, password, onEmail, onPassword, onAccedi, onPasswordDimenticata, onReinvia, variante, inCorso = false, sovrapposti, emailAFuoco = false, onPrenota }: SchermataAccessoProps) {
   const campoPassword = useRef<ComponentRef<typeof TextInput>>(null);
   const conferma = variante.tipo === 'emailNonConfermata' || variante.tipo === 'linkInviato';
   const puoAccedere = email.trim().length > 0 && password.length > 0;
@@ -63,12 +65,24 @@ export function SchermataAccesso({ email, password, onEmail, onPassword, onAcced
         ) : (
           <View style={stili.azioni}>
             <Pulsante etichetta="Accedi" stato={inCorso === 'accesso' ? 'caricamento' : puoAccedere ? 'normale' : 'disabilitato'} onPress={onAccedi} />
-            <Testo stile="bodyDetails" colore={colori.testo.attenuato} style={stili.nota}>
-              Non hai ancora un account?{' '}
-              <Text style={testi.etichettaPiccola130} maxFontSizeMultiplier={LIMITE_INGRANDIMENTO_TESTO}>
-                Viene creato quando prenoti la tua prima consulenza.
-              </Text>
-            </Testo>
+            {onPrenota ? (
+              // Prenota · 1 (Figma 1040:8737): la nota è il link che apre la prenotazione della prima consulenza.
+              <Pressable onPress={onPrenota} hitSlop={spazio[8]} accessibilityRole="link">
+                <Testo stile="bodyDetails" colore={colori.testo.attenuato} style={stili.nota}>
+                  Non hai ancora un account?{' '}
+                  <Text style={testi.etichettaPiccola130} maxFontSizeMultiplier={LIMITE_INGRANDIMENTO_TESTO}>
+                    Clicca per prenotare una consulenza
+                  </Text>
+                </Testo>
+              </Pressable>
+            ) : (
+              <Testo stile="bodyDetails" colore={colori.testo.attenuato} style={stili.nota}>
+                Non hai ancora un account?{' '}
+                <Text style={testi.etichettaPiccola130} maxFontSizeMultiplier={LIMITE_INGRANDIMENTO_TESTO}>
+                  Viene creato quando prenoti la tua prima consulenza.
+                </Text>
+              </Testo>
+            )}
           </View>
         )
       }

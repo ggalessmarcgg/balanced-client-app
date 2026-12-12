@@ -1,5 +1,6 @@
 import * as Lucide from 'lucide-react-native';
 
+import { IconaPuntoElenco } from './svg/IconaPuntoElenco';
 import { IconaSostituisci } from './svg/IconaSostituisci';
 import { IconaWhatsApp } from './svg/IconaWhatsApp';
 import { colori, icone, trattoPerMisura, type ChiaveIcona, type IconaPerMisura, type MisuraIcona } from '@/ui/theme';
@@ -9,7 +10,7 @@ import { colori, icone, trattoPerMisura, type ChiaveIcona, type IconaPerMisura, 
  * (nome Lucide letto dalla descrizione del componente, in tokens.generated.ts).
  * Misura e spessore del tratto sono quelli di Figma; il colore viene dai token
  * (predefinito: la variabile legata al componente, di norma icona/primaria).
- * Le icone non Lucide (Sostituisci con gradiente AI, WhatsApp) sono SVG dedicati.
+ * Le icone non Lucide (Sostituisci con gradiente AI, WhatsApp, Punto elenco) sono SVG dedicati.
  */
 export type IconaProps<M extends MisuraIcona = MisuraIcona> = {
   misura: M;
@@ -35,7 +36,8 @@ export function Icona<M extends MisuraIcona>({ misura, nome, colore, tratto, eti
   if (voce.resa === 'svg') {
     if (voce.ai) return <IconaSostituisci misura={dimensione ?? misura} tratto={trattoEffettivo} etichetta={etichetta} />;
     if (voce.nome === 'WhatsApp') return <IconaWhatsApp misura={dimensione ?? misura} colore={colore} etichetta={etichetta} />;
-    // Icona non Lucide senza un SVG dedicato (es. 20/Punto elenco, Figma 1046:457): il disegno va aggiunto in ./svg.
+    if (voce.nome === 'Punto elenco') return <IconaPuntoElenco misura={dimensione ?? misura} colore={colore ?? voce.colore} tratto={trattoEffettivo} etichetta={etichetta} />;
+    // Icona non Lucide senza un SVG dedicato: il disegno va aggiunto in ./svg.
     if (__DEV__) throw new Error(`Icona SVG non disegnata: ${chiave}`);
     return null;
   }

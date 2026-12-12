@@ -8,6 +8,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { avviaAnalisi } from '@/servizi/analisi';
 import { avviaAscoltoNotifiche } from '@/servizi/aperturaNotifiche';
 import { avviaMonitoraggio, avvolgiErrorBoundary, avvolgiRadice } from '@/servizi/monitoraggio';
+import { PRENOTA_DISPONIBILE } from '@/servizi/prenota';
 import { useStatoInPrimoPiano } from '@/servizi/useStatoInPrimoPiano';
 import { SchermataErrore } from '@/ui/schermate/SchermataErrore';
 import { colori, useFontTema } from '@/ui/theme';
@@ -67,6 +68,12 @@ function RootLayout() {
         {/* Accesso (sfondo card): login con le sue varianti e recupero password. */}
         <Stack.Screen name="accesso/index" options={{ contentStyle: { backgroundColor: colori.sfondo.card } }} />
         <Stack.Screen name="accesso/recupero" options={{ contentStyle: { backgroundColor: colori.sfondo.card }, animation: 'default' }} />
+        {/* Prenotazione della prima consulenza senza account (nuova journey, Fase 3): entra da destra dal login; il gesto dal
+            bordo è spento perché "Indietro" lo governa il flusso (domanda precedente, intermezzo, pagina precedente). Finché il
+            flusso non è completo (lotto B) la rotta esiste solo in sviluppo. */}
+        <Stack.Protected guard={PRENOTA_DISPONIBILE}>
+          <Stack.Screen name="prenota" options={{ animation: 'default', gestureEnabled: false }} />
+        </Stack.Protected>
         {/* Carosello del primo accesso (step 6): una volta per telefono, prima della schermata dello stato. */}
         <Stack.Screen name="primo-accesso" options={{ contentStyle: { backgroundColor: colori.sfondo.card }, gestureEnabled: false }} />
         {/* Stati del cliente e app dell'abbonato. */}
@@ -108,6 +115,7 @@ function RootLayout() {
           <Stack.Screen name="sviluppo/titoli" />
           <Stack.Screen name="sviluppo/notifiche-prova" />
           <Stack.Screen name="sviluppo/situazione" />
+          <Stack.Screen name="sviluppo/prenota" />
         </Stack.Protected>
         <Stack.Protected guard={PAGINA_MONITORAGGIO}>
           <Stack.Screen name="sviluppo/monitoraggio" />

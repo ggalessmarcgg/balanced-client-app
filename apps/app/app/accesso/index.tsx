@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TipoErroreAccesso } from '@/core/accesso/errori';
 import { TESTI_ELIMINAZIONE } from '@/core/account/account';
 import { accedi, ATTESA_REINVIO_SECONDI, reinviaConferma } from '@/servizi/accesso';
+import { PRENOTA_DISPONIBILE, svuotaPrenota } from '@/servizi/prenota';
 import { NotificaInBasso } from '@/ui/schermate/NotificaInBasso';
 import { SchermataAccesso, type VarianteAccesso } from '@/ui/schermate/SchermataAccesso';
 import { Testo } from '@/ui/Testo';
@@ -18,6 +19,8 @@ type Fase = { tipo: 'normale' } | { tipo: 'errore'; errore: TipoErroreAccesso } 
  * Credenziali errate → messaggio terracotta; email_not_confirmed → messaggio info e "Invia di nuovo il link"
  * con attesa di 60 s tra un invio e l'altro; ?avviso=recupero mostra la notifica breve del link di recupero;
  * ?avviso=eliminazione la conferma della richiesta di eliminazione dell'account (contratto v0.1 §2.4), dopo l'uscita.
+ * "Clicca per prenotare una consulenza" (Prenota · 1, Figma 1040:8737) apre il questionario della prima prenotazione:
+ * finché il flusso non è completo esiste solo in sviluppo (PRENOTA_DISPONIBILE), altrimenti resta la nota di prima.
  */
 const DURATA_CONFERMA_ELIMINAZIONE_MS = 10_000;
 export default function RottaAccesso() {
@@ -59,6 +62,8 @@ export default function RottaAccesso() {
     const esito = await accedi(email, password);
     setInCorso(false);
     if (esito.ok) {
+      // Chi accede non riprende più un questionario lasciato a metà su questo telefono: token e risposte si cancellano.
+      await svuotaPrenota();
       router.replace('/');
       return;
     }
@@ -100,6 +105,7 @@ export default function RottaAccesso() {
       onReinvia={onReinvia}
       variante={variante}
       inCorso={inCorso}
+      onPrenota={PRENOTA_DISPONIBILE ? () => router.push('/prenota') : undefined}
       sovrapposti={
         <>
           {notifica === 'recupero' && <NotificaInBasso tipo="conferma" testo="Ti abbiamo inviato il link per scegliere una nuova password." onScomparsa={() => setNotifica(null)} />}
@@ -119,6 +125,11 @@ function LinkSviluppo() {
       <Link href="/sviluppo/stati" accessibilityRole="link">
         <Testo stile="caption" colore={colori.testo.terziario}>
           sviluppo · stati
+        </Testo>
+      </Link>
+      <Link href="/sviluppo/prenota" accessibilityRole="link">
+        <Testo stile="caption" colore={colori.testo.terziario}>
+          prenota
         </Testo>
       </Link>
       <Link href="/sviluppo/componenti" accessibilityRole="link">
