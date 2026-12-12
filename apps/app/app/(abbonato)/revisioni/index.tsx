@@ -5,6 +5,7 @@ import { iniziali } from '@/core/diario/commento';
 import { haAppCompleta, primaDelPercorso, type Profilo } from '@/core/stato/stato';
 import { useNotificheNuove } from '@/servizi/notifiche';
 import { statoCorrente } from '@/servizi/statoCliente';
+import { useSenzaRete } from '@/servizi/connessione';
 import { useRevisioni } from '@/servizi/useRevisioni';
 import { SchermataRevisioni } from '@/ui/schermate/SchermataRevisioni';
 import { SchermataCaricamento, SchermataErroreCaricamento, SchermataSenzaConnessione } from '@/ui/schermate/SchermateTrasversali';
@@ -27,6 +28,7 @@ function RevisioniPrimaDelPercorso({ profilo }: { profilo: Profilo }) {
   const onMenu = useCallback(() => router.push('/menu'), [router]);
   const onNotifiche = useCallback(() => router.push('/notifiche'), [router]);
   const notificheNuove = useNotificheNuove();
+  const senzaRete = useSenzaRete();
   const n = profilo.nutrizionista;
   return (
     <SchermataRevisioni
@@ -38,6 +40,7 @@ function RevisioniPrimaDelPercorso({ profilo }: { profilo: Profilo }) {
       onMenu={onMenu}
       onNotifiche={onNotifiche}
       notificheNuove={notificheNuove}
+      senzaRete={senzaRete}
       primaDelPercorso={{ nutrizionista: n ? { foto: n.foto, iniziali: iniziali(n.nome) } : null }}
     />
   );
@@ -49,6 +52,7 @@ const STRUTTURA = { barraSuperiore: 'completa', barraNavigazione: 'revisioni' } 
 function Revisioni({ profilo }: { profilo: Profilo }) {
   const router = useRouter();
   const revisioni = useRevisioni(profilo.clientId, profilo.nutrizionista);
+  const senzaRete = useSenzaRete();
   const onApri = useCallback((id: string) => router.push({ pathname: '/revisione/[id]', params: { id } }), [router]);
   const onMenu = useCallback(() => router.push('/menu'), [router]);
   const onNotifiche = useCallback(() => router.push('/notifiche'), [router]);
@@ -58,5 +62,5 @@ function Revisioni({ profilo }: { profilo: Profilo }) {
   if (revisioni.fase.tipo === 'errore') return <SchermataErroreCaricamento onRiprova={revisioni.carica} titolo="Revisioni" descrizione="Non riusciamo a caricare le tue revisioni. Riprova tra poco." {...STRUTTURA} notificheNuove={notificheNuove} />;
   if (revisioni.fase.tipo === 'caricamento') return <SchermataCaricamento {...STRUTTURA} notificheNuove={notificheNuove} />;
 
-  return <SchermataRevisioni attive={revisioni.attive} nuove={revisioni.nuove} passate={revisioni.passate} nuovaPresente={revisioni.nuovaPresente} onApri={onApri} onMenu={onMenu} onNotifiche={onNotifiche} notificheNuove={notificheNuove} />;
+  return <SchermataRevisioni attive={revisioni.attive} nuove={revisioni.nuove} passate={revisioni.passate} nuovaPresente={revisioni.nuovaPresente} onApri={onApri} onMenu={onMenu} onNotifiche={onNotifiche} notificheNuove={notificheNuove} senzaRete={senzaRete} />;
 }

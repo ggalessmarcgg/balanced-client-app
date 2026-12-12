@@ -14,6 +14,7 @@ import { aggiornaPiano } from '@/servizi/piano';
 import { aggiornaStatoRevisioni } from '@/servizi/revisioni';
 import { useStatoCliente } from '@/servizi/statoCliente';
 import { useTutorialOggi } from '@/servizi/tutorialOggi';
+import { useSenzaRete } from '@/servizi/connessione';
 import { useDiario } from '@/servizi/useDiario';
 import { usePannelloGiornata } from '@/servizi/usePannelloGiornata';
 import { SchermataOggi } from '@/ui/schermate/SchermataOggi';
@@ -39,6 +40,7 @@ function Oggi({ profilo, primaDelPercorso: prima, consulenza }: { profilo: Profi
   // `apri` cambia a ogni apertura da una notifica (step 6): la stessa giornata si riapre anche se era già stata aperta.
   const { giornata: giornataRichiesta, apri } = useLocalSearchParams<{ giornata?: string; apri?: string }>();
   const diario = useDiario(profilo.clientId, profilo.nutrizionista);
+  const senzaRete = useSenzaRete();
   const pannello = usePannelloGiornata(profilo.clientId, profilo.nutrizionista, diario.mostraNotifica);
   // Pallino "Nuova revisione" sulla barra: una lettura leggera dello stato delle revisioni all'avvio dell'app
   // dell'abbonato, a ogni ritorno in primo piano (e dopo la condivisione di un diario, in useDiario); nessun testo.
@@ -121,6 +123,7 @@ function Oggi({ profilo, primaDelPercorso: prima, consulenza }: { profilo: Profi
       onCondividi={diario.condividi}
       revisioneNuova={revisioneNuova}
       notificheNuove={notificheNuove}
+      senzaRete={senzaRete}
       onNotifiche={onNotifiche}
       onMenu={onMenu}
       onApriStorico={onApriStorico}

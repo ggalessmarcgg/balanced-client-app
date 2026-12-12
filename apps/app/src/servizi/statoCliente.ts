@@ -8,6 +8,7 @@ import type { DatiAccount } from '@/core/account/account';
 import { datiDaRiga, SELEZIONE_STATO, TABELLA_STATO, type RigaStato } from '@/core/stato/letture';
 import { calcolaStato, type Appuntamento, type CodiceStato, type StatoCliente } from '@/core/stato/stato';
 import { accessoForzato, type SituazioneForzata } from '@/core/stato/sviluppo';
+import { segnaConnessione } from '@/servizi/connessione';
 import { leggi, rimuovi, scrivi } from '@/servizi/archivio';
 import { supabase } from '@/servizi/supabase';
 
@@ -141,6 +142,7 @@ async function leggiDalServer(): Promise<EsitoStato> {
     const tipo = classificaErrore(error);
     const rete = tipo === 'rete' || error.code === '' || /network|fetch/i.test(error.message);
     if (rete) {
+      segnaConnessione(true);
       // Senza rete: l'ultimo stato ricevuto, così com'è (nessun ricalcolo con l'ora corrente).
       const salvata = await cacheDi(userId);
       if (salvata !== undefined) {
@@ -154,6 +156,7 @@ async function leggiDalServer(): Promise<EsitoStato> {
     return { tipo: 'errore', messaggio: error.message };
   }
 
+  segnaConnessione(false);
   const letto = statoDi(data);
   if (partenza !== generazione) return { tipo: 'ok', stato: letto, daCache: false };
   const cache: Cache = { userId, riga: data, letto: new Date().toISOString() };

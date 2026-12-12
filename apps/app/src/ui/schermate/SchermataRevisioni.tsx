@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { CardRevisione as DatiCard } from '@/core/revisioni/stato';
 import type { NuovaPerSchermata, PassataPerSchermata } from '@/servizi/useRevisioni';
+import { AvvisoConnessione } from '@/ui/AvvisoConnessione';
 import { BarraSuperiore } from '@/ui/BarraSuperiore';
 import type { VoceNavigazione } from '@/ui/BarraNavigazione';
 import { CardPrimaDelPercorso, type CardPrimaDelPercorsoProps } from '@/ui/revisioni/CardPrimaDelPercorso';
@@ -24,6 +25,8 @@ export type SchermataRevisioniProps = {
   onMenu?: () => void;
   /** Pallino rosso sulla campanella (notifiche non ancora viste). */
   notificheNuove?: boolean;
+  /** Senza rete: Avviso connessione in cima, sopra i dati salvati (Trasversali, Figma 563:4517). */
+  senzaRete?: boolean;
   sovrapposti?: ReactNode;
   /**
    * Prima del percorso (Journey · 3, Figma 1043:9342): una sola card "Le revisioni partono con il percorso" al posto
@@ -37,7 +40,7 @@ export type SchermataRevisioniProps = {
  * margini 20, gap 24), poi il contenitore con spazio 12: card attive (avanzamento, In elaborazione, Nuove) ed elenco
  * delle revisioni passate. Barra di navigazione con Revisioni attiva.
  */
-export function SchermataRevisioni({ attive, nuove, passate, nuovaPresente, onApri, onNavigazione, onNotifiche, onMenu, notificheNuove = false, sovrapposti, primaDelPercorso = null }: SchermataRevisioniProps) {
+export function SchermataRevisioni({ attive, nuove, passate, nuovaPresente, onApri, onNavigazione, onNotifiche, onMenu, notificheNuove = false, senzaRete = false, sovrapposti, primaDelPercorso = null }: SchermataRevisioniProps) {
   return (
     <Pagina
       sovrapposti={
@@ -49,6 +52,7 @@ export function SchermataRevisioni({ attive, nuove, passate, nuovaPresente, onAp
     >
       <BarraSuperiore notifiche={notificheNuove ? 'conNuove' : 'campanella'} onNotifiche={onNotifiche} onAzione={onMenu} />
       <View style={stili.contenuto}>
+        {senzaRete && <AvvisoConnessione posizione="nelContenuto" />}
         <Testo stile="accentoSerif" accessibilityRole="header">
           Revisioni
         </Testo>

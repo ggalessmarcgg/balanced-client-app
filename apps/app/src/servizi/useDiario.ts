@@ -10,6 +10,7 @@ import { applicaLettureInAttesa } from '@/core/diario/commento';
 import { dataOggiRoma } from '@/core/diario/data';
 import type { RigaSettimana } from '@/core/diario/letture';
 import { BLOCCHI, bloccoSuccessivo, type Blocco, type Diario } from '@/core/diario/modello';
+import { segnaConnessione } from '@/servizi/connessione';
 import { condividiOggi } from '@/servizi/condivisione';
 import { bozzePrecedentiInAttesa, leggiDiarioOggi, precaricaAutori, type EsitoScrittura } from '@/servizi/diario';
 import { giornateInAttesa, riprovaLetture, salvaBozzaInAttesa, salvaGiornateInAttesa } from '@/servizi/giornate';
@@ -146,6 +147,9 @@ export function useDiario(clientId: string, nutrizionista: NutrizionistaCliente 
       }
       const esito = await leggiDiarioOggi(clientId);
       if (!attivo || !montato.current) return;
+      // Avviso connessione in cima alle schermate: dati dalla copia salvata oppure lettura riuscita.
+      if (esito.tipo === 'ok') segnaConnessione(esito.daCache);
+      else if (esito.tipo === 'rete') segnaConnessione(true);
       switch (esito.tipo) {
         case 'ok': {
           const m = memoriaDiario();

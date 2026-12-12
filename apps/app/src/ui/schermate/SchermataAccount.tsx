@@ -5,6 +5,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { TESTI_ACCOUNT, TESTI_NOTIFICHE_ACCOUNT, type Abbonamento, type Promemoria } from '@/core/account/account';
 import { SUPPORTO } from '@/core/accesso/costanti';
 import { TESTI_CONSENSO } from '@/core/consenso/consenso';
+import { AvvisoConnessione } from '@/ui/AvvisoConnessione';
 import { BarraSuperiore } from '@/ui/BarraSuperiore';
 import { CardNutrizionista } from '@/ui/CardNutrizionista';
 import { Intestazione } from '@/ui/Intestazione';
@@ -40,6 +41,8 @@ export type SchermataAccountProps = {
   versione: string;
   /** Pallino sulla campanella (notifiche non ancora viste). */
   notificheNuove?: boolean;
+  /** Senza rete: Avviso connessione in cima, sopra i dati salvati (Trasversali, Figma 563:4517). */
+  senzaRete?: boolean;
   /** Pallino sulla voce Revisioni della barra. */
   revisioneNuova?: boolean;
   /**
@@ -75,7 +78,7 @@ const INIZIALI = 64;
 const ALTEZZA_STATISTICA = 80;
 
 export function SchermataAccount(props: SchermataAccountProps) {
-  const { conBarra = true, revisioneNuova = false, notificheNuove = false, sovrapposti } = props;
+  const { conBarra = true, revisioneNuova = false, notificheNuove = false, senzaRete = false, sovrapposti } = props;
   return (
     <Pagina
       sovrapposti={
@@ -94,6 +97,7 @@ export function SchermataAccount(props: SchermataAccountProps) {
         </View>
       )}
       <View style={[stili.contenuto, conBarra && stili.sopraLaBarra]}>
+        {senzaRete && <AvvisoConnessione posizione="nelContenuto" />}
         {conBarra ? (
           <Testo stile="accentoSerif" accessibilityRole="header">
             {TESTI_ACCOUNT.titolo}

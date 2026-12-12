@@ -6,6 +6,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import type { RigaAutore } from '@/core/diario/letture';
 import { autoreRevisione, type AutoreRevisione } from '@/core/revisioni/autore';
 import { sezioneRevisioni, type CardRevisione, type RevisionePassata } from '@/core/revisioni/stato';
+import { segnaConnessione } from '@/servizi/connessione';
 import { leggiAutore } from '@/servizi/diario';
 import { fotoInCache } from '@/servizi/foto';
 import { useMemoriaRevisioni } from '@/servizi/memoriaRevisioni';
@@ -44,6 +45,8 @@ export function useRevisioni(clientId: string, nutrizionista: NutrizionistaClien
   const carica = useCallback(() => {
     let attivo = true;
     caricaRevisioni(clientId, nutrizionistaRef.current?.foto ?? null).then((esito) => {
+      if (esito.tipo === 'ok') segnaConnessione(esito.daCache);
+      else if (esito.tipo === 'rete') segnaConnessione(true);
       if (!attivo || !montato.current) return;
       switch (esito.tipo) {
         case 'ok':

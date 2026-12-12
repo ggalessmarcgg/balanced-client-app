@@ -6,6 +6,7 @@ import { ABBONAMENTO_NON_ATTIVO, cambiaPromemoria, inizialiNome, revisioniRicevu
 import { eAbbonato, haAppCompleta, leggeContenutiDelPercorso, type Profilo } from '@/core/stato/stato';
 import { esci } from '@/servizi/accesso';
 import { apriPaginaWeb, leggiAbbonamento, scriviPromemoria } from '@/servizi/account';
+import { useSenzaRete } from '@/servizi/connessione';
 import { richiediEliminazione } from '@/servizi/eliminazioneAccount';
 import { useMemoriaRevisioni, useNuovaRevisione } from '@/servizi/memoriaRevisioni';
 import { useNotificheNuove } from '@/servizi/notifiche';
@@ -49,6 +50,7 @@ function Account({ profilo, abbonato, appCompleta, conRevisioni }: { profilo: Pr
   const { onEsci, onNutrizionista, onNotifiche, onEmailSupporto, onTelefonoSupporto, sovrapposti } = useAzioniStato({ sopraLaBarra: conBarra });
   const revisioneNuova = useNuovaRevisione();
   const notificheNuove = useNotificheNuove();
+  const senzaRete = useSenzaRete();
   const revisioni = useMemoriaRevisioni();
   const [promemoria, setPromemoria] = useState<Promemoria>(profilo.account.promemoria);
   const [abbonamento, setAbbonamento] = useState<FaseAbbonamento>(abbonato ? { tipo: 'caricamento' } : { tipo: 'pronto', abbonamento: ABBONAMENTO_NON_ATTIVO });
@@ -124,6 +126,7 @@ function Account({ profilo, abbonato, appCompleta, conRevisioni }: { profilo: Pr
       nutrizionista={profilo.nutrizionista}
       promemoria={promemoria}
       abbonamento={abbonamento}
+      senzaRete={senzaRete}
       versione={Constants.expoConfig?.version ?? '0.0.0'}
       notificheNuove={notificheNuove}
       revisioneNuova={revisioneNuova}

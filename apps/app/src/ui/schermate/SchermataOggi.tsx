@@ -8,6 +8,7 @@ import { BLOCCHI, haContenuto, TITOLI_BLOCCHI, type Blocco, type Diario, type Pa
 import type { GiornoSettimana } from '@/core/diario/settimana';
 import { TESTO_TUTORIAL_DIARIO, type TutorialOggi } from '@/core/diario/tutorialOggi';
 import type { StatoPannello } from '@/servizi/usePannelloGiornata';
+import { AvvisoConnessione } from '@/ui/AvvisoConnessione';
 import { BarraSuperiore } from '@/ui/BarraSuperiore';
 import type { VoceNavigazione } from '@/ui/BarraNavigazione';
 import { BloccoCommento, BloccoPasti, BloccoSport, BloccoValori } from '@/ui/diario/Blocchi';
@@ -73,6 +74,8 @@ export type SchermataOggiProps = {
   onMenu?: () => void;
   /** Pallino rosso sulla campanella (notifiche non ancora viste). */
   notificheNuove?: boolean;
+  /** Senza rete: Avviso connessione in cima, sopra i dati salvati (Trasversali, Figma 563:4517). */
+  senzaRete?: boolean;
   /** Pasto aperto all'avvio (pagina di sviluppo). */
   pastoApertoIniziale?: Pasto | null;
   /** Nota del Commento a fuoco all'avvio (pagina di sviluppo: verifica della tastiera). */
@@ -121,6 +124,7 @@ export function SchermataOggi({
   onApriStorico,
   onNotifiche,
   onMenu,
+  senzaRete = false,
   notificheNuove = false,
   pastoApertoIniziale = null,
   commentoAFuoco = false,
@@ -226,6 +230,7 @@ export function SchermataOggi({
     >
       <BarraSuperiore notifiche={notificheNuove ? 'conNuove' : 'campanella'} onNotifiche={onNotifiche} onAzione={onMenu} />
       <View style={stili.contenuto}>
+        {senzaRete && <AvvisoConnessione posizione="nelContenuto" />}
         {promemoria && <PromemoriaConsulenza {...promemoria} />}
         {condiviso ? (
           <CardDiario>
