@@ -806,7 +806,7 @@ function PaginaDataOra({ fase, azioni }: { fase: Extract<FasePrenota, { tipo: 'd
     >
       <View style={stili.gruppoTitolo}>
         <Titolo titolo={TESTI_DATA_ORA.titolo} />
-        <Testo stile="body">
+        <Testo stile="body" style={stili.sottotitoloDataOra}>
           {TESTI_DATA_ORA.sottotitolo.prima}
           <Text style={testi.citazione} maxFontSizeMultiplier={LIMITE_INGRANDIMENTO_TESTO}>
             {TESTI_DATA_ORA.sottotitolo.corsivo}
@@ -818,7 +818,7 @@ function PaginaDataOra({ fase, azioni }: { fase: Extract<FasePrenota, { tipo: 'd
           {TESTI_DATA_ORA.dettagli}
         </Testo>
         {TESTI_DATA_ORA.righe.map((riga) => (
-          <View key={riga.testo} style={stili.rigaIcona}>
+          <View key={riga.testo} style={[stili.rigaIcona, stili.rigaDettaglio]}>
             <Icona misura={20} nome={riga.icona} />
             <Testo stile="body" style={stili.cresce}>
               {riga.testo}
@@ -893,5 +893,11 @@ const stili = StyleSheet.create({
   cardReinvio: { padding: spazio[24], gap: spazio[16] },
   // Data e ora
   gruppoTitolo: { alignSelf: 'stretch', gap: spazio[8] },
+  // In Figma (1047:9906) la seconda riga del sottotitolo è tutta in corsivo e prende la sua interlinea (20,8): il
+  // paragrafo è alto 43. Qui ogni riga prende l'interlinea del Body (22,4): il margine negativo toglie la differenza,
+  // così la card e ciò che segue stanno dove li mette il disegno.
+  sottotitoloDataOra: { marginBottom: Math.round(testi.body.lineHeight + testi.citazione.lineHeight) - 2 * testi.body.lineHeight },
+  // Righe della card alte 22 come in Figma (1047:9908): il Body ha interlinea 22,4, che il disegno arrotonda.
+  rigaDettaglio: { marginBottom: Math.round(testi.body.lineHeight) - testi.body.lineHeight },
   dettagli: { gap: spazio[12] },
 });
