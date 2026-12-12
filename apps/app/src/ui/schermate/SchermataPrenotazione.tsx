@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { TESTI_CONFERMA } from '@/core/prenotazione/conferma';
@@ -7,7 +7,9 @@ import { inizialiNome } from '@/core/account/account';
 import { BarraSuperiore } from '@/ui/BarraSuperiore';
 import { CardAccount } from '@/ui/CardAccount';
 import { CardConsulenza, CardProfiloNutrizionista, CardTuoiDati } from '@/ui/prenotazione/CardPrenotazione';
+import type { NotificaBreveProps } from '@/ui/NotificaBreve';
 import { Pulsante } from '@/ui/Pulsante';
+import { NotificaInBasso } from '@/ui/schermate/NotificaInBasso';
 import { Pagina } from '@/ui/schermate/Pagina';
 import { TitoloAccento } from '@/ui/schermate/TitoloAccento';
 import { margine, spazio } from '@/ui/theme';
@@ -27,8 +29,10 @@ export type SchermataPrenotazioneProps = {
   onMenu?: () => void;
   /** Card "Il tuo account" in fondo (Figma 840:8607, 840:8635): apre l'Account senza barra. */
   onAccount?: () => void;
-  /** Pannello di scelta e Notifica breve. */
+  /** Pannello di scelta e Notifica breve dei contatti copiati. */
   sovrapposti?: ReactNode;
+  /** Conferma non riuscita (Stati · 1.1, 1119:10455): Notifica breve con "Riprova" sopra la zona dei pulsanti, che resta libera. */
+  notifica?: (NotificaBreveProps & { chiave: number }) | null;
 };
 
 /**
@@ -37,12 +41,18 @@ export type SchermataPrenotazioneProps = {
  * "La tua Nutrizionista" e "La tua consulenza" (barrata in D); in fondo "Conferma la consulenza" + "Modifica" (C)
  * oppure "Scegli un nuovo orario" (D).
  */
-export function SchermataPrenotazione({ variante, profilo, slot, confermando = false, onConferma, onModifica, onScegliNuovo, onMenu, onAccount, sovrapposti }: SchermataPrenotazioneProps) {
+export function SchermataPrenotazione({ variante, profilo, slot, confermando = false, onConferma, onModifica, onScegliNuovo, onMenu, onAccount, sovrapposti, notifica = null }: SchermataPrenotazioneProps) {
+  const [altezzaComandi, setAltezzaComandi] = useState(0);
   return (
     <Pagina
-      sovrapposti={sovrapposti}
+      sovrapposti={
+        <>
+          {sovrapposti}
+          {notifica && altezzaComandi > 0 ? <NotificaInBasso key={notifica.chiave} sopraIlPiede={altezzaComandi} tipo={notifica.tipo} testo={notifica.testo} onRiprova={notifica.onRiprova} onScomparsa={notifica.onScomparsa} durataMs={notifica.durataMs} /> : null}
+        </>
+      }
       piede={
-        <View style={stili.comandi}>
+        <View style={stili.comandi} onLayout={(e) => setAltezzaComandi(e.nativeEvent.layout.height)}>
           {variante === 'daConfermare' ? (
             <>
               <Pulsante etichetta={TESTI_CONFERMA.conferma} stato={confermando ? 'caricamento' : 'normale'} onPress={onConferma} />

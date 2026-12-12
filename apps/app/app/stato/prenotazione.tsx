@@ -5,7 +5,6 @@ import { statoCorrente } from '@/servizi/statoCliente';
 import { useAzioniStato } from '@/servizi/useAzioniStato';
 import { usePrenotazione, type StatoPrenotazione } from '@/servizi/usePrenotazione';
 import { PannelloSceltaOrario } from '@/ui/prenotazione/PannelloSceltaOrario';
-import { NotificaInBasso } from '@/ui/schermate/NotificaInBasso';
 import { SchermataPrenotazione } from '@/ui/schermate/SchermataPrenotazione';
 
 /**
@@ -54,9 +53,9 @@ function Prenotazione({ stato }: { stato: StatoPrenotazione }) {
             onTelefonoSupporto={onTelefonoSupporto}
           />
           {sovrapposti}
-          {p.avviso ? <NotificaInBasso key={p.avviso.chiave} tipo="errore" testo={p.avviso.testo} onScomparsa={p.nascondiAvviso} onRiprova={p.onConferma} /> : null}
         </>
       }
+      notifica={p.avviso ? { chiave: p.avviso.chiave, tipo: 'errore', testo: p.avviso.testo, onScomparsa: p.nascondiAvviso, onRiprova: p.onConferma } : null}
     />
   );
 }

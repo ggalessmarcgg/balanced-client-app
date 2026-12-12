@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import type { Profilo } from '@/core/stato/stato';
 import type { Prenotazione } from '@/servizi/usePrenotazione';
 import { PannelloSceltaOrario } from '@/ui/prenotazione/PannelloSceltaOrario';
-import { NotificaInBasso } from '@/ui/schermate/NotificaInBasso';
 import { SchermataPrenotazione } from '@/ui/schermate/SchermataPrenotazione';
 import { SchermataConsulenzaAnnullata } from '@/ui/schermate/SchermateStato';
 
@@ -44,11 +43,10 @@ export function FlussoRiprenotazione({ profilo, prenotazione: p, onEsci, onAccou
         onTelefonoSupporto={onTelefonoSupporto}
       />
       {sovrapposti}
-      {p.avviso ? <NotificaInBasso key={p.avviso.chiave} tipo="errore" testo={p.avviso.testo} onScomparsa={p.nascondiAvviso} onRiprova={p.onConferma} /> : null}
     </>
   );
   if (p.slot) {
-    return <SchermataPrenotazione variante="daConfermare" profilo={profilo} slot={p.slot} confermando={p.confermando} onConferma={p.onConferma} onModifica={p.onModifica} onMenu={onMenu} onAccount={onAccount} sovrapposti={sopra} />;
+    return <SchermataPrenotazione variante="daConfermare" profilo={profilo} slot={p.slot} confermando={p.confermando} onConferma={p.onConferma} onModifica={p.onModifica} onMenu={onMenu} onAccount={onAccount} sovrapposti={sopra} notifica={p.avviso ? { chiave: p.avviso.chiave, tipo: 'errore', testo: p.avviso.testo, onScomparsa: p.nascondiAvviso, onRiprova: p.onConferma } : null} />;
   }
   return (
     <SchermataConsulenzaAnnullata

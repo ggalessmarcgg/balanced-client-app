@@ -4,7 +4,6 @@ import { TESTI_CONFERMA, type MotivoPannello } from '@/core/prenotazione/conferm
 import { alternaScelta, type OrarioDisponibile, type StatoOrari } from '@/core/prenotazione/orari';
 import type { Profilo } from '@/core/stato/stato';
 import { PannelloSceltaOrario } from '@/ui/prenotazione/PannelloSceltaOrario';
-import { NotificaInBasso } from '@/ui/schermate/NotificaInBasso';
 import { SchermataConsulenzaConfermata } from '@/ui/schermate/SchermataConsulenzaConfermata';
 import { SchermataPrenotazione } from '@/ui/schermate/SchermataPrenotazione';
 
@@ -76,7 +75,7 @@ export function StatiSviluppo({ scenario }: { scenario: ScenarioStati }) {
     case 'daConfermareCaricamento':
       return C({ confermando: true });
     case 'daConfermareErrore':
-      return C({ sovrapposti: <NotificaInBasso tipo="errore" testo={TESTI_CONFERMA.errore} onRiprova={nulla} /> });
+      return C({ notifica: { chiave: 1, tipo: 'errore', testo: TESTI_CONFERMA.errore, onRiprova: nulla } });
     case 'orarioPassato':
       return D();
     case 'orarioAssente':
