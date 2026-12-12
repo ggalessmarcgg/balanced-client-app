@@ -6,11 +6,11 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { TESTI_CONFERMA, type MotivoPannello } from '@/core/prenotazione/conferma';
+import { TESTI_CONFERMA, type EsitoConferma, type MotivoPannello } from '@/core/prenotazione/conferma';
 import type { OrarioDisponibile, StatoOrari } from '@/core/prenotazione/orari';
 import { apriPannello, chiudiPannello, confermaOrario, dopoEsitoConferma, esitoRiapreIlPannello, orarioDaConfermare, orariLetti, scegliOrario, slotMostrato, STATO_PANNELLO_INIZIALE, varianteSchermata, type SlotMostrato } from '@/core/prenotazione/pannello';
-import type { StatoCliente } from '@/core/stato/stato';
-import { confermaConsulenza, inviaEmailConferma, leggiOrari } from '@/servizi/prenotazione';
+import type { Appuntamento, StatoCliente } from '@/core/stato/stato';
+import { confermaConsulenza, inviaEmailConferma, leggiOrari, type EsitoOrari } from '@/servizi/prenotazione';
 import { impostaStatoConfermato } from '@/servizi/statoCliente';
 
 export type StatoPrenotazione = Extract<StatoCliente, { codice: 'C' | 'D' }>;
@@ -39,7 +39,35 @@ export type Prenotazione = {
   nascondiAvviso: () => void;
 };
 
-export function usePrenotazione(statoCliente: StatoPrenotazione): Prenotazione {
+/**
+ * Ciò che l'hook chiama fuori da sé. Le rotte vere usano `SERVIZI_PRENOTAZIONE`; la rotta di sviluppo del percorso
+ * finto della prenotazione in app ne passa di finti (nessuna lettura, nessuna conferma reale), come il flusso finto
+ * dell'eliminazione dell'account.
+ */
+type Router = ReturnType<typeof useRouter>;
+
+export type ServiziPrenotazione = {
+  leggiOrari: (nutritionistId: string) => Promise<EsitoOrari>;
+  confermaConsulenza: (clientId: string, scelta: OrarioDisponibile | null) => Promise<EsitoConferma>;
+  /** Consulenza confermata: schermata G (in memoria), email in sottofondo, navigazione. */
+  dopoConferma: (appuntamento: Appuntamento, router: Router) => void;
+  /** Lo stato sul server è cambiato (già confermata, stato non valido): si rilegge dall'avvio. */
+  statoCambiato: (router: Router) => void;
+};
+
+export const SERVIZI_PRENOTAZIONE: ServiziPrenotazione = {
+  leggiOrari,
+  confermaConsulenza,
+  dopoConferma: (appuntamento, router) => {
+    // Schermata G, poi le due email della web app in sottofondo (una sola volta per appuntamento).
+    impostaStatoConfermato(appuntamento);
+    inviaEmailConferma(appuntamento.id);
+    router.replace('/stato/consulenza-confermata');
+  },
+  statoCambiato: (router) => router.replace('/'),
+};
+
+export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: ServiziPrenotazione = SERVIZI_PRENOTAZIONE): Prenotazione {
   const router = useRouter();
   const clientId = statoCliente.profilo.clientId;
   const nutritionistId = statoCliente.profilo.nutrizionista?.id ?? null;
@@ -64,7 +92,7 @@ export function usePrenotazione(statoCliente: StatoPrenotazione): Prenotazione {
     let attivo = true;
     // Lo stato "caricamento" lo imposta chi fa partire la lettura (apertura, Riprova, esito della conferma).
     // Senza nutrizionista assegnata non ci sono orari da leggere: variante "Nessun orario" con il supporto.
-    const lettura = nutritionistId ? leggiOrari(nutritionistId) : Promise.resolve({ tipo: 'ok' as const, orari: [] });
+    const lettura = nutritionistId ? servizi.leggiOrari(nutritionistId) : Promise.resolve({ tipo: 'ok' as const, orari: [] });
     lettura.then((esito) => {
       if (!attivo) return;
       if (esito.tipo === 'ok') {
@@ -75,7 +103,7 @@ export function usePrenotazione(statoCliente: StatoPrenotazione): Prenotazione {
     return () => {
       attivo = false;
     };
-  }, [aperto, nutritionistId, letturaOrari]);
+  }, [aperto, nutritionistId, letturaOrari, servizi]);
 
   const rileggiOrari = useCallback(() => {
     setOrari({ tipo: 'caricamento' });
@@ -102,20 +130,17 @@ export function usePrenotazione(statoCliente: StatoPrenotazione): Prenotazione {
   const onConferma = useCallback(async () => {
     if (confermando) return;
     setConfermando(true);
-    const esito = await confermaConsulenza(clientId, orarioDaConfermare(stato));
+    const esito = await servizi.confermaConsulenza(clientId, orarioDaConfermare(stato));
     if (!montato.current) return;
     setConfermando(false);
     switch (esito.tipo) {
       case 'confermata':
-        // Schermata G, poi le due email della web app in sottofondo (una sola volta per appuntamento).
-        impostaStatoConfermato(esito.appuntamento);
-        inviaEmailConferma(esito.appuntamento.id);
-        router.replace('/stato/consulenza-confermata');
+        servizi.dopoConferma(esito.appuntamento, router);
         return;
       case 'giaConfermata':
       case 'statoNonValido':
         // Lo stato sul server è cambiato: si rilegge all'avvio e si va alla home dello stato nuovo.
-        router.replace('/');
+        servizi.statoCambiato(router);
         return;
       case 'errore':
         if (__DEV__) console.warn('[prenotazione] conferma non riuscita', esito.codice);
@@ -130,7 +155,7 @@ export function usePrenotazione(statoCliente: StatoPrenotazione): Prenotazione {
         }
         return;
     }
-  }, [clientId, confermando, router, rileggiOrari, stato]);
+  }, [clientId, confermando, router, rileggiOrari, stato, servizi]);
 
   const slotLead = statoCliente.slot ? { data: statoCliente.slot.data, ora: statoCliente.slot.ora } : null;
   return {

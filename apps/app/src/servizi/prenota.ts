@@ -6,17 +6,23 @@
 // - Archivio: token del lead e copia delle risposte nel portachiavi, sotto un'unica chiave (`balanced.prenota`; con il
 //   client finto `balanced.prenota.finto`, così un token finto non arriva mai al server). Sono risposte sulla salute:
 //   mai nei parametri di rotta, in Sentry o in PostHog. Si cancellano su "Ricomincia", sugli errori di ciclo di vita
-//   alla ripresa, dopo 30 giorni e a un accesso riuscito dal login (`svuotaPrenota`).
+//   alla ripresa, dopo 30 giorni, a un accesso riuscito dal login (`svuotaPrenota`) e alla creazione dell'account.
+// - Account e rientro (lotto B): client-signup-v3 con la chiave publishable nella sola intestazione `apikey`; email e
+//   password restano solo nella memoria del flusso per il rientro automatico al ritorno in primo piano (accesso e reinvio
+//   veri in src/servizi/accesso.ts, finti con il client finto). Entrati: con il client vero si passa dallo smistamento
+//   (`/`), con il finto dalla rotta di sviluppo `/sviluppo/prenota-seguito` (schermate e hook veri, servizi finti).
 // - "Serve aiuto?" e "Scrivici su WhatsApp" aprono WhatsApp fuori dall'app con il link del funnel: eccezione voluta
 //   alla regola "i contatti del supporto si copiano" (decisione del 12/12/2026).
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Linking } from 'react-native';
 
 import { creaClientPrenota, type ClientPrenota } from '@/core/prenota/client';
-import { creaClientFinto, type ScenarioFinto } from '@/core/prenota/clientFinto';
+import { creaAccessoFinto, creaClientFinto, type ScenarioFinto } from '@/core/prenota/clientFinto';
 import { creaFlussoPrenota, type ArchivioPrenota, type FlussoPrenota, type StatoPrenota } from '@/core/prenota/flusso';
 import { CHIAVE_PRENOTA, serializzaCopia, type CopiaPrenota } from '@/core/prenota/ripresa';
 import { URL_WHATSAPP } from '@/core/prenota/testi';
+import type { OrarioDisponibile } from '@/core/prenotazione/orari';
+import { accedi, reinviaConferma } from '@/servizi/accesso';
 import { leggi, rimuovi, scrivi } from '@/servizi/archivio';
 import { segnalaErrore } from '@/servizi/monitoraggio';
 
@@ -58,13 +64,15 @@ function creaFlusso(): FlussoPrenota {
     if (__DEV__) console.log(`prenota · ${punto}: ${codice}`);
     else segnalaErrore(new Error(`prenota_${punto}`), { origine: 'prenota', codice });
   };
-  if (PRENOTA_CLIENT_VERO) return creaFlussoPrenota({ client: clientVero(), archivio: archivioPortachiavi(CHIAVE_PRENOTA), registra });
+  if (PRENOTA_CLIENT_VERO) return creaFlussoPrenota({ client: clientVero(), accesso: { accedi, reinvia: reinviaConferma }, archivio: archivioPortachiavi(CHIAVE_PRENOTA), registra });
+  const attendi = (ms: number) => new Promise<void>((risolvi) => setTimeout(risolvi, ms));
   if (prova) {
     let memoria = prova.copia ? serializzaCopia({ token: 'finto-prova', ...prova.copia, salvatoIl: Date.now() }) : null;
     const archivio: ArchivioPrenota = { leggi: async () => memoria, scrivi: async (valore) => void (memoria = valore), rimuovi: async () => void (memoria = null) };
-    return creaFlussoPrenota({ client: creaClientFinto({ ...SCENARIO_PREDEFINITO, ...prova.scenario }), archivio, registra });
+    const scenario = { ...SCENARIO_PREDEFINITO, ...prova.scenario };
+    return creaFlussoPrenota({ client: creaClientFinto(scenario), accesso: creaAccessoFinto(scenario, attendi), archivio, registra });
   }
-  return creaFlussoPrenota({ client: creaClientFinto(SCENARIO_PREDEFINITO), archivio: archivioPortachiavi(CHIAVE_FINTA), registra });
+  return creaFlussoPrenota({ client: creaClientFinto(SCENARIO_PREDEFINITO), accesso: creaAccessoFinto(SCENARIO_PREDEFINITO, attendi), archivio: archivioPortachiavi(CHIAVE_FINTA), registra });
 }
 
 /** Il flusso della schermata: nasce con la schermata e alla chiusura smette di ascoltare le risposte in viaggio. */
@@ -83,4 +91,29 @@ export async function svuotaPrenota(): Promise<void> {
 /** Apre WhatsApp del supporto (stesso link del funnel); se non si può aprire non succede nulla. */
 export function apriWhatsApp(): void {
   Linking.openURL(URL_WHATSAPP).catch(() => {});
+}
+
+/** Email da precompilare nel login dopo "Accedi alla tua area personale" (email già registrata): in memoria, letta una volta. */
+let emailPerIlLogin: string | null = null;
+export function passaEmailAlLogin(email: string): void {
+  emailPerIlLogin = email;
+}
+export function prendiEmailPerIlLogin(): string {
+  const email = emailPerIlLogin ?? '';
+  emailPerIlLogin = null;
+  return email;
+}
+
+/**
+ * Solo con il client finto: ciò che serve alla rotta di sviluppo che prosegue il percorso dopo "email confermata"
+ * (conferma della consulenza, Stati 5, carosello, Oggi) con servizi finti. Nome, email e telefono sono quelli scritti nel
+ * modulo; mai la password. Resta in memoria fino alla chiusura dell'app.
+ */
+export type SeguitoFinto = { nome: string; email: string; telefono: string; nutrizionista: { nome: string; foto: string | null; qualifica: string; numeroAlbo: string | null } | null; orario: OrarioDisponibile | null };
+let seguitoFinto: SeguitoFinto | null = null;
+export function impostaSeguitoFinto(dati: SeguitoFinto | null): void {
+  if (__DEV__) seguitoFinto = dati;
+}
+export function seguitoFintoCorrente(): SeguitoFinto | null {
+  return seguitoFinto;
 }

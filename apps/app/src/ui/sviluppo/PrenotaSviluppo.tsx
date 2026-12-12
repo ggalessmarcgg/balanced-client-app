@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { TESTI_ACCOUNT, type CampiAccount } from '@/core/prenota/account';
 import { ANTEPRIMA_FINTA, NUTRIZIONISTA_FINTA } from '@/core/prenota/clientFinto';
 import { domandaPerId, type IdDomanda } from '@/core/prenota/domande';
 import type { FasePrenota, StatoPrenota } from '@/core/prenota/flusso';
@@ -38,7 +39,16 @@ export const STATI_PRENOTA = [
   ['prenota-11-errore-orari', 'Prenota · 11 · Data e ora con l\'errore di lettura degli orari'],
   ['prenota-11-non-disponibile', 'Prenota · 11 · Data e ora: "Questo orario non è più disponibile"'],
   ['prenota-11-nessun-orario', 'Prenota · 11 · Data e ora senza orari nei prossimi 14 giorni'],
-  ['prenota-12-segnaposto', 'Prenota · segnaposto dell\'account (lotto B)'],
+  ['prenota-12-account', 'Prenota · 12 · Crea il tuo account (1042:9043)'],
+  ['prenota-12.1-consenso', 'Prenota · 12.1 · Crea il tuo account · consenso accettato (1059:9914)'],
+  ['prenota-12-errori', 'Prenota · 12 · Crea il tuo account con gli errori di validazione sui quattro campi'],
+  ['prenota-12-avviso', 'Prenota · 12 · Crea il tuo account con il messaggio "riprova tra poco" sopra il pulsante'],
+  ['prenota-12-invio', 'Prenota · 12 · Crea il tuo account durante la creazione (pulsante in caricamento)'],
+  ['prenota-13-email-registrata', 'Prenota · 13 · Email già registrata (1042:9147)'],
+  ['prenota-14-controlla-email', 'Prenota · 14 · Controlla la tua email (1042:9249), reinvio disponibile'],
+  ['prenota-14-attesa', 'Prenota · 14 · Controlla la tua email con il conto alla rovescia del reinvio'],
+  ['prenota-14-inviata', 'Prenota · 14 · Controlla la tua email dopo un reinvio riuscito'],
+  ['prenota-14-troppi', 'Prenota · 14 · Controlla la tua email dopo troppi invii'],
   ['prenota-15-nessuna-disponibilita', 'Prenota · 15 · Nessuna disponibilità (1042:9304)'],
   ['prenota-16-scaduto', 'Prenota · 16 · Percorso scaduto (1102:10000)'],
 ] as const;
@@ -59,6 +69,11 @@ const RISPOSTE_CON_BADGE: Risposte = { goal_step: ['lose-weight', 'gain-muscle-i
 
 const domanda = (passo: IdDomanda, selezione: string[], extra: Partial<Extract<FasePrenota, { tipo: 'domanda' }>> = {}): FasePrenota => ({ tipo: 'domanda', passo, selezione, salvataggio: false, errore: false, ...extra });
 const dataOra = (extra: Partial<Extract<FasePrenota, { tipo: 'dataOra' }>> = {}): FasePrenota => ({ tipo: 'dataOra', nutrizionista: NUTRIZIONISTA_FINTA, orari: { tipo: 'pronto', orari: ORARI_FIGMA }, scheda: 0, scelta: SCELTA_FIGMA, invio: false, errore: null, ...extra });
+
+const CAMPI_FIGMA: CampiAccount = { nome: 'Maria Rossi', email: 'maria.rossi@email.it', telefono: '333 1234567', password: 'segreta-12' };
+const CAMPI_VUOTI: CampiAccount = { nome: '', email: '', telefono: '', password: '' };
+const account = (extra: Partial<Extract<FasePrenota, { tipo: 'account' }>> = {}): FasePrenota => ({ tipo: 'account', nutrizionista: NUTRIZIONISTA_FINTA, campi: CAMPI_FIGMA, consenso: true, errori: {}, avviso: null, invio: false, emailEsistente: false, ...extra });
+const controllaEmail = (extra: Partial<Extract<FasePrenota, { tipo: 'controllaEmail' }>> = {}): FasePrenota => ({ tipo: 'controllaEmail', email: CAMPI_FIGMA.email, reinvioDalle: 0, reinvio: false, esitoReinvio: null, verifica: false, ...extra });
 
 function statoIniziale(chiave: ChiaveStatoPrenota): { stato: StatoPrenota; attesaFerma?: SchermataPrenotaProps['attesaFerma'] } {
   const con = (fase: FasePrenota, risposte: Risposte = {}, attesaFerma?: SchermataPrenotaProps['attesaFerma']) => ({ stato: { fase, risposte }, attesaFerma });
@@ -110,8 +125,26 @@ function statoIniziale(chiave: ChiaveStatoPrenota): { stato: StatoPrenota; attes
       return con(dataOra({ scelta: null, errore: 'nonDisponibile' }));
     case 'prenota-11-nessun-orario':
       return con(dataOra({ orari: { tipo: 'pronto', orari: [] }, scelta: null }));
-    case 'prenota-12-segnaposto':
-      return con({ tipo: 'account', nutrizionista: NUTRIZIONISTA_FINTA });
+    case 'prenota-12-account':
+      return con(account({ campi: CAMPI_VUOTI, consenso: false }));
+    case 'prenota-12.1-consenso':
+      return con(account());
+    case 'prenota-12-errori':
+      return con(account({ campi: { nome: 'Maria', email: 'maria@', telefono: '333', password: 'corta' }, errori: { nome: TESTI_ACCOUNT.campi.nome.errore, email: TESTI_ACCOUNT.campi.email.errore, telefono: TESTI_ACCOUNT.campi.telefono.errore, password: TESTI_ACCOUNT.campi.password.errore } }));
+    case 'prenota-12-avviso':
+      return con(account({ avviso: TESTI_ACCOUNT.riprova }));
+    case 'prenota-12-invio':
+      return con(account({ invio: true }));
+    case 'prenota-13-email-registrata':
+      return con(account({ emailEsistente: true, errori: { email: TESTI_ACCOUNT.emailEsistente } }));
+    case 'prenota-14-controlla-email':
+      return con(controllaEmail());
+    case 'prenota-14-attesa':
+      return con(controllaEmail({ reinvioDalle: Date.now() + 42_000 }));
+    case 'prenota-14-inviata':
+      return con(controllaEmail({ reinvioDalle: Date.now() + 60_000, esitoReinvio: 'inviata' }));
+    case 'prenota-14-troppi':
+      return con(controllaEmail({ reinvioDalle: Date.now() + 60_000, esitoReinvio: 'troppi' }));
     case 'prenota-15-nessuna-disponibilita':
       return con({ tipo: 'nessunaDisponibilita' });
     case 'prenota-16-scaduto':
@@ -143,6 +176,13 @@ export function PrenotaSviluppo({ chiave }: { chiave: ChiaveStatoPrenota }) {
     onRiprovaOrari: nulla,
     onConfermaOrario: nulla,
     onRicomincia: nulla,
+    onCampo: (nome, valore) => modifica((f) => (f.tipo === 'account' ? { ...f, campi: { ...f.campi, [nome]: valore }, errori: { ...f.errori, [nome]: undefined }, avviso: null, emailEsistente: nome === 'email' ? false : f.emailEsistente } : f)),
+    onConsenso: (consenso) => modifica((f) => (f.tipo === 'account' ? { ...f, consenso } : f)),
+    onCreaAccount: nulla,
+    onAccediEsistente: nulla,
+    onTermini: nulla,
+    onPrivacy: nulla,
+    onReinvia: nulla,
     onWhatsApp: nulla,
   };
   return <SchermataPrenota stato={stato} azioni={azioni} attesaFerma={attesaFerma} />;

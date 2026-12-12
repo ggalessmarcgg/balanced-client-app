@@ -1,7 +1,10 @@
 import { Image } from 'expo-image';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
+import Reanimated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { secondiAlReinvio, TESTI_ACCOUNT, TESTI_CONTROLLA_EMAIL, type CampoAccount } from '@/core/prenota/account';
 import { domandaPerId } from '@/core/prenota/domande';
 import { profiloMostrato } from '@/core/prenota/competenze';
 import type { FasePrenota, StatoPrenota } from '@/core/prenota/flusso';
@@ -23,12 +26,15 @@ import {
 } from '@/core/prenota/testi';
 import { TESTI_NESSUN_ORARIO } from '@/core/prenotazione/conferma';
 import type { OrarioDisponibile } from '@/core/prenotazione/orari';
+import { CampoPassword } from '@/ui/CampoPassword';
+import { CampoTesto } from '@/ui/CampoTesto';
 import { Icona } from '@/ui/icone';
 import { IconaPercorso } from '@/ui/icone/svg/IconaPercorso';
 import { Intestazione } from '@/ui/Intestazione';
 import { Messaggio } from '@/ui/Messaggio';
 import { Opzione } from '@/ui/Opzione';
 import { AvanzamentoQuestionario, BarraTempo, IndicatorePassi } from '@/ui/prenota/Avanzamento';
+import { Consenso } from '@/ui/prenota/Consenso';
 import { Recensione } from '@/ui/prenota/Recensione';
 import { Risposta } from '@/ui/prenota/Risposta';
 import { ServeAiuto } from '@/ui/prenota/ServeAiuto';
@@ -39,6 +45,7 @@ import { Pagina } from '@/ui/schermate/Pagina';
 import { TitoloAccento } from '@/ui/schermate/TitoloAccento';
 import { PROPRIETA_SCORRIMENTO } from '@/ui/scorrimento';
 import { Separatore } from '@/ui/Separatore';
+import { FornitoreCampi, useScorrimentoConTastiera } from '@/ui/tastiera';
 import { LIMITE_INGRANDIMENTO_TESTO, Testo } from '@/ui/Testo';
 import { colori, margine, raggio, spazio, testi } from '@/ui/theme';
 
@@ -57,6 +64,16 @@ export type AzioniPrenota = {
   onRiprovaOrari: () => void;
   onConfermaOrario: () => void;
   onRicomincia: () => void;
+  /** Modulo dell'account (Prenota · 12). */
+  onCampo: (nome: CampoAccount, valore: string) => void;
+  onConsenso: (accettato: boolean) => void;
+  onCreaAccount: () => void;
+  /** Email già registrata (Prenota · 13): "Accedi alla tua area personale" porta al login con l'email compilata. */
+  onAccediEsistente: () => void;
+  onTermini: () => void;
+  onPrivacy: () => void;
+  /** "Invia di nuovo l'email" (Prenota · 14). */
+  onReinvia: () => void;
   /** "Serve aiuto?" e "Scrivici su WhatsApp". */
   onWhatsApp: () => void;
 };
@@ -71,7 +88,7 @@ export type SchermataPrenotaProps = {
 
 /**
  * Prenotazione in app · questionario della prima consulenza (Figma, sezione "12 · Nuova journey · Ingresso e
- * prenotazione" 1040:8735: Prenota · 2 … 11, 15, 16). Una schermata per ogni fase del flusso
+ * prenotazione" 1040:8735: Prenota · 2 … 16). Una schermata per ogni fase del flusso
  * (src/core/prenota/flusso.ts), sola presentazione. Struttura comune: fondo sfondo/pagina, "Serve aiuto?" in alto a
  * destra (px 20, py 8), sotto la barra di avanzamento (pt 16) o le tre tacche (pt 8) fisse, corpo scorrevole (pt 24,
  * px 20, gap 24) e "Azioni" fisse in fondo (pt 12, pb 8, px 20, gap 4) con il pulsante principale e "Indietro" sotto.
@@ -146,6 +163,11 @@ function Fase({ stato, uscente, avanti, azioni, attesaFerma, sovrapposti }: Sche
     case 'dataOra':
     case 'account':
       return <PassiFinali stato={stato} uscente={uscente} avanti={avanti} azioni={azioni} sovrapposti={sovrapposti} />;
+    case 'controllaEmail':
+      return <ControllaEmail fase={fase} azioni={azioni} sovrapposti={sovrapposti} />;
+    case 'entrato':
+      // Accesso riuscito: chi usa la schermata porta subito allo smistamento.
+      return <Pagina>{null}</Pagina>;
     case 'nessunaDisponibilita':
       // Prenota · 15 (1042:9304): "Torna all'accesso" (1105:10018) riporta al login senza cancellare il percorso salvato.
       return (
@@ -254,24 +276,196 @@ function PaginaFinale({ stato, azioni }: { stato: StatoPrenota; azioni: AzioniPr
   const fase = stato.fase as FaseFinale;
   if (fase.tipo === 'nutrizionista') return <PaginaNutrizionista fase={fase} stato={stato} azioni={azioni} />;
   if (fase.tipo === 'dataOra') return <PaginaDataOra fase={fase} azioni={azioni} />;
-  // Segnaposto del lotto B (account e conferma): solo per chiudere il percorso in sviluppo, nessun disegno.
-  return (
-    <CorpoEAzioni piede={<Azioni indietro={azioni.onIndietro} />}>
-      <Titolo titolo={{ prima: 'Crea il tuo ', accento: 'account' }} />
-      <Messaggio tipo="info" testo="Segnaposto: la creazione dell'account e la conferma arrivano con il lotto B. L'orario scelto è stato registrato sul lead." />
-    </CorpoEAzioni>
-  );
+  return <PaginaAccount fase={fase} azioni={azioni} />;
 }
 
-/** Corpo scorrevole e azioni di una pagina dei passi finali (stesse misure della Struttura). */
-function CorpoEAzioni({ children, piede, spazioSotto = spazio[24] }: { children: ReactNode; piede: ReactNode; spazioSotto?: number }) {
+/**
+ * Corpo scorrevole e azioni di una pagina dei passi finali (stesse misure della Struttura). Con `conCampi` lo
+ * scorrimento segue la regola unica della tastiera (campo a fuoco subito sopra la tastiera, lo scorrimento non la chiude,
+ * le azioni restano al loro posto, coperte), come fa la `Pagina`.
+ */
+function CorpoEAzioni({ children, piede, spazioSotto = spazio[24], conCampi = false }: { children: ReactNode; piede: ReactNode; spazioSotto?: number; conCampi?: boolean }) {
+  const stileContenuto = [stili.corpo, { gap: spazio[24], paddingBottom: spazioSotto }];
+  if (conCampi) return <CorpoConCampi piede={piede} stileContenuto={stileContenuto}>{children}</CorpoConCampi>;
   return (
     <>
-      <ScrollView {...PROPRIETA_SCORRIMENTO} style={stili.cresce} contentContainerStyle={[stili.corpo, { gap: spazio[24], paddingBottom: spazioSotto }]}>
+      <ScrollView {...PROPRIETA_SCORRIMENTO} style={stili.cresce} contentContainerStyle={stileContenuto}>
         {children}
       </ScrollView>
       {piede}
     </>
+  );
+}
+
+function CorpoConCampi({ children, piede, stileContenuto }: { children: ReactNode; piede: ReactNode; stileContenuto: StyleProp<ViewStyle> }) {
+  const insets = useSafeAreaInsets();
+  const [altezzaPiede, setAltezzaPiede] = useState(0);
+  const { riferimento, onScroll, stileSpazio, contesto } = useScorrimentoConTastiera(altezzaPiede + insets.bottom);
+  return (
+    <>
+      <Reanimated.ScrollView {...PROPRIETA_SCORRIMENTO} ref={riferimento} onScroll={onScroll} scrollEventThrottle={16} style={stili.cresce} contentContainerStyle={stileContenuto} keyboardShouldPersistTaps="handled" keyboardDismissMode="none">
+        <FornitoreCampi value={contesto}>{children}</FornitoreCampi>
+        <Reanimated.View style={stileSpazio} />
+      </Reanimated.ScrollView>
+      <View onLayout={(e) => setAltezzaPiede(e.nativeEvent.layout.height)}>{piede}</View>
+    </>
+  );
+}
+
+// ── Prenota · 12, 12.1 e 13 · Crea il tuo account (1042:9043, 1059:9914, 1042:9147) ──────────────────────────────
+
+/**
+ * Modulo dell'account: nome e cognome, email, telefono con la nota, password con la nota; nella zona del pulsante il
+ * Consenso e "Crea account e prenota", spento finché il consenso non è accettato. Invio passa al campo successivo e
+ * dall'ultimo chiude la tastiera. Con l'email già registrata (Prenota · 13) il campo è in errore e il pulsante diventa
+ * "Accedi alla tua area personale"; modificando l'email si torna allo stato normale.
+ */
+function PaginaAccount({ fase, azioni }: { fase: Extract<FasePrenota, { tipo: 'account' }>; azioni: AzioniPrenota }) {
+  const email = useRef<ComponentRef<typeof TextInput>>(null);
+  const telefono = useRef<ComponentRef<typeof TextInput>>(null);
+  const password = useRef<ComponentRef<typeof TextInput>>(null);
+  const t = TESTI_ACCOUNT.campi;
+  return (
+    <CorpoEAzioni
+      conCampi
+      piede={
+        <View style={[stili.azioni, stili.azioniAccount]}>
+          {fase.avviso ? <Messaggio tipo="errore" testo={fase.avviso} /> : null}
+          <Consenso accettato={fase.consenso} onCambia={azioni.onConsenso} onTermini={azioni.onTermini} onPrivacy={azioni.onPrivacy} disabilitato={fase.invio} />
+          {fase.emailEsistente ? (
+            <Pulsante etichetta={TESTI_ACCOUNT.accedi} onPress={azioni.onAccediEsistente} />
+          ) : (
+            <Pulsante etichetta={TESTI_ACCOUNT.azione} stato={fase.invio ? 'caricamento' : fase.consenso ? 'normale' : 'disabilitato'} onPress={azioni.onCreaAccount} />
+          )}
+          <Pulsante etichetta={TESTI_ACCOUNT.indietro} livello="terziario" onPress={azioni.onIndietro} style={stili.centrato} />
+        </View>
+      }
+    >
+      <Titolo titolo={TESTI_ACCOUNT.titolo} />
+      <View style={stili.campi}>
+        <CampoTesto
+          etichetta={t.nome.etichetta}
+          segnaposto={t.nome.segnaposto}
+          valore={fase.campi.nome}
+          onChangeText={(v) => azioni.onCampo('nome', v)}
+          messaggio={fase.errori.nome}
+          disabilitato={fase.invio}
+          autoCapitalize="words"
+          autoComplete="name"
+          textContentType="name"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => email.current?.focus()}
+        />
+        <CampoTesto
+          inputRef={email}
+          etichetta={t.email.etichetta}
+          segnaposto={t.email.segnaposto}
+          valore={fase.campi.email}
+          onChangeText={(v) => azioni.onCampo('email', v)}
+          messaggio={fase.errori.email}
+          disabilitato={fase.invio}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => telefono.current?.focus()}
+        />
+        <View style={stili.campoConNota}>
+          <CampoTesto
+            inputRef={telefono}
+            etichetta={t.telefono.etichetta}
+            segnaposto={t.telefono.segnaposto}
+            valore={fase.campi.telefono}
+            onChangeText={(v) => azioni.onCampo('telefono', v)}
+            messaggio={fase.errori.telefono}
+            disabilitato={fase.invio}
+            keyboardType="phone-pad"
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => password.current?.focus()}
+          />
+          <Testo stile="bodyDetailsCorsivo">{t.telefono.nota}</Testo>
+        </View>
+        <View style={stili.campoConNota}>
+          <CampoPassword
+            inputRef={password}
+            etichetta={t.password.etichetta}
+            segnaposto={t.password.segnaposto}
+            valore={fase.campi.password}
+            onChangeText={(v) => azioni.onCampo('password', v)}
+            messaggio={fase.errori.password}
+            disabilitato={fase.invio}
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="done"
+          />
+          <Testo stile="bodyDetailsCorsivo">{t.password.nota}</Testo>
+        </View>
+      </View>
+    </CorpoEAzioni>
+  );
+}
+
+// ── Prenota · 14 · Controlla la tua email (1042:9249) ────────────────────────────────────────────────────────────
+
+/**
+ * Dopo la creazione dell'account: l'azione è nella posta. Card promemoria, card del reinvio con il conto alla rovescia
+ * di 60 secondi (come nel login) e in fondo "Problemi con l'email? Scrivici su WhatsApp". Nessun "Indietro": al ritorno
+ * in primo piano l'app prova da sé ad accedere.
+ */
+function ControllaEmail({ fase, azioni, sovrapposti }: { fase: Extract<FasePrenota, { tipo: 'controllaEmail' }>; azioni: AzioniPrenota; sovrapposti?: ReactNode }) {
+  const t = TESTI_CONTROLLA_EMAIL;
+  const [secondi, setSecondi] = useState(() => secondiAlReinvio(fase.reinvioDalle, Date.now()));
+  useEffect(() => {
+    const aggiorna = () => setSecondi(secondiAlReinvio(fase.reinvioDalle, Date.now()));
+    const timer = setInterval(aggiorna, 500);
+    return () => clearInterval(timer);
+  }, [fase.reinvioDalle]);
+  const esito = fase.esitoReinvio === 'inviata' ? t.inviata(fase.email) : fase.esitoReinvio === 'troppi' ? t.troppi : fase.esitoReinvio === 'errore' ? t.errore : null;
+  return (
+    <Struttura
+      azioni={azioni}
+      sovrapposti={sovrapposti}
+      dissolvenza="controllaEmail"
+      piede={
+        <Pressable onPress={azioni.onWhatsApp} accessibilityRole="link" style={stili.problemi}>
+          <Testo stile="bodyDetails" style={stili.testoCentrato}>
+            {t.problemi.prima}
+            <Text style={testi.etichettaPiccola} maxFontSizeMultiplier={LIMITE_INGRANDIMENTO_TESTO}>
+              {t.problemi.evidenza}
+            </Text>
+          </Testo>
+        </Pressable>
+      }
+    >
+      <Titolo titolo={t.titolo} />
+      <TestoConEvidenza prima={t.testo.prima} evidenza={fase.email} dopo={t.testo.dopo} />
+      <View style={stili.cardEmail}>
+        <View style={[stili.card, stili.cardPromemoria]}>
+          {t.promemoria.map((riga) => (
+            <View key={riga.evidenza} style={stili.rigaPromemoria}>
+              <Icona misura={20} nome={riga.icona} />
+              {riga.evidenzaPrima ? <TestoConEvidenza prima="" evidenza={riga.evidenza} dopo={riga.testo} /> : <TestoConEvidenza prima={riga.testo} evidenza={riga.evidenza} dopo="" />}
+            </View>
+          ))}
+        </View>
+        <View style={[stili.card, stili.cardReinvio]}>
+          <Testo stile="etichetta">{t.domandaReinvio}</Testo>
+          {esito ? <Messaggio tipo={fase.esitoReinvio === 'inviata' ? 'info' : 'errore'} testo={esito} dentroCard /> : null}
+          {secondi > 0 ? (
+            <Pulsante etichetta={t.reinviaTra(secondi)} livello="secondario" stato="disabilitato" />
+          ) : (
+            <Pulsante etichetta={t.reinvia} livello="secondario" stato={fase.reinvio ? 'caricamento' : 'normale'} onPress={azioni.onReinvia} />
+          )}
+        </View>
+      </View>
+    </Struttura>
   );
 }
 
@@ -688,6 +882,15 @@ const stili = StyleSheet.create({
   cardLarga: { padding: spazio[32], gap: spazio[12] },
   badge: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', gap: spazio[8] },
   certificazione: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: spazio[10], paddingVertical: spazio[14] },
+  // Account e Controlla la tua email
+  azioniAccount: { gap: spazio[8] },
+  campi: { alignSelf: 'stretch', gap: spazio[16] },
+  campoConNota: { alignSelf: 'stretch', gap: spazio[4] },
+  problemi: { paddingTop: spazio[12], paddingBottom: spazio[16], paddingHorizontal: margine.pagina },
+  cardEmail: { alignSelf: 'stretch', gap: spazio[12] },
+  cardPromemoria: { padding: spazio[24], gap: spazio[24] },
+  rigaPromemoria: { alignSelf: 'stretch', gap: spazio[8] },
+  cardReinvio: { padding: spazio[24], gap: spazio[16] },
   // Data e ora
   gruppoTitolo: { alignSelf: 'stretch', gap: spazio[8] },
   dettagli: { gap: spazio[12] },

@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ScenarioFinto } from '@/core/prenota/clientFinto';
 import type { Risposte } from '@/core/prenota/tipi';
-import { impostaProvaPrenota, svuotaPrenota } from '@/servizi/prenota';
+import { impostaProvaPrenota, impostaSeguitoFinto, svuotaPrenota } from '@/servizi/prenota';
 import { Pulsante } from '@/ui/Pulsante';
 import { Testo } from '@/ui/Testo';
 import { colori, margine, spazio } from '@/ui/theme';
@@ -37,7 +37,13 @@ const PROVE: Prova[] = [
   { nome: 'Nessuna disponibilità', descrizione: 'Questionario completo; l\'assegnazione risponde 503 no_nutritionist_available.', risposte: COMPLETE, scenario: { errori: { assegnazione: 'no_nutritionist_available' } } },
   { nome: 'Percorso scaduto', descrizione: 'Risposte fino a q5; al primo "Avanti" il lead risulta scaduto (lead_expired): schermata con "Ricomincia".', risposte: FINO_A_Q5, scenario: { errori: { risposta: 'lead_expired' } } },
   { nome: 'Ripresa · già assegnata', descrizione: 'Livello 2: attesa e pagina della nutrizionista; da lì data e ora.', risposte: COMPLETE, assegnata: true },
-  { nome: 'Ripresa · orario già scelto', descrizione: 'Livello 1: segnaposto dell\'account senza chiamate; "Indietro" torna a data e ora.', risposte: COMPLETE, assegnata: true, orarioScelto: true },
+  { nome: 'Account creato', descrizione: 'Si apre "Crea il tuo account" (orario già scelto): compila, accetta, crea → "Controlla la tua email"; al ritorno in primo piano l\'email risulta confermata e si prosegue con conferma, Stati 5, carosello e Oggi (servizi finti).', risposte: COMPLETE, assegnata: true, orarioScelto: true },
+  { nome: 'Email già registrata', descrizione: 'Alla creazione la funzione risponde email_exists: campo in errore e "Accedi alla tua area personale", che porta al login con l\'email compilata.', risposte: COMPLETE, assegnata: true, orarioScelto: true, scenario: { errori: { registrazione: 'email_exists' } } },
+  { nome: 'Errore alla creazione', descrizione: 'La funzione risponde internal_error (come il doppio tentativo entro 60 secondi): messaggio "riprova tra poco" sopra il pulsante.', risposte: COMPLETE, assegnata: true, orarioScelto: true, scenario: { errori: { registrazione: 'internal_error' }, volte: { registrazione: 1 } } },
+  { nome: 'Percorso scaduto alla creazione', descrizione: 'La funzione risponde lead_converted: "Percorso scaduto".', risposte: COMPLETE, assegnata: true, orarioScelto: true, scenario: { errori: { registrazione: 'lead_converted' } } },
+  { nome: 'Email non confermata al rientro', descrizione: 'Account creato; a ogni ritorno in primo piano l\'email risulta non confermata: si resta su "Controlla la tua email".', risposte: COMPLETE, assegnata: true, orarioScelto: true, scenario: { emailConfermataAlTentativo: 0 } },
+  { nome: 'Email confermata al secondo rientro', descrizione: 'Account creato; al primo ritorno in primo piano non confermata, al secondo confermata.', risposte: COMPLETE, assegnata: true, orarioScelto: true, scenario: { emailConfermataAlTentativo: 2 } },
+  { nome: 'Reinvio con troppi invii', descrizione: 'Account creato; "Invia di nuovo l\'email" (dopo 60 secondi) risponde con il limite di invii.', risposte: COMPLETE, assegnata: true, orarioScelto: true, scenario: { reinvio: 'limiteInvio' } },
   { nome: 'Orario non più disponibile', descrizione: 'Già assegnata; "Continua" su data e ora risponde slot_in_past una volta: messaggio e orari riletti.', risposte: COMPLETE, assegnata: true, scenario: { errori: { orario: 'slot_in_past' }, volte: { orario: 1 } } },
   { nome: 'Orari non leggibili', descrizione: 'Già assegnata; la lettura degli orari fallisce due volte: errore con "Riprova", che poi riesce.', risposte: COMPLETE, assegnata: true, scenario: { errori: { orari: 'internal_error' }, volte: { orari: 2 } } },
   { nome: 'Nessun orario', descrizione: 'Già assegnata; la nutrizionista non ha orari nei prossimi 14 giorni.', risposte: COMPLETE, assegnata: true, scenario: { orari: [] } },
@@ -60,6 +66,14 @@ export default function PrenotaDiSviluppo() {
         {PROVE.map((prova) => (
           <Pulsante key={prova.nome} etichetta={prova.nome} livello="secondario" accessibilityHint={prova.descrizione} onPress={() => apri(prova)} />
         ))}
+        <Pulsante
+          etichetta="Conferma della consulenza (seguito finto)"
+          livello="secondario"
+          onPress={() => {
+            impostaSeguitoFinto({ nome: 'Maria Rossi', email: 'maria.rossi@email.it', telefono: '333 1234567', nutrizionista: { nome: 'Dott.ssa Ludovica Damiani', foto: null, qualifica: 'Biologa Nutrizionista', numeroAlbo: 'AA_088614' }, orario: null });
+            router.push('/sviluppo/prenota-seguito');
+          }}
+        />
         <Pulsante etichetta="Come dal login (copia nel portachiavi)" livello="terziario" onPress={() => apri(null)} />
         <Pulsante etichetta="Cancella la copia dal portachiavi" livello="terziario" onPress={() => void svuotaPrenota()} />
         {PROVE.map((prova) => (

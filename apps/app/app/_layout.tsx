@@ -116,6 +116,7 @@ function RootLayout() {
           <Stack.Screen name="sviluppo/notifiche-prova" />
           <Stack.Screen name="sviluppo/situazione" />
           <Stack.Screen name="sviluppo/prenota" />
+          <Stack.Screen name="sviluppo/prenota-seguito" options={{ gestureEnabled: false }} />
         </Stack.Protected>
         <Stack.Protected guard={PAGINA_MONITORAGGIO}>
           <Stack.Screen name="sviluppo/monitoraggio" />

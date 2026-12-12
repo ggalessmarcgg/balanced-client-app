@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TipoErroreAccesso } from '@/core/accesso/errori';
 import { TESTI_ELIMINAZIONE } from '@/core/account/account';
 import { accedi, ATTESA_REINVIO_SECONDI, reinviaConferma } from '@/servizi/accesso';
-import { PRENOTA_DISPONIBILE, svuotaPrenota } from '@/servizi/prenota';
+import { prendiEmailPerIlLogin, PRENOTA_DISPONIBILE, svuotaPrenota } from '@/servizi/prenota';
 import { NotificaInBasso } from '@/ui/schermate/NotificaInBasso';
 import { SchermataAccesso, type VarianteAccesso } from '@/ui/schermate/SchermataAccesso';
 import { Testo } from '@/ui/Testo';
@@ -26,7 +26,8 @@ const DURATA_CONFERMA_ELIMINAZIONE_MS = 10_000;
 export default function RottaAccesso() {
   const router = useRouter();
   const { avviso } = useLocalSearchParams<{ avviso?: string }>();
-  const [email, setEmail] = useState('');
+  // Email già compilata quando si arriva da "Accedi alla tua area personale" della prenotazione (email già registrata).
+  const [email, setEmail] = useState(prendiEmailPerIlLogin);
   const [password, setPassword] = useState('');
   const [fase, setFase] = useState<Fase>({ tipo: 'normale' });
   const [inCorso, setInCorso] = useState<'accesso' | 'reinvio' | false>(false);
