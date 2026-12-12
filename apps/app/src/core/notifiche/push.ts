@@ -1,4 +1,5 @@
-// Notifiche push (step 6, contratto notifiche v0.2 §2, §5, §6; docs/server-notifiche.md §3): le due categorie Android
+// Notifiche push (step 6, contratto notifiche v0.2 §2, §5, §6; docs/server-notifiche.md §3; promemoria di consulenze e
+// visite di controllo: contratto v0.4, Fase 5 della nuova journey): le due categorie Android
 // con gli identificativi usati dal server, i dati che arrivano con la push (`data` di FCM, tutte stringhe) e la
 // destinazione da aprire al tocco. Logica pura: chi legge la notifica (expo-notifications) sta in servizi/.
 
@@ -10,7 +11,15 @@ export const CANALI_ANDROID = [
 export type IdCanale = (typeof CANALI_ANDROID)[number]['id'];
 
 /** Tipi con la push (server §3); i promemoria vanno nella categoria "Promemoria", il resto "Dalla tua nutrizionista". */
-export const TIPI_PROMEMORIA = ['diary_reminder', 'measurement_update', 'weight_update'] as const;
+export const TIPI_PROMEMORIA = [
+  'diary_reminder',
+  'measurement_update',
+  'weight_update',
+  'consultation_reminder_day_before',
+  'consultation_reminder_hour_before',
+  'control_visit_reminder_day_before',
+  'control_visit_reminder_hour_before',
+] as const;
 
 export function canalePerTipo(tipo: string | null): IdCanale {
   return tipo && (TIPI_PROMEMORIA as readonly string[]).includes(tipo) ? 'promemoria' : 'nutrizionista';
@@ -24,7 +33,8 @@ export type DestinazionePush =
   | { tipo: 'nutrizionista' }
   | { tipo: 'piano' }
   | { tipo: 'oggi' }
-  | { tipo: 'pesoMisure' };
+  | { tipo: 'pesoMisure' }
+  | { tipo: 'appuntamenti' };
 
 /** `data` della push come la manda il server (server §3, "Dati per l'apertura"): tutte stringhe, nessun contenuto. */
 export type DatiPush = {
@@ -61,7 +71,12 @@ export const DESTINAZIONE_PER_TIPO: Record<string, DestinazionePush['tipo']> = {
   holiday_replacement: 'nutrizionista',
   plan_sent: 'piano',
   diary_reminder: 'oggi',
-  measurement_update: 'pesoMisure',
+  // Dalla Fase 5 anche il promemoria delle misure (una settimana prima della visita di controllo) apre Appuntamenti.
+  measurement_update: 'appuntamenti',
+  consultation_reminder_day_before: 'appuntamenti',
+  consultation_reminder_hour_before: 'appuntamenti',
+  control_visit_reminder_day_before: 'appuntamenti',
+  control_visit_reminder_hour_before: 'appuntamenti',
 };
 
 const DESTINAZIONE_PER_NOME: Record<string, DestinazionePush['tipo']> = {
@@ -72,6 +87,7 @@ const DESTINAZIONE_PER_NOME: Record<string, DestinazionePush['tipo']> = {
   piano: 'piano',
   oggi: 'oggi',
   peso_misure: 'pesoMisure',
+  appuntamenti: 'appuntamenti',
 };
 
 /**
@@ -120,6 +136,8 @@ export function rottaDestinazione(d: DestinazionePush, dataGiornata: string | nu
       return { scheda, pagina: { pathname: '/nutrizionista' } };
     case 'pesoMisure':
       return { scheda, pagina: { pathname: '/peso-misure' } };
+    case 'appuntamenti':
+      return { scheda, pagina: { pathname: '/appuntamenti' } };
     default:
       return { scheda, pagina: null };
   }

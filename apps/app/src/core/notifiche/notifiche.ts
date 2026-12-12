@@ -1,6 +1,6 @@
 // Notifiche in app dalla campanella (step 11, lotto 3; censimento §8): lettura di client_notifications filtrata per
-// utente, ultimi 7 giorni, con limite e colonne esplicite; i promemoria (diario, peso, misure) sono esclusi nella
-// lettura stessa. Titolo e testo li compone l'app dal tipo e dai dati già in memoria (nome della nutrizionista,
+// utente, ultimi 7 giorni, con limite e colonne esplicite; i promemoria (diario, peso, misure, consulenze e visite di
+// controllo) sono esclusi nella lettura stessa. Titolo e testo li compone l'app dal tipo e dai dati già in memoria (nome della nutrizionista,
 // giornata, numero della revisione, ferie); title/body salvati sono solo la riserva. Logica pura.
 import { dataOraRoma } from '../stato/orarioRoma.ts';
 
@@ -8,8 +8,19 @@ export const TABELLA_NOTIFICHE = 'client_notifications';
 export const SELEZIONE_NOTIFICHE = ['id', 'notification_type', 'reference_id', 'reference_table', 'title', 'body', 'viewed_at', 'clicked_at', 'created_at'].join(',');
 export const GIORNI_NOTIFICHE = 7;
 export const LIMITE_NOTIFICHE = 50;
-/** Promemoria generati dai cron: mai nell'elenco (filtro `not.in` nella lettura). */
-export const TIPI_ESCLUSI = ['diary_reminder', 'weight_update', 'measurement_update'] as const;
+/**
+ * Promemoria generati dai cron: mai nell'elenco (filtro `not.in` nella lettura). Dalla Fase 5 della nuova journey anche
+ * i promemoria di consulenze e visite di controllo (giorno prima, un'ora prima): solo push, contratto notifiche v0.4.
+ */
+export const TIPI_ESCLUSI = [
+  'diary_reminder',
+  'weight_update',
+  'measurement_update',
+  'consultation_reminder_day_before',
+  'consultation_reminder_hour_before',
+  'control_visit_reminder_day_before',
+  'control_visit_reminder_hour_before',
+] as const;
 /** Valore del filtro PostgREST `notification_type=not.in.(…)`. */
 export const FILTRO_TIPI_ESCLUSI = `(${TIPI_ESCLUSI.join(',')})`;
 
