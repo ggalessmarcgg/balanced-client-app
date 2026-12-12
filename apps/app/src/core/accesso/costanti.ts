@@ -1,8 +1,12 @@
 // Costanti dell'accesso condivise con web app e funnel: cambiare un valore qui senza cambiare gli altri
 // repo rompe i link (censimento step 3, §1a e §6).
 
-/** Dove atterra il link di conferma email (stesso di client-signup-v2 e del reinvio del funnel). */
-export const URL_CONFERMA_EMAIL = 'https://client.joinbalanced.it/calendar';
+/**
+ * Dove atterra il link di conferma email: la pagina "Email confermata" del funnel, la stessa di client-signup-v3
+ * (EMAIL_REDIRECT_TO in onboarding-v2/supabase/functions/client-signup-v3/logic.ts). Dal 12/12/2026 vale per ogni
+ * reinvio dell'app: "Controlla la tua email" della prenotazione e "Invia di nuovo il link" del login.
+ */
+export const URL_CONFERMA_EMAIL = 'https://start.joinbalanced.it/email-confermata';
 /** Dove atterra il link di recupero password (pagina web; nell'app non esiste la schermata di nuova password). */
 export const URL_RECUPERO_PASSWORD = 'https://client.joinbalanced.it/auth?mode=reset';
 /** Attesa tra due reinvii del link di conferma (stessa della web app e del funnel). */

@@ -8,7 +8,9 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { TEMPO_MASSIMO_ANTEPRIMA_MS } from './client.ts';
+import { URL_CONFERMA_EMAIL } from '../accesso/costanti.ts';
+import { ATTESA_REINVIO_ACCOUNT_SECONDI, corpoRegistrazione, esitoRegistrazione, FUNZIONE_ACCOUNT, PASSWORD_MINIMA_ACCOUNT, TESTI_ACCOUNT, TESTI_CONTROLLA_EMAIL, validaAccount } from './account.ts';
+import { creaClientPrenota, intestazioniAccount, TEMPO_MASSIMO_ANTEPRIMA_MS } from './client.ts';
 import { badgeCompetenze, COMPETENZA_PER_CONDIZIONE, COMPETENZA_PER_OBIETTIVO, COMPETENZA_PER_PERCORSO_MEDICO, RISERVE_PROFILO } from './competenze.ts';
 import { DOMANDE } from './domande.ts';
 import { ATTESA_MINIMA_ANTEPRIMA_MS, ATTESA_MINIMA_ASSEGNAZIONE_MS, CODICI_CICLO_DI_VITA, CODICI_TEMPORANEI, RITARDI_RIPETIZIONE_MS } from './flusso.ts';
@@ -179,5 +181,44 @@ describe('divergenza dal funnel (onboarding-v2)', { skip: presente ? false : `fu
     assert.ok(nessuna.includes(TESTI_NESSUNA_DISPONIBILITA.testo.prima.trim()) && nessuna.includes(TESTI_NESSUNA_DISPONIBILITA.testo.dopo.trim()) && nessuna.includes(`"${TESTI_NESSUNA_DISPONIBILITA.azione}"`));
     const scaduto = piatto(sorgente('ui', 'pages', 'ExpiredPage.tsx'));
     assert.ok(scaduto.includes(TESTI_SCADUTO.testo.prima.trim()) && scaduto.includes(TESTI_SCADUTO.testo.evidenza) && scaduto.includes(TESTI_SCADUTO.testo.dopo.trim()) && scaduto.includes(TESTI_SCADUTO.azione));
+  });
+
+  it('account: validazioni e testi del modulo coincidono con AccountPage.tsx; "Controlla la tua email" con CheckEmailPage e ResendEmailCard', () => {
+    const pagina = sorgente('ui', 'pages', 'AccountPage.tsx');
+    for (const campo of Object.values(TESTI_ACCOUNT.campi)) assert.ok(pagina.includes(`'${campo.errore}'`) && pagina.includes(campo.etichetta), campo.etichetta);
+    for (const testo of [TESTI_ACCOUNT.campi.nome.segnaposto, TESTI_ACCOUNT.campi.email.segnaposto, TESTI_ACCOUNT.campi.telefono.segnaposto, TESTI_ACCOUNT.campi.telefono.nota, TESTI_ACCOUNT.campi.password.nota, TESTI_ACCOUNT.azione, TESTI_ACCOUNT.emailEsistente, TESTI_ACCOUNT.accedi, TESTI_ACCOUNT.consenso.termini, TESTI_ACCOUNT.consenso.privacy]) assert.ok(piatto(pagina).includes(testo), testo);
+    // Stesse regole: due parole, email, otto cifre, otto caratteri.
+    assert.ok(pagina.includes('/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/') && pagina.includes('.length < 2') && pagina.includes('?? 0) < 8') && pagina.includes('values.password.length < 8'));
+    assert.deepEqual(Object.keys(validaAccount({ nome: 'Maria', email: 'a@b', telefono: '1234567', password: '1234567' })), ['nome', 'email', 'telefono', 'password']);
+    assert.deepEqual(validaAccount({ nome: ' Maria  Rossi ', email: ' maria.rossi@email.it ', telefono: '+39 333 1234567', password: '12345678' }), {});
+    const controlla = piatto(sorgente('ui', 'pages', 'CheckEmailPage.tsx'));
+    const reinvio = piatto(sorgente('ui', 'pages', 'ResendEmailCard.tsx'));
+    const t = TESTI_CONTROLLA_EMAIL;
+    for (const testo of [t.testo.prima.trim(), t.promemoria[0]!.evidenza, t.promemoria[0]!.testo.trim(), t.promemoria[1]!.evidenza, t.promemoria[1]!.testo.trim(), t.problemi.prima.trim(), t.problemi.evidenza]) assert.ok(controlla.includes(testo), testo);
+    for (const testo of [t.domandaReinvio, t.reinvia, t.troppi, t.errore, 'Invia di nuovo tra', 'Ti abbiamo inviato una nuova email a']) assert.ok(reinvio.includes(testo), testo);
+    assert.equal(ATTESA_REINVIO_ACCOUNT_SECONDI, Number(/COUNTDOWN_SECONDS = (\d+)/.exec(reinvio)?.[1]));
+  });
+
+  it('client-signup-v3: nome, campi, password minima e pagina di conferma coincidono con la funzione; la chiave va solo in apikey', async () => {
+    const cartella = join(FUNNEL, '..', 'supabase', 'functions', FUNZIONE_ACCOUNT);
+    assert.ok(existsSync(join(cartella, 'index.ts')), 'funzione client-signup-v3 non trovata nel repo del funnel');
+    const logica = readFileSync(join(cartella, 'logic.ts'), 'utf8');
+    assert.equal(URL_CONFERMA_EMAIL, /EMAIL_REDIRECT_TO = "([^"]+)"/.exec(logica)?.[1]);
+    assert.equal(PASSWORD_MINIMA_ACCOUNT, Number(/MIN_PASSWORD_LENGTH = (\d+)/.exec(logica)?.[1]));
+    const corpo = corpoRegistrazione('tok', { full_name: 'Maria Rossi', email: 'm@e.it', phone_number: '3331234567', password: '12345678' });
+    for (const campo of Object.keys(corpo)) assert.ok(logica.includes(campo), `campo ${campo} non letto dalla funzione`);
+    // Ogni codice che la funzione può dare ha un esito dell'app.
+    const codici = [...new Set([...readFileSync(join(cartella, 'index.ts'), 'utf8').matchAll(/"(email_exists|lead_[a-z_]+|invalid_input|consent_required|internal_error)"/g), ...logica.matchAll(/"(email_exists|lead_[a-z_]+|invalid_input|consent_required|internal_error)"/g)].map((m) => m[1]!))];
+    assert.ok(codici.length >= 8, `codici letti: ${codici.join(', ')}`);
+    const attesi: Record<string, string> = { email_exists: 'emailEsistente', invalid_input: 'datiNonValidi', consent_required: 'consensoMancante', lead_expired: 'scaduto', lead_not_found: 'scaduto', lead_not_open: 'scaduto', lead_converted: 'scaduto', lead_incomplete: 'incompleto', internal_error: 'riprova' };
+    for (const codice of codici) assert.equal(esitoRegistrazione({ ok: false, code: codice, message: '' }), attesi[codice], codice);
+    // Chiamata con un fetch finto: indirizzo della v3, chiave solo in apikey, consensi veri.
+    let vista: { url: string; headers: Record<string, string>; body: string } | null = null;
+    const client = creaClientPrenota({ baseUrl: 'https://progetto.finto', chiave: 'sb_publishable_finta', fetch: async (url, init) => ((vista = { url, headers: init.headers, body: init.body }), { ok: true, status: 200, statusText: '', json: async () => ({ success: true, client_id: 'c' }) }) });
+    assert.deepEqual(await client.registra('tok', { full_name: 'Maria Rossi', email: 'm@e.it', phone_number: '3331234567', password: '12345678' }), { ok: true, data: { success: true, client_id: 'c' } });
+    assert.equal(vista!.url, 'https://progetto.finto/functions/v1/client-signup-v3');
+    assert.deepEqual(vista!.headers, intestazioniAccount('sb_publishable_finta'));
+    assert.equal('Authorization' in vista!.headers, false);
+    assert.deepEqual(JSON.parse(vista!.body), { session_token: 'tok', full_name: 'Maria Rossi', email: 'm@e.it', phone_number: '3331234567', password: '12345678', terms_accepted: true, privacy_accepted: true });
   });
 });

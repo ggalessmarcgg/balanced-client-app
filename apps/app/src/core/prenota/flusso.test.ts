@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { creaClientFinto, NUTRIZIONISTA_FINTA, orariFinti, type ScenarioFinto } from './clientFinto.ts';
+import { TESTI_ACCOUNT } from './account.ts';
+import { creaAccessoFinto, creaClientFinto, NUTRIZIONISTA_FINTA, orariFinti, type ScenarioFinto } from './clientFinto.ts';
 import { UTM_APP } from './client.ts';
 import { DOMANDE, domandaPerId } from './domande.ts';
 import { ATTESA_MINIMA_ANTEPRIMA_MS, ATTESA_MINIMA_ASSEGNAZIONE_MS, creaFlussoPrenota, type ArchivioPrenota, type FasePrenota } from './flusso.ts';
@@ -28,8 +29,9 @@ function prepara(scenario: ScenarioFinto = {}, copia?: Partial<CopiaPrenota> | s
   let salvato: string | null = typeof copia === 'string' ? copia : copia ? serializzaCopia({ token: 'finto-ripresa', risposte: {}, assegnata: false, orarioScelto: false, salvatoIl: ORA, ...copia }) : null;
   const archivio: ArchivioPrenota = { leggi: async () => salvato, scrivi: async (v) => void (salvato = v), rimuovi: async () => void (salvato = null) };
   const client = creaClientFinto(scenario, { attendi, oggi: () => OGGI });
+  const accesso = creaAccessoFinto(scenario);
   const segnalazioni: string[] = [];
-  const flusso = creaFlussoPrenota({ client, archivio, attendi, adesso: () => adesso, registra: (punto, codice) => segnalazioni.push(`${punto}:${codice}`) });
+  const flusso = creaFlussoPrenota({ client, accesso, archivio, attendi, adesso: () => adesso, registra: (punto, codice) => segnalazioni.push(`${punto}:${codice}`) });
   const fase = <T extends FasePrenota['tipo']>(tipo: T) => {
     assert.equal(flusso.stato().fase.tipo, tipo);
     return flusso.stato().fase as Extract<FasePrenota, { tipo: T }>;
@@ -41,7 +43,8 @@ function prepara(scenario: ScenarioFinto = {}, copia?: Partial<CopiaPrenota> | s
     await flusso.avanti();
   };
   const punti = () => client.chiamate.map((c) => c.punto);
-  return { flusso, client, attese, fase, copiaSalvata, rispondi, punti, segnalazioni, grezzo: () => salvato };
+  const avanza = (ms: number) => void (adesso += ms);
+  return { flusso, client, accesso, attese, fase, copiaSalvata, rispondi, punti, segnalazioni, avanza, grezzo: () => salvato };
 }
 
 /** Percorre il questionario base (12 domande) fino all'anteprima. */
@@ -318,7 +321,7 @@ describe('flusso del questionario · data e ora', () => {
     t.flusso.orario(primo!);
     await t.flusso.confermaOrario();
     assert.deepEqual(t.client.chiamate.at(-1), { punto: 'orario', dettaglio: { data: primo!.date, ora: primo!.time } });
-    assert.deepEqual(t.fase('account'), { tipo: 'account', nutrizionista: NUTRIZIONISTA_FINTA });
+    assert.deepEqual([t.fase('account').nutrizionista, t.fase('account').campi, t.fase('account').consenso], [NUTRIZIONISTA_FINTA, { nome: '', email: '', telefono: '', password: '' }, false]);
     assert.equal(t.copiaSalvata()?.orarioScelto, true);
   });
 
@@ -384,7 +387,7 @@ describe('flusso del questionario · ripresa a tre livelli', () => {
   it('livello 1 · orario già scelto: pagina dell\'account senza chiamate; "Indietro" recupera il profilo con l\'assegnazione idempotente', async () => {
     const t = prepara({}, { risposte: COMPLETE, assegnata: true, orarioScelto: true });
     await t.flusso.inizia();
-    assert.deepEqual(t.fase('account'), { tipo: 'account', nutrizionista: null });
+    assert.equal(t.fase('account').nutrizionista, null);
     assert.deepEqual(t.client.chiamate, []);
     t.flusso.indietro();
     await new Promise((r) => setImmediate(r));
@@ -442,5 +445,138 @@ describe('flusso del questionario · ripresa a tre livelli', () => {
   it('ogni domanda della configurazione è raggiungibile e ha il suo passo', () => {
     assert.equal(DOMANDE.length, 17);
     assert.equal(domandaPerId('q10').etichettaAvanti, 'Completa e vedi anteprima');
+  });
+});
+
+describe('flusso del questionario · account, controlla la tua email e rientro', () => {
+  const DATI = { nome: ' Maria Rossi ', email: ' maria.rossi@email.it ', telefono: '333 1234567', password: 'segreta-1' };
+  /** Ripresa con l'orario già scelto: si apre direttamente "Crea il tuo account". */
+  async function finoAllAccount(scenario: ScenarioFinto = {}) {
+    const t = prepara(scenario, { risposte: COMPLETE, assegnata: true, orarioScelto: true });
+    await t.flusso.inizia();
+    return t;
+  }
+  const compila = (t: Awaited<ReturnType<typeof finoAllAccount>>, dati: Partial<typeof DATI> = {}) => {
+    for (const [nome, valore] of Object.entries({ ...DATI, ...dati })) t.flusso.campo(nome as keyof typeof DATI, valore);
+    t.flusso.consenso(true);
+  };
+
+  it('senza consenso il pulsante non fa nulla; con errori di validazione nessuna chiamata parte e ogni campo ha il suo messaggio', async () => {
+    const t = await finoAllAccount();
+    compila(t, { nome: 'Maria', email: 'maria@', telefono: '333 12', password: 'corta' });
+    t.flusso.consenso(false);
+    await t.flusso.creaAccount();
+    assert.deepEqual(t.fase('account').errori, {});
+    t.flusso.consenso(true);
+    await t.flusso.creaAccount();
+    assert.deepEqual(t.fase('account').errori, { nome: 'Inserisci nome e cognome.', email: 'Inserisci un indirizzo email valido.', telefono: 'Inserisci un numero di telefono valido.', password: 'La password deve avere almeno 8 caratteri.' });
+    assert.deepEqual(t.punti(), []);
+    t.flusso.campo('nome', 'Maria Rossi');
+    assert.equal(t.fase('account').errori.nome, undefined);
+    assert.equal(t.fase('account').errori.email, 'Inserisci un indirizzo email valido.');
+  });
+
+  it('account creato: una sola chiamata senza dati nel registro, copia del percorso cancellata, "Controlla la tua email" con l\'attesa di 60 secondi', async () => {
+    const t = await finoAllAccount();
+    assert.notEqual(t.grezzo(), null);
+    compila(t);
+    await t.flusso.creaAccount();
+    assert.deepEqual(t.client.chiamate, [{ punto: 'registrazione', dettaglio: undefined }]);
+    assert.equal(t.client.account, 1);
+    assert.deepEqual(t.fase('controllaEmail'), { tipo: 'controllaEmail', email: 'maria.rossi@email.it', reinvioDalle: ORA + 60_000, reinvio: false, esitoReinvio: null, verifica: false });
+    assert.equal(t.grezzo(), null);
+    assert.equal(t.flusso.indietro(), true);
+    t.fase('controllaEmail');
+    // Lo stato esposto non contiene più la password.
+    assert.equal(JSON.stringify(t.flusso.stato()).includes('segreta-1'), false);
+  });
+
+  it('email già registrata: messaggio sul campo e variante "Accedi"; nessun secondo tentativo finché l\'email non cambia', async () => {
+    const t = await finoAllAccount({ errori: { registrazione: 'email_exists' }, volte: { registrazione: 1 } });
+    compila(t);
+    await t.flusso.creaAccount();
+    const fase = t.fase('account');
+    assert.deepEqual([fase.emailEsistente, fase.errori, fase.invio], [true, { email: TESTI_ACCOUNT.emailEsistente }, false]);
+    assert.notEqual(t.grezzo(), null);
+    await t.flusso.creaAccount();
+    assert.equal(t.punti().length, 1);
+    t.flusso.campo('email', 'altra@email.it');
+    assert.deepEqual([t.fase('account').emailEsistente, t.fase('account').errori], [false, {}]);
+    await t.flusso.creaAccount();
+    t.fase('controllaEmail');
+  });
+
+  for (const [codice, testo] of [['invalid_input', TESTI_ACCOUNT.datiNonValidi], ['consent_required', TESTI_ACCOUNT.consensoMancante], ['internal_error', TESTI_ACCOUNT.riprova], ['network_error', TESTI_ACCOUNT.riprova], ['codice_nuovo', TESTI_ACCOUNT.riprova]] as const) {
+    it(`${codice}: messaggio dell'app sopra il pulsante, un solo tentativo, dati conservati`, async () => {
+      const t = await finoAllAccount({ errori: { registrazione: codice } });
+      compila(t);
+      await t.flusso.creaAccount();
+      assert.deepEqual([t.fase('account').avviso, t.fase('account').invio, t.fase('account').campi.password], [testo, false, DATI.password]);
+      assert.equal(t.punti().length, 1);
+      assert.deepEqual(t.attese, []);
+      t.flusso.campo('telefono', '333 7654321');
+      assert.equal(t.fase('account').avviso, null);
+    });
+  }
+
+  for (const codice of ['lead_expired', 'lead_not_found', 'lead_not_open', 'lead_converted']) {
+    it(`${codice} alla creazione dell'account: "Percorso scaduto"`, async () => {
+      const t = await finoAllAccount({ errori: { registrazione: codice } });
+      compila(t);
+      await t.flusso.creaAccount();
+      t.fase('scaduto');
+    });
+  }
+
+  it('lead_incomplete: ritorno a "Data e ora" con il profilo recuperato', async () => {
+    const t = await finoAllAccount({ errori: { registrazione: 'lead_incomplete' } });
+    compila(t);
+    await t.flusso.creaAccount();
+    await new Promise((r) => setImmediate(r));
+    t.fase('dataOra');
+  });
+
+  it('rientro con l\'email non ancora confermata: si resta su "Controlla la tua email"; al rientro successivo, confermata, si entra', async () => {
+    const t = await finoAllAccount({ emailConfermataAlTentativo: 2 });
+    compila(t);
+    await t.flusso.creaAccount();
+    await t.flusso.ritornoInPrimoPiano();
+    assert.deepEqual([t.fase('controllaEmail').verifica, t.accesso.tentativi], [false, 1]);
+    await t.flusso.ritornoInPrimoPiano();
+    assert.deepEqual(t.flusso.stato().fase, { tipo: 'entrato' });
+    // Entrati: le credenziali non ci sono più, un altro rientro non prova nulla.
+    await t.flusso.ritornoInPrimoPiano();
+    assert.equal(t.accesso.tentativi, 2);
+  });
+
+  it('il rientro non parte fuori da "Controlla la tua email" né dopo la chiusura della schermata (credenziali perse)', async () => {
+    const t = await finoAllAccount();
+    await t.flusso.ritornoInPrimoPiano();
+    compila(t);
+    await t.flusso.ritornoInPrimoPiano();
+    assert.equal(t.accesso.tentativi, 0);
+    await t.flusso.creaAccount();
+    t.flusso.chiudi();
+    await t.flusso.ritornoInPrimoPiano();
+    assert.equal(t.accesso.tentativi, 0);
+  });
+
+  it('reinvio: non prima dei 60 secondi; inviata e limite fanno ripartire l\'attesa, un altro errore no', async () => {
+    const t = await finoAllAccount();
+    compila(t);
+    await t.flusso.creaAccount();
+    await t.flusso.reinvia();
+    assert.equal(t.accesso.reinvii, 0);
+    t.avanza(60_000);
+    await t.flusso.reinvia();
+    assert.deepEqual([t.accesso.reinvii, t.fase('controllaEmail').esitoReinvio, t.fase('controllaEmail').reinvioDalle], [1, 'inviata', ORA + 120_000]);
+    for (const [errore, esito, attesa] of [['limiteInvio', 'troppi', true], ['rete', 'errore', false]] as const) {
+      const s = await finoAllAccount({ reinvio: errore });
+      compila(s);
+      await s.flusso.creaAccount();
+      s.avanza(61_000);
+      await s.flusso.reinvia();
+      assert.deepEqual([s.fase('controllaEmail').esitoReinvio, s.fase('controllaEmail').reinvioDalle > ORA + 61_000], [esito, attesa]);
+    }
   });
 });

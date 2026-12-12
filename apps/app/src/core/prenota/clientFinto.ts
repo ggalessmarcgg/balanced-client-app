@@ -4,11 +4,12 @@
 // codici del server, così ogni ramo (anteprima di riserva, nessuna disponibilità, percorso scaduto, orario non più
 // valido) si percorre senza toccare il database.
 import { aggiungiGiorni, dataOggiRoma } from '../diario/data.ts';
+import type { TipoErroreAccesso } from '../accesso/errori.ts';
 import type { OrarioDisponibile } from '../prenotazione/orari.ts';
-import type { ClientPrenota } from './client.ts';
+import type { AccessoPrenota, ClientPrenota, EsitoAccesso } from './client.ts';
 import type { Anteprima, CodiceErrore, ErroreApi, NutrizionistaAssegnata, Risposte } from './tipi.ts';
 
-export type PuntoFinto = 'crea' | 'risposta' | 'anteprima' | 'assegnazione' | 'orari' | 'orario';
+export type PuntoFinto = 'crea' | 'risposta' | 'anteprima' | 'assegnazione' | 'orari' | 'orario' | 'registrazione';
 
 export type ScenarioFinto = {
   /** Codice d'errore con cui risponde ogni chiamata di quel punto (es. `{ anteprima: 'generation_failed' }`). */
@@ -19,7 +20,34 @@ export type ScenarioFinto = {
   ritardoMs?: Partial<Record<PuntoFinto, number>> & { tutte?: number };
   /** Elenco degli orari restituito (predefinito: `orariFinti` da oggi). */
   orari?: OrarioDisponibile[];
+  /**
+   * Rientro automatico: a quale tentativo di accesso l'email risulta confermata (1 = al primo ritorno in primo piano,
+   * predefinito; 2 = al secondo; 0 = mai, resta "email non confermata").
+   */
+  emailConfermataAlTentativo?: number;
+  /** Esito del reinvio dell'email (predefinito: inviata). */
+  reinvio?: TipoErroreAccesso;
 };
+
+/** Accesso finto: nessuna chiamata ad Auth; conta i tentativi e non conserva né email né password. */
+export function creaAccessoFinto(scenario: ScenarioFinto = {}, attendi: (ms: number) => Promise<void> = async () => {}): AccessoPrenota & { tentativi: number; reinvii: number } {
+  const finto = {
+    tentativi: 0,
+    reinvii: 0,
+    async accedi(): Promise<EsitoAccesso> {
+      finto.tentativi += 1;
+      await attendi(scenario.ritardoMs?.tutte ?? 0);
+      const quando = scenario.emailConfermataAlTentativo ?? 1;
+      return quando > 0 && finto.tentativi >= quando ? { ok: true } : { ok: false, errore: 'emailNonConfermata' };
+    },
+    async reinvia(): Promise<EsitoAccesso> {
+      finto.reinvii += 1;
+      await attendi(scenario.ritardoMs?.tutte ?? 0);
+      return scenario.reinvio ? { ok: false, errore: scenario.reinvio } : { ok: true };
+    },
+  };
+  return finto;
+}
 
 /** Nutrizionista sintetica (nessun profilo reale): competenze scelte per far comparire i badge nei rami più comuni. */
 export const NUTRIZIONISTA_FINTA: NutrizionistaAssegnata = {
@@ -69,6 +97,8 @@ export type ClientFinto = ClientPrenota & {
   chiamate: { punto: PuntoFinto; dettaglio?: unknown }[];
   /** Risposte salvate per token. */
   lead: Map<string, { risposte: Risposte; nutrizionista: boolean; orario: OrarioDisponibile | null }>;
+  /** Account finti creati: mai email, password o altri dati, solo quanti. */
+  account: number;
 };
 
 export function creaClientFinto(scenario: ScenarioFinto = {}, opzioni: { attendi?: (ms: number) => Promise<void>; oggi?: () => string } = {}): ClientFinto {
@@ -100,9 +130,10 @@ export function creaClientFinto(scenario: ScenarioFinto = {}, opzioni: { attendi
     return lead.get(token)!;
   };
 
-  return {
+  const finto: ClientFinto = {
     chiamate,
     lead,
+    account: 0,
     async crea(parametri) {
       const errore = await entra('crea', parametri);
       if (errore) return errore;
@@ -139,5 +170,13 @@ export function creaClientFinto(scenario: ScenarioFinto = {}, opzioni: { attendi
       riga(token).orario = { date: data, time: ora };
       return { ok: true, data: { success: true } };
     },
+    async registra() {
+      // Nei dettagli della chiamata non entra nulla: nome, email, telefono e password non si registrano nemmeno nel finto.
+      const errore = await entra('registrazione');
+      if (errore) return errore;
+      finto.account += 1;
+      return { ok: true, data: { client_id: `cliente-finto-${finto.account}` } };
+    },
   };
+  return finto;
 }

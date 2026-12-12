@@ -11,9 +11,14 @@
 // - assegnazione solo dal tocco su "Scopri la nutrizionista e prenota" (o alla ripresa di chi era già assegnato): attesa
 //   minima 1,5 s, una ripetizione dopo 300 ms, poi "Nessuna disponibilità";
 // - orario: letto all'apertura di "Data e ora" (una ripetizione dopo 300 ms), salvato sul lead su "Continua".
-// Account e conferma sono il lotto B: la fase `account` è per ora un segnaposto.
+// Lotto B: account con client-signup-v3 (un solo tentativo per tocco, mai ripetizioni), poi "Controlla la tua email" con
+// il reinvio e il rientro automatico. Per il rientro email e password restano SOLO in memoria, dentro questo flusso:
+// al ritorno in primo piano si prova ad accedere; se l'email è confermata la fase diventa `entrato` (chi usa il flusso
+// porta allo smistamento, cioè alla conferma della consulenza), altrimenti si resta dove si è. Alla creazione
+// dell'account la copia del percorso sul telefono si cancella; chiudendo la schermata o l'app le credenziali si perdono.
 import { alternaScelta, sceltaAncoraValida, type OrarioDisponibile, type StatoOrari } from '../prenotazione/orari.ts';
-import { UTM_APP, type ClientPrenota } from './client.ts';
+import { ATTESA_REINVIO_ACCOUNT_SECONDI, CAMPI_VUOTI, datiRegistrazione, esitoRegistrazione, TESTI_ACCOUNT, validaAccount, type CampiAccount, type CampoAccount } from './account.ts';
+import { UTM_APP, type AccessoPrenota, type ClientPrenota } from './client.ts';
 import { domandaPerId, type IdDomanda } from './domande.ts';
 import { leggiCopia, puntoDiRipresa, serializzaCopia, type CopiaPrenota } from './ripresa.ts';
 import { alternaRisposta, selezioneSalvata, selezioneValida, valorePerServer } from './selezione.ts';
@@ -43,8 +48,16 @@ export type FasePrenota =
   | { tipo: 'attesaAssegnazione' }
   | { tipo: 'nutrizionista'; nutrizionista: NutrizionistaAssegnata }
   | { tipo: 'dataOra'; nutrizionista: NutrizionistaAssegnata; orari: StatoOrari; scheda: number; scelta: OrarioDisponibile | null; invio: boolean; errore: ErroreOrario | null }
-  /** Segnaposto del lotto B. `nutrizionista` è null solo dopo la ripresa dalla copia (nessuna chiamata all'apertura). */
-  | { tipo: 'account'; nutrizionista: NutrizionistaAssegnata | null }
+  /**
+   * "Crea il tuo account". `nutrizionista` è null solo dopo la ripresa dalla copia (nessuna chiamata all'apertura).
+   * `errori` sono le validazioni per campo, `avviso` il messaggio sopra il pulsante, `emailEsistente` la variante con
+   * "Accedi alla tua area personale".
+   */
+  | { tipo: 'account'; nutrizionista: NutrizionistaAssegnata | null; campi: CampiAccount; consenso: boolean; errori: Partial<Record<CampoAccount, string>>; avviso: string | null; invio: boolean; emailEsistente: boolean }
+  /** "Controlla la tua email": `reinvioDalle` è l'istante da cui si può reinviare; `verifica` = accesso di rientro in corso. */
+  | { tipo: 'controllaEmail'; email: string; reinvioDalle: number; reinvio: boolean; esitoReinvio: 'inviata' | 'troppi' | 'errore' | null; verifica: boolean }
+  /** Email confermata e accesso riuscito: si esce dal flusso verso lo smistamento (conferma della consulenza). */
+  | { tipo: 'entrato' }
   | { tipo: 'nessunaDisponibilita' }
   | { tipo: 'scaduto' };
 
@@ -55,6 +68,8 @@ export type ArchivioPrenota = { leggi(): Promise<string | null>; scrivi(valore: 
 
 export type DipendenzeFlusso = {
   client: ClientPrenota;
+  /** Accesso e reinvio di Auth per il rientro automatico. */
+  accesso: AccessoPrenota;
   archivio: ArchivioPrenota;
   attendi?: (ms: number) => Promise<void>;
   adesso?: () => number;
@@ -84,6 +99,16 @@ export type FlussoPrenota = {
   riprovaOrari(): void;
   /** "Continua" di data e ora: registra l'orario desiderato sul lead. */
   confermaOrario(): Promise<void>;
+  /** Modifica di un campo del modulo dell'account. */
+  campo(nome: CampoAccount, valore: string): void;
+  /** Casella "Accetto i Termini e l'Informativa privacy". */
+  consenso(accettato: boolean): void;
+  /** "Crea account e prenota": un solo tentativo per tocco. */
+  creaAccount(): Promise<void>;
+  /** "Invia di nuovo l'email". */
+  reinvia(): Promise<void>;
+  /** L'app è tornata in primo piano: su "Controlla la tua email" prova ad accedere con le credenziali in memoria. */
+  ritornoInPrimoPiano(): Promise<void>;
   /** "Ricomincia" del percorso scaduto: cancella token e copia e torna all'introduzione. */
   ricomincia(): Promise<void>;
   /** Uscita dalla schermata: le risposte ancora in viaggio non cambiano più lo stato. */
@@ -97,12 +122,14 @@ function treFrasi(valore: unknown): valore is string[] {
   return Array.isArray(valore) && valore.length > 0 && valore.every((f) => typeof f === 'string' && f.trim() !== '');
 }
 
-export function creaFlussoPrenota({ client, archivio, attendi = pausa, adesso = Date.now, registra = () => {} }: DipendenzeFlusso): FlussoPrenota {
+export function creaFlussoPrenota({ client, accesso, archivio, attendi = pausa, adesso = Date.now, registra = () => {} }: DipendenzeFlusso): FlussoPrenota {
   let stato: StatoPrenota = { fase: INTRODUZIONE, risposte: {} };
   let token: string | null = null;
   let segni = { assegnata: false, orarioScelto: false };
   /** Esito dell'anteprima, solo in memoria: la fonte è il server, sul telefono non si salva mai. */
   let anteprima: Extract<FasePrenota, { tipo: 'anteprima' }> | null = null;
+  /** Email e password appena inserite, per il rientro automatico: solo qui, in memoria, mai altrove. */
+  let credenziali: { email: string; password: string } | null = null;
   let inVolo = false;
   /** Cambia a ogni ripartenza o chiusura: una risposta arrivata dopo si ignora. */
   let generazione = 0;
@@ -127,6 +154,7 @@ export function creaFlussoPrenota({ client, archivio, attendi = pausa, adesso = 
     token = null;
     segni = { assegnata: false, orarioScelto: false };
     anteprima = null;
+    credenziali = null;
     inVolo = false;
     await archivio.rimuovi().catch(() => registra('copia', 'rimozione_fallita'));
     imposta(INTRODUZIONE, {});
@@ -226,6 +254,9 @@ export function creaFlussoPrenota({ client, archivio, attendi = pausa, adesso = 
     if (!esito.ok) registra('orari', esito.code);
   }
 
+  const apriAccount = (nutrizionista: NutrizionistaAssegnata | null, risposte: Risposte = stato.risposte) =>
+    imposta({ tipo: 'account', nutrizionista, campi: CAMPI_VUOTI, consenso: false, errori: {}, avviso: null, invio: false, emailEsistente: false }, risposte);
+
   const apriDataOra = (nutrizionista: NutrizionistaAssegnata) => {
     imposta({ tipo: 'dataOra', nutrizionista, orari: { tipo: 'caricamento' }, scheda: 0, scelta: null, invio: false, errore: null });
     void caricaOrari();
@@ -267,7 +298,7 @@ export function creaFlussoPrenota({ client, archivio, attendi = pausa, adesso = 
         segni = { assegnata: copia.assegnata, orarioScelto: copia.orarioScelto };
         const punto = puntoDiRipresa(copia);
         if (punto.tipo === 'domanda') apriDomanda(punto.passo, copia.risposte);
-        else if (punto.tipo === 'account') imposta({ tipo: 'account', nutrizionista: null }, copia.risposte);
+        else if (punto.tipo === 'account') apriAccount(null, copia.risposte);
         else {
           stato = { fase: stato.fase, risposte: copia.risposte };
           await (punto.tipo === 'assegnazione' ? avviaAssegnazione(true) : avviaAnteprima(true));
@@ -358,7 +389,11 @@ export function creaFlussoPrenota({ client, archivio, attendi = pausa, adesso = 
           if (!fase.invio) imposta({ tipo: 'nutrizionista', nutrizionista: fase.nutrizionista });
           return true;
         case 'account':
-          void tornaADataOra(fase.nutrizionista);
+          if (!fase.invio) void tornaADataOra(fase.nutrizionista);
+          return true;
+        // "Controlla la tua email" non ha "Indietro": l'account esiste già, si esce solo entrando o chiudendo l'app.
+        case 'controllaEmail':
+        case 'entrato':
           return true;
         case 'attesaAnteprima':
         case 'attesaAssegnazione':
@@ -406,7 +441,7 @@ export function creaFlussoPrenota({ client, archivio, attendi = pausa, adesso = 
         if (esito.ok) {
           segni = { ...segni, orarioScelto: true };
           await salvaCopia(stato.risposte);
-          return imposta({ tipo: 'account', nutrizionista: fase.nutrizionista });
+          return apriAccount(fase.nutrizionista);
         }
         if (CODICI_CICLO_DI_VITA.includes(esito.code)) return await cicloDiVita('orario', esito.code, false);
         registra('orario', esito.code);
@@ -423,12 +458,102 @@ export function creaFlussoPrenota({ client, archivio, attendi = pausa, adesso = 
       }
     },
 
+    campo(nome, valore) {
+      modificaFase('account', (fase) => {
+        if (fase.invio) return fase;
+        const { [nome]: _tolto, ...errori } = fase.errori;
+        // Modificando l'email la variante "già registrata" sparisce, come nel funnel.
+        return { ...fase, campi: { ...fase.campi, [nome]: valore }, errori, avviso: null, emailEsistente: nome === 'email' ? false : fase.emailEsistente };
+      });
+    },
+
+    consenso(accettato) {
+      modificaFase('account', (fase) => (fase.invio ? fase : { ...fase, consenso: accettato, avviso: null }));
+    },
+
+    async creaAccount() {
+      const fase = stato.fase;
+      if (fase.tipo !== 'account' || fase.invio || inVolo || !fase.consenso || fase.emailEsistente || !token) return;
+      const errori = validaAccount(fase.campi);
+      // Con errori di validazione nessuna chiamata parte.
+      if (Object.keys(errori).length > 0) return imposta({ ...fase, errori, avviso: null });
+      const g = generazione;
+      const dati = datiRegistrazione(fase.campi);
+      inVolo = true;
+      imposta({ ...fase, errori: {}, avviso: null, invio: true });
+      try {
+        // Un solo tentativo: la creazione dell'account non è idempotente (mai le ripetizioni delle altre chiamate).
+        const esito = esitoRegistrazione(await client.registra(token, dati));
+        if (g !== generazione) return;
+        if (esito !== 'creato') registra('account', esito);
+        switch (esito) {
+          case 'creato':
+            // L'account esiste: il percorso sul telefono non serve più e il lead è convertito. Le credenziali restano
+            // in memoria per il rientro automatico.
+            token = null;
+            segni = { assegnata: false, orarioScelto: false };
+            await archivio.rimuovi().catch(() => registra('copia', 'rimozione_fallita'));
+            credenziali = { email: dati.email, password: dati.password };
+            return imposta({ tipo: 'controllaEmail', email: dati.email, reinvioDalle: adesso() + ATTESA_REINVIO_ACCOUNT_SECONDI * 1000, reinvio: false, esitoReinvio: null, verifica: false });
+          case 'emailEsistente':
+            return imposta({ ...fase, invio: false, avviso: null, errori: { email: TESTI_ACCOUNT.emailEsistente }, emailEsistente: true });
+          case 'scaduto':
+            return imposta({ tipo: 'scaduto' });
+          case 'incompleto':
+            // Manca nutrizionista o orario sul lead (non deve accadere): si torna a "Data e ora".
+            inVolo = false;
+            return await tornaADataOra(fase.nutrizionista);
+          case 'datiNonValidi':
+            return imposta({ ...fase, invio: false, avviso: TESTI_ACCOUNT.datiNonValidi });
+          case 'consensoMancante':
+            return imposta({ ...fase, invio: false, avviso: TESTI_ACCOUNT.consensoMancante });
+          case 'riprova':
+            return imposta({ ...fase, invio: false, avviso: TESTI_ACCOUNT.riprova });
+        }
+      } finally {
+        if (g === generazione) inVolo = false;
+      }
+    },
+
+    async reinvia() {
+      const fase = stato.fase;
+      if (fase.tipo !== 'controllaEmail' || fase.reinvio || adesso() < fase.reinvioDalle) return;
+      const g = generazione;
+      imposta({ ...fase, reinvio: true, esitoReinvio: null });
+      const esito = await accesso.reinvia(fase.email);
+      if (g !== generazione) return;
+      const prossimo = adesso() + ATTESA_REINVIO_ACCOUNT_SECONDI * 1000;
+      // Inviata o limite raggiunto: riparte l'attesa; altro errore: si può riprovare subito.
+      modificaFase('controllaEmail', (f) =>
+        esito.ok ? { ...f, reinvio: false, esitoReinvio: 'inviata', reinvioDalle: prossimo } : esito.errore === 'limiteInvio' ? { ...f, reinvio: false, esitoReinvio: 'troppi', reinvioDalle: prossimo } : { ...f, reinvio: false, esitoReinvio: 'errore' },
+      );
+      if (!esito.ok) registra('reinvio', esito.errore);
+    },
+
+    async ritornoInPrimoPiano() {
+      const fase = stato.fase;
+      if (fase.tipo !== 'controllaEmail' || fase.verifica || !credenziali) return;
+      const g = generazione;
+      const { email, password } = credenziali;
+      imposta({ ...fase, verifica: true });
+      const esito = await accesso.accedi(email, password);
+      if (g !== generazione) return;
+      if (esito.ok) {
+        credenziali = null;
+        return imposta({ tipo: 'entrato' });
+      }
+      // Email non ancora confermata (o rete assente): si resta su "Controlla la tua email", senza messaggi.
+      if (esito.errore !== 'emailNonConfermata') registra('rientro', esito.errore);
+      modificaFase('controllaEmail', (f) => ({ ...f, verifica: false }));
+    },
+
     async ricomincia() {
       await azzera();
     },
 
     chiudi() {
       generazione += 1;
+      credenziali = null;
       inVolo = false;
     },
   };
