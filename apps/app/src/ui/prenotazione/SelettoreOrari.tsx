@@ -32,6 +32,8 @@ export type SelettoreOrariProps = {
 // 1118:10327 e Stati · 4.4 1119:10625), l'errore di caricamento con "Riprova" (11.2 1118:10441, Stati · 4.5 1119:10829) o il
 // messaggio "nessun orario" (11.4).
 const BORDO = 1;
+/** Segnaposto del caricamento degli orari: 120 come in Prenota · 11.1 (1118:10327) e Stati · 4.4 (1119:10625). */
+const ALTEZZA_SEGNAPOSTO = 120;
 
 export function SelettoreOrari({ orari, scheda, scelta, onScheda, onOrario, onRiprova, testoErrore = TESTI_CONFERMA.erroreOrari, messaggioVuoto }: SelettoreOrariProps) {
   const giorni = useMemo(() => (orari.tipo === 'pronto' ? giorniDagliOrari(orari.orari) : []), [orari]);
@@ -44,7 +46,7 @@ export function SelettoreOrari({ orari, scheda, scelta, onScheda, onOrario, onRi
       {orari.tipo === 'errore' ? (
         <ErroreCaricamento descrizione={testoErrore} onRiprova={onRiprova} />
       ) : orari.tipo === 'caricamento' ? (
-        <Segnaposto />
+        <Segnaposto altezza={ALTEZZA_SEGNAPOSTO} />
       ) : messaggioVuoto && orari.orari.length === 0 ? (
         <Messaggio tipo="info" testo={messaggioVuoto} />
       ) : (

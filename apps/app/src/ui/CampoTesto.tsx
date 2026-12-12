@@ -1,5 +1,5 @@
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputProps, Platform } from 'react-native';
 
 import { Icona } from '@/ui/icone';
 import { Testo } from '@/ui/Testo';
@@ -118,6 +118,11 @@ export function CampoTesto({
   );
 }
 
+// Su iOS il campo a una riga disegna il testo circa 1,3 pt più in basso che in Figma (misura del 12/12/2026 su "Crea il
+// tuo account" e sul Login: valore e segnaposto a +1,3 / +2); come per `Testo`, la correzione è una traslazione che non
+// cambia l'ingombro. Android non è stato misurato: resta com'era.
+const CORREZIONE_VALORE = Platform.OS === 'ios' ? -4 / 3 : 0;
+
 const stili = StyleSheet.create({
   contenitore: { alignSelf: 'stretch', gap: spazio[4] },
   contenitoreDisabilitato: { opacity: opacita.campoDisabilitato },
@@ -135,7 +140,7 @@ const stili = StyleSheet.create({
   campoConBordo: { borderWidth: BORDO, paddingHorizontal: spazio[16] - BORDO },
   campoAttivo: { borderColor: colori.bordo.selezione },
   campoErrore: { borderColor: colori.stato.errore },
-  valore: { ...testi.body, color: colori.testo.primario, flex: 1, paddingVertical: 0, paddingHorizontal: 0 },
+  valore: { ...testi.body, color: colori.testo.primario, flex: 1, paddingVertical: 0, paddingHorizontal: 0, transform: [{ translateY: CORREZIONE_VALORE }] },
   messaggio: { flexDirection: 'row', alignItems: 'center', gap: spazio[6] },
   testoMessaggio: { flexShrink: 1 },
 });

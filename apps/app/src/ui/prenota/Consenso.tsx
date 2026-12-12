@@ -14,6 +14,8 @@ export type ConsensoProps = {
 };
 
 const CASELLA = 22;
+const ALTEZZA = 42;
+const AREA_TOCCABILE = { top: (tocco.minimoIos - ALTEZZA) / 2, bottom: (tocco.minimoIos - ALTEZZA) / 2 };
 const BORDO = 1.5;
 const RAGGIO_CASELLA = 6;
 const SPUNTA = 14;
@@ -33,6 +35,7 @@ export function Consenso({ accettato, onCambia, onTermini, onPrivacy, disabilita
       accessibilityRole="checkbox"
       accessibilityState={{ checked: accettato, disabled: disabilitato }}
       accessibilityLabel={`${t.prima}${t.termini}${t.mezzo}${t.privacy}`}
+      hitSlop={AREA_TOCCABILE}
       style={[stili.riga, disabilitato && stili.disabilitato]}
     >
       <View style={[stili.casella, accettato && stili.casellaAccettata]}>{accettato ? <Icona misura={20} nome="Spunta" dimensione={SPUNTA} colore={colori.testo.suAzione} /> : null}</View>
@@ -51,7 +54,8 @@ export function Consenso({ accettato, onCambia, onTermini, onPrivacy, disabilita
 }
 
 const stili = StyleSheet.create({
-  riga: { flexDirection: 'row', alignItems: 'center', gap: spazio[12], paddingVertical: spazio[10], minHeight: tocco.minimoIos },
+  // Alta 42 come in Figma (casella 22 + 10 sopra e sotto, 1059:9910); l'area toccabile arriva a 44 con l'hitSlop.
+  riga: { flexDirection: 'row', alignItems: 'center', gap: spazio[12], paddingVertical: spazio[10], minHeight: ALTEZZA },
   casella: { width: CASELLA, height: CASELLA, borderRadius: RAGGIO_CASELLA, borderWidth: BORDO, borderColor: colori.bordo.selezione, backgroundColor: colori.sfondo.card, alignItems: 'center', justifyContent: 'center' },
   casellaAccettata: { backgroundColor: colori.azione.primaria, borderColor: colori.azione.primaria },
   link: { ...testi.etichettaPiccola130, color: colori.azione.primaria },

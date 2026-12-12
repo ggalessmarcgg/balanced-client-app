@@ -26,7 +26,7 @@ export type MessaggioProps = {
 
 const FOTO_NUTRIZIONISTA = 32;
 
-/** Messaggio a livello di schermata: icona a 20 e testo Body details, padding verticale 12. */
+/** Messaggio a livello di schermata: icona a 20 e testo Body details, padding verticale 14. */
 export function Messaggio({ testo, tipo, iconaCentrata = false, nutrizionista = null, dentroCard = false }: MessaggioProps) {
   if (tipo === 'nutrizionista') {
     return (
@@ -60,13 +60,15 @@ export function Messaggio({ testo, tipo, iconaCentrata = false, nutrizionista = 
 
 const stili = StyleSheet.create({
   base: { alignSelf: 'stretch', flexDirection: 'row', minHeight: 48, borderRadius: raggio.foto },
-  errore: { paddingVertical: spazio[12], gap: spazio[4], alignItems: 'center', justifyContent: 'center' },
+  // Figma 419:92 e 419:98 (12/12/2026): padding verticale 14, icona centrata sul testo, altezza che segue il testo
+  // (una riga: 14 + 20 + 14 = 48; tre righe di Info: 79).
+  errore: { paddingVertical: spazio[14], gap: spazio[4], alignItems: 'center', justifyContent: 'center' },
   testoErrore: { flexShrink: 1 },
   info: {
-    paddingVertical: spazio[12],
+    paddingVertical: spazio[14],
     paddingHorizontal: spazio[16],
     gap: spazio[12],
-    alignItems: 'flex-start',
+    alignItems: 'center',
     backgroundColor: colori.sfondo.card,
   },
   testoInfo: { flex: 1 },
