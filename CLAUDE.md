@@ -1138,7 +1138,7 @@ npx expo install --fix                   # riallinea versioni alla SDK
   `$device_name` e le proprietà di persona; fasce `fasciaTempo`, `fasciaAttesaLunga` da 10 s, `fasciaAudio`; `codiceErrore`
   e `tipoNotifica` riconducono agli elenchi; `blocchiCompilati`). Test `eventi.test.ts`: nomi stabili, nessun testo libero,
   nessun identificativo, disattivazione in sviluppo. Nomi degli eventi in italiano con i trattini bassi.
-- Eventi (21): `app_aperta`, `carosello_completato`, `consenso_ai`, `notifiche_permesso`, `diario_bozza_salvata`,
+- Eventi dello step 4 (21): `app_aperta`, `carosello_completato`, `consenso_ai`, `notifiche_permesso`, `diario_bozza_salvata`,
   `diario_condiviso`, `diario_vocale_avviato|completato|fallito`, `piano_aperto`, `sostituzione_chiesta`, `ricette_idee`,
   `ricetta_aperta`, `ricetta_salvata`, `revisione_aperta`, `revisione_letta`, `notifica_aperta`, `errore_chiamata`,
   `attesa_lunga`, `prova_analisi` (solo pagina di sviluppo). `registraConsensoAI` e `useConsensoAI` hanno il parametro `dove`,
@@ -1147,6 +1147,19 @@ npx expo install --fix                   # riallinea versioni alla SDK
   `preview` e `production` e nel `.env`, mai nel repo); in `__DEV__` spenta salvo `EXPO_PUBLIC_POSTHOG_IN_SVILUPPO=1` nel
   `.env` (prove sull'emulatore). Pagina `/sviluppo/monitoraggio`: stato dell'analisi, codice anonimo, evento di prova.
   Mai attivare autocapture, Session Replay, sondaggi, `identify` o proprietà di persona senza una decisione esplicita.
+- **Nuova journey (12/12/2026)**: 27 eventi. Nuovi: `prenota_passo` (arrivo sulle schermate della prenotazione), `prenota_esito`,
+  `consulenza_confermata` (`tipo` prima / riprenotazione, solo su `confirmed`), `orario_non_disponibile`, `riprenota_avviata`,
+  `stato_mostrato`; `errore_chiamata` e `attesa_lunga` anche per lead, anteprima, orari, registrazione, conferma, riprenotazione.
+  **Regola di privacy dei passi** (`src/core/prenota/traccia.ts`): mai un passo per q6_1–q6_5 (rami GLP-1 e DCA) né per q7a/q7b;
+  `q6` una volta sola per percorso, così né il nome del passo né il numero di eventi rivelano una risposta. Gli esiti del
+  flusso passano dalla dipendenza `esito` di `creaFlussoPrenota`; l'evento della conferma è deciso da `eventoDopoConferma`
+  (`src/core/prenotazione/pannello.ts`); `useStatoMostrato` nelle rotte `app/stato/*`.
+- **Proprietà `ambiente` su ogni evento** (`sviluppo`, `preview`, `produzione`): `app.config.js` copia `EAS_BUILD_PROFILE` in
+  `extra.profiloBuild`; `ambienteAnalisi` (`eventi.ts`): `__DEV__` → sviluppo, profilo `production` → produzione, tutto il
+  resto → preview. La aggiunge `misura`; senza, il filtro in uscita scarta l'evento. Nelle analisi si filtra
+  `ambiente = produzione`. Da controllare sulla prima build EAS di produzione che `extra.profiloBuild` sia `production`.
+- Verifica della nuova journey: eventi in uscita registrati dal debugger (sostituendo `fetch` e facendo inviare la coda con
+  `inviaOra`), file e confronto in `~/Desktop/censimenti-app/journey-fase3-eventi/`.
 - Verifica del 3/11/2026 sull'emulatore con +test4 (traffico verso PostHog intercettato dal debugger di Metro sostituendo
   `fetch`): ogni evento parte su `/batch/` con le sole proprietà del catalogo più quelle tecniche dell'SDK, senza
   `$device_name`, `$set` o identificativi; all'avvio l'SDK fa una sola GET della configurazione pubblica del progetto
