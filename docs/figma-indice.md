@@ -174,6 +174,10 @@ Componenti usati: Pulsante registrazione `458:161` (Pronto, In registrazione sen
 | Stati · 4.2 · Cambia orario prima della conferma | `556:4038` | 852 |
 | Stati · 4.3 · Nessun orario disponibile (aggiunta il 21/10/2026, step 12) | `738:7520` | 852 |
 | Stati · 5 · Consulenza prenotata | `550:3890` | 852 |
+| Stati · 1.1 · Conferma non riuscita (Notifica breve sopra i pulsanti, 12/12/2026) | `1119:10455` | 852 |
+| Stati · 3.1 · Riepilogo senza orario | `1119:10544` | 852 |
+| Stati · 4.4 · Pannello · orari in caricamento | `1119:10625` | 852 |
+| Stati · 4.5 · Pannello · orari non letti | `1119:10829` | 852 |
 | Stati · 6 · Percorso non ancora attivo | `558:4206` | 852 |
 | Stati · 7 · Percorso concluso | `558:4260` | 852 |
 | Stati · 12 · Consulenza non svolta (no-show) | `562:4195` | 852 |
@@ -245,6 +249,18 @@ Totale: 13 sezioni, 105 schermate.
 | Prenota · 14 · Controlla la tua email (lotto B) | `1042:9249` |
 | Prenota · 15 · Nessuna disponibilità | `1042:9304` |
 | Prenota · 16 · Percorso scaduto | `1102:10000` |
+| Prenota · 14.1 · Controlla la tua email · email inviata di nuovo | `1113:10297` |
+| Prenota · 14.2 · Accesso in corso (rientro automatico) | `1113:10343` |
+| Prenota · 3.1 · Domanda con l'errore di salvataggio (12/12/2026) | `1118:10246` |
+| Prenota · 7.1 · Attesa dell'anteprima · "Ci siamo quasi.." | `1118:10296` |
+| Prenota · 11.1 · Data e ora · orari in caricamento | `1118:10327` |
+| Prenota · 11.2 · Data e ora · orari non letti | `1118:10441` |
+| Prenota · 11.3 · Data e ora · orario non più disponibile | `1118:10563` |
+| Prenota · 11.4 · Data e ora · nessun orario | `1118:10679` |
+| Prenota · 12.2 · Crea il tuo account · errori dei campi | `1118:10795` |
+| Prenota · 12.3 · Crea il tuo account · creazione in corso | `1118:10904` |
+| Prenota · 12.4 · Crea il tuo account · creazione non riuscita | `1118:10979` |
+| Prenota · 14.3 · Controlla la tua email · reinvio non riuscito | `1118:11053` |
 
 ## Note di lettura
 

@@ -510,6 +510,28 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - Fuori da questa fase: riprenotazione a pagamento (Journey 5, 6, 10, 11), testi delle email per la riprenotazione (oggi
   dicono "consulenza iniziale gratuita"), "Prenota una consulenza" in Menu · Appuntamenti.
 
+## Varianti d'errore e di caricamento della nuova journey (12/12/2026)
+
+- Riferimenti: censimento `~/Desktop/censimenti-app/censimento-fase3-schermate-senza-disegno.md` (24 casi); Figma Prenota · 3.1,
+  7.1, 11.1–11.4, 12.2–12.4, 14.3 e Stati · 1.1, 3.1, 4.4, 4.5 (node-id in `docs/figma-indice.md`); confronti in
+  `~/Desktop/censimenti-app/journey-fase3-errori/`.
+- **Messaggio d'errore nella zona dei pulsanti**: sempre il componente `Messaggio tipo="errore"` (blocco icona + testo centrato,
+  testo a sinistra che va a capo) dentro la zona fissa, sopra il pulsante principale (sopra il consenso nell'account):
+  introduzione, domande, data e ora, account. Il contenuto scorre sopra la zona e non le passa sotto.
+- **Selettore degli orari** (`SelettoreOrari`): il titolo "Seleziona il giorno" resta sempre; sotto, la griglia oppure un solo
+  `Segnaposto` (caricamento), l'errore di caricamento con "Riprova", o il messaggio "nessun orario" (`messaggioVuoto`, solo
+  nella pagina "Data e ora"; nel pannello resta la variante "Nessun orario disponibile" con i contatti).
+- **Notifica breve e zona dei pulsanti** (regola generale): dove c'è una zona fissa di pulsanti la Notifica breve sta 8 sopra
+  quella zona e non copre i pulsanti (`NotificaInBasso sopraIlPiede={altezza misurata}`). Oggi lo fa il riepilogo della
+  conferma e della riprenotazione (`SchermataPrenotazione notifica`, Stati · 1.1); le schermate nuove con un piede fisso
+  seguono la stessa regola.
+- **Testi**: quelli del funnel restano identici ("Si è verificato un errore. Riprova." delle domande, "…Riprova tra qualche
+  istante." dell'introduzione, "Non riusciamo a caricare le disponibilità." e "Questo orario non è più disponibile, scegline un
+  altro." di "Data e ora", l'avviso del pannello "Questo orario non è più disponibile: è stato appena prenotato…", "Ci siamo
+  quasi.." con due punti); scritto dall'app per gli orari non letti nel pannello: "Non riusciamo a caricare gli orari
+  disponibili. Riprova tra poco.".
+- Durante la creazione dell'account anche il consenso è attenuato come i campi (Prenota · 12.3).
+
 ## Diario (step 5, lotto 1)
 
 - Logica pura in `src/core/diario/` (`data.ts` date in Europe/Rome, `modello.ts` formati dei campi,
