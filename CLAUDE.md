@@ -467,8 +467,9 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - **`CaricamentoConTesto`** (`src/ui/CaricamentoConTesto.tsx`): riga piccola grigia facoltativa, titolo in Etichetta e i tre
   puntini, centrati, con **4** tra un elemento e l'altro. Lo usano Racconta · 7 (459:922) e · 7.1 (756:7718) e "Accesso in corso"
   della prenotazione (senza la riga grigia).
-- **Barra superiore** (625:382): riquadri di campanella, menu e chiudi larghi 36 e alti 44, margine destro 14, gap 4; l'area
-  toccabile resta 44 × 44 con l'`hitSlop` (4 per lato).
+- **Barra superiore** (625:382): riquadri di campanella, menu e chiudi larghi 36 e alti 44, affiancati senza spazio (icone a
+  12), margine destro 14; l'area toccabile resta 44 × 44 con l'`hitSlop` sul lato esterno di ciascun riquadro (8), senza
+  sovrapporre le due aree.
 
 ## Diario (step 5, lotto 1)
 
