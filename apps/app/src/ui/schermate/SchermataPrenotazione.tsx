@@ -33,7 +33,7 @@ export type SchermataPrenotazioneProps = {
 
 /**
  * Stati · 1 · Consulenza da confermare (Figma 550:3636, stato C) e Stati · 3 · Orario passato senza conferma
- * (550:3754, stato D): barra superiore con il solo Menu, saluto "Ciao Giulia, ci siamo quasi!", card "I tuoi dati",
+ * (550:3754, stato D): barra superiore con il solo Menu, titolo "Giulia, ci siamo quasi!" (senza "Ciao", come in Figma), card "I tuoi dati",
  * "La tua Nutrizionista" e "La tua consulenza" (barrata in D); in fondo "Conferma la consulenza" + "Modifica" (C)
  * oppure "Scegli un nuovo orario" (D).
  */
@@ -58,7 +58,7 @@ export function SchermataPrenotazione({ variante, profilo, slot, confermando = f
     >
       <BarraSuperiore notifiche="nascosta" azione="menu" onAzione={onMenu} />
       <View style={stili.contenuto}>
-        <TitoloAccento prima="Ciao " accento={`${profilo.nome}, `} dopo="ci siamo quasi!" />
+        <TitoloAccento prima="" accento={`${profilo.nome}, `} dopo="ci siamo quasi!" />
         <View style={stili.gruppo}>
           <CardTuoiDati nome={profilo.nomeCompleto} email={profilo.account.email} telefono={profilo.telefono} />
           {profilo.nutrizionista && <CardProfiloNutrizionista nutrizionista={profilo.nutrizionista} />}
