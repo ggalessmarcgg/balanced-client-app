@@ -772,8 +772,8 @@ export const icone = {
     lucideComponente: 'ListChecks',
     tratto: 1.67,
     trattoFigma: 1.67,
-    coloreVariabile: 'azione/primaria',
-    colore: '#347F75',
+    coloreVariabile: 'icona/primaria',
+    colore: '#000000',
     ai: false,
   },
   "20/Orologio": {
@@ -785,8 +785,8 @@ export const icone = {
     lucideComponente: 'Clock',
     tratto: 1.67,
     trattoFigma: 1.67,
-    coloreVariabile: 'azione/primaria',
-    colore: '#347F75',
+    coloreVariabile: 'icona/primaria',
+    colore: '#000000',
     ai: false,
   },
   "20/Più": {
@@ -811,8 +811,8 @@ export const icone = {
     lucideComponente: null,
     tratto: 1.67,
     trattoFigma: 1.67,
-    coloreVariabile: 'azione/primaria',
-    colore: '#347F75',
+    coloreVariabile: 'icona/primaria',
+    colore: '#000000',
     ai: false,
   },
   "20/Spunta": {

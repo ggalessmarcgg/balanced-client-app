@@ -1,5 +1,5 @@
 {
-  "_nota": "Fotografia in sola lettura del file Figma (design system dell'app). Generata con apps/app/scripts/figma/01-variabili-stili.js e 02-icone.js tramite il connettore Figma; da qui scripts/tokens/genera-token.mjs produce src/ui/theme/tokens.generated.ts. Non modificare a mano: rileggere da Figma. Icone rilette il 18/10/2026 sera dopo il ridisegno con Lucide 1.59 e il tratto 1,67 sulle 20. Icone rilette il 23/10/2026 (aggiunta Icona / 24 / Penna, 761:448). Riletto tutto il 12/12/2026 (aggiunti lo stile App/Body details corsivo e le icone 20 Punto elenco 1046:457, Obiettivi 1046:463, Orologio 1046:467).",
+  "_nota": "Fotografia in sola lettura del file Figma (design system dell'app). Generata con apps/app/scripts/figma/01-variabili-stili.js e 02-icone.js tramite il connettore Figma; da qui scripts/tokens/genera-token.mjs produce src/ui/theme/tokens.generated.ts. Non modificare a mano: rileggere da Figma. Icone rilette il 18/10/2026 sera dopo il ridisegno con Lucide 1.59 e il tratto 1,67 sulle 20. Icone rilette il 23/10/2026 (aggiunta Icona / 24 / Penna, 761:448). Riletto tutto il 12/12/2026 (aggiunti lo stile App/Body details corsivo e le icone 20 Punto elenco 1046:457, Obiettivi 1046:463, Orologio 1046:467). Icone rilette il 12/12/2026 sera: Punto elenco 1046:457, Obiettivi 1046:463 (ridisegnata, 5 forme) e Orologio 1046:467 passano dal tratto azione/primaria a icona/primaria.",
   "letturaDel": "2026-12-12",
   "fileKey": "gEx2IMz69sIuUnOYkLBjcf",
   "fileName": "Clients App",
@@ -1304,8 +1304,8 @@
       "size": 20,
       "description": "Lucide list-checks, nella card degli obiettivi dell'anteprima.",
       "strokeWeight": 1.67,
-      "shapes": 4,
-      "stroke": "azione/primaria"
+      "shapes": 5,
+      "stroke": "icona/primaria"
     },
     {
       "id": "1046:467",
@@ -1314,7 +1314,7 @@
       "description": "Lucide clock, durata della consulenza.",
       "strokeWeight": 1.67,
       "shapes": 2,
-      "stroke": "azione/primaria"
+      "stroke": "icona/primaria"
     },
     {
       "id": "626:339",
@@ -1332,7 +1332,7 @@
       "description": "Stella dei punti elenco del questionario (stessa icona del funnel web), colore azione/primaria.",
       "strokeWeight": 1.67,
       "shapes": 1,
-      "stroke": "azione/primaria"
+      "stroke": "icona/primaria"
     },
     {
       "id": "626:335",
