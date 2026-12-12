@@ -436,7 +436,13 @@ npx expo install --fix                   # riallinea versioni alla SDK
   (`internal_error`, compreso il doppio tentativo entro 60 secondi, rete) → "Non siamo riusciti a creare l'account. Riprova tra poco.".
   Alla creazione la copia del percorso (`balanced.prenota`) si cancella.
 - **"Controlla la tua email"** (Prenota 14): email inserita, card promemoria, "Invia di nuovo l'email" con attesa di 60 secondi
-  (all'apertura e dopo ogni invio riuscito o limitato), in fondo "Problemi con l'email? Scrivici su WhatsApp". Nessun "Indietro".
+  (all'apertura e dopo ogni invio riuscito o limitato), esito del reinvio dentro la card sotto la domanda (14.1 `1113:10297`:
+  "Ti abbiamo inviato una nuova email a {email}." con l'email in grassetto), in fondo "Problemi con l'email? Scrivici su
+  WhatsApp". Nessun "Indietro". Mentre l'accesso del rientro è in corso: "Accesso in corso" con i puntini (14.2 `1113:10343`).
+- **Errori del modulo come nel funnel** (verificato dal test di divergenza su `AccountPage.tsx`): le validazioni compaiono solo
+  al tocco su "Crea account e prenota" (mai all'uscita dal campo o mentre si scrive), ognuna sparisce alla modifica del suo
+  campo e il primo campo in errore torna in vista solo se non lo è già (`richiamo`); il messaggio generico sta in cima alla
+  zona del pulsante, sopra il consenso, e resta finché non si tocca di nuovo il pulsante.
   `URL_CONFERMA_EMAIL` = `https://start.joinbalanced.it/email-confermata` per ogni reinvio dell'app (anche "Invia di nuovo il
   link" del login); nessun link universale.
 - **Rientro automatico**: email e password appena inserite stanno **solo nella memoria del flusso** (`credenziali` in
@@ -455,6 +461,14 @@ npx expo install --fix                   # riallinea versioni alla SDK
   `prenota-12-account|prenota-12.1-consenso|prenota-12-errori|prenota-12-avviso|prenota-13-email-registrata|prenota-14-controlla-email|prenota-14-attesa|prenota-14-inviata|…`.
 - Fuori da questo primo tempo: manifesto della privacy iOS e schede degli store (nome e telefono raccolti dal modulo), eventi
   del flusso nel piano di traccia. Confronti e tocchi in `~/Desktop/censimenti-app/journey-fase3-lottoB/`.
+
+## Componenti condivisi ritoccati il 12/12/2026
+
+- **`CaricamentoConTesto`** (`src/ui/CaricamentoConTesto.tsx`): riga piccola grigia facoltativa, titolo in Etichetta e i tre
+  puntini, centrati, con **4** tra un elemento e l'altro. Lo usano Racconta · 7 (459:922) e · 7.1 (756:7718) e "Accesso in corso"
+  della prenotazione (senza la riga grigia).
+- **Barra superiore** (625:382): riquadri di campanella, menu e chiudi larghi 36 e alti 44, margine destro 14, gap 4; l'area
+  toccabile resta 44 × 44 con l'`hitSlop` (4 per lato).
 
 ## Diario (step 5, lotto 1)
 
