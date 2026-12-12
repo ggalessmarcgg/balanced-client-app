@@ -17,6 +17,7 @@ import { CardRacconto } from '@/ui/racconta/CardRacconto';
 import { ComandiRegistrazione, TimerEPulsanteTutorial } from '@/ui/racconta/ComandiRegistrazione';
 import { Pagina } from '@/ui/schermate/Pagina';
 import { Testo } from '@/ui/Testo';
+import { CaricamentoConTesto } from '@/ui/CaricamentoConTesto';
 import { colori, margine, opacita, raggio, spazio } from '@/ui/theme';
 
 export type SchermataRaccontaProps = {
@@ -303,21 +304,9 @@ function CorpoMicrofono({ titolo, testo, attenuato = false }: { titolo: string; 
   );
 }
 
-/** Corpo delle attese 7.1 (trascrizione) e 7 (compilazione): testo di attesa, titolo e pallini a saltello, centrati. */
+/** Corpo delle attese 7.1 (trascrizione) e 7 (compilazione): il caricamento con testo condiviso (riga grigia, titolo, puntini a 4). */
 function CorpoAttesa({ testi }: { testi: { attesa: string; titolo: string } }) {
-  return (
-    <View style={stili.corpoCaricamento} accessibilityLiveRegion="polite">
-      <Testo stile="bodyDetails" colore={colori.testo.secondario} style={stili.testoCentrato}>
-        {testi.attesa}
-      </Testo>
-      <View style={stili.caricamento}>
-        <Testo stile="etichetta" style={stili.testoCentrato} accessibilityRole="header">
-          {testi.titolo}
-        </Testo>
-        <Pulsante etichetta={testi.titolo} livello="terziario" stato="caricamento" style={stili.centrato} />
-      </View>
-    </View>
-  );
+  return <CaricamentoConTesto titolo={testi.titolo} attesa={testi.attesa} />;
 }
 
 /** Corpo delle schermate 4 e 5: "Parla liberamente e racconta" e gli argomenti, centrati in verticale. */
@@ -341,8 +330,6 @@ const stili = StyleSheet.create({
   corpoArgomenti: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', padding: spazio[32], gap: spazio[16] },
   corpoInAlto: { flex: 1, alignSelf: 'stretch', padding: spazio[32], gap: spazio[4] },
   corpoRacconto: { flex: 1, alignSelf: 'stretch', padding: spazio[32], gap: spazio[4] },
-  corpoCaricamento: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', paddingTop: spazio[24], paddingHorizontal: margine.pagina, gap: spazio[24] },
-  caricamento: { alignSelf: 'stretch', alignItems: 'center', gap: spazio[4] },
   cerchio: { width: DIAMETRO_CERCHIO, height: DIAMETRO_CERCHIO, borderRadius: raggio.pieno, backgroundColor: colori.sfondo.card, alignItems: 'center', justifyContent: 'center' },
   cerchioAttenuato: { opacity: opacita.pulsantePrimarioDisabilitato },
   testi: { alignSelf: 'stretch', gap: spazio[8] },
