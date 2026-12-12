@@ -30,6 +30,15 @@ telefono e qualunque proprietà di persona.
   `$timezone`), dimensioni dello schermo, `$session_id` (sessione di 30 minuti dell'SDK), `$lib`/`$lib_version`,
   `$process_person_profile = false`. Il `distinct_id` è il codice casuale dell'installazione: resta uguale dopo "Esci" e
   con un altro account sullo stesso telefono, cambia reinstallando l'app.
+- **Proprietà `ambiente` su tutti gli eventi** (12/12/2026), scelta solo tra `sviluppo`, `preview`, `produzione`: il progetto
+  PostHog è uno solo e le prove non devono mescolarsi ai numeri veri (nelle analisi si filtra `ambiente = produzione`).
+  Si ricava dal **profilo della build**: `app.config.js` copia `EAS_BUILD_PROFILE` (la variabile che EAS imposta durante
+  ogni build con il nome del profilo di `eas.json`) in `extra.profiloBuild`, che l'app legge con `expo-constants`. Regola
+  (`ambienteAnalisi` in `eventi.ts`): bundle di sviluppo (`__DEV__`) → `sviluppo`; profilo `production` → `produzione`;
+  tutto il resto (profilo `preview`, build di rilascio fatta in locale, profilo assente o nuovo) → `preview`. Così una
+  build che non è certamente di produzione non finisce mai tra i numeri veri. Senza `ambiente` valido un evento non parte
+  (terzo livello di controllo). Verifica senza build: `EAS_BUILD_PROFILE=production npx expo config --json` mostra
+  `extra.profiloBuild`.
 - **Aggiungere un evento**: prima qui (con la domanda a cui risponde), poi nel `CATALOGO`, poi la chiamata `misura`.
 - **Richieste dell'SDK oltre agli eventi** (verifica del 3/11/2026 intercettando il traffico sull'emulatore): all'avvio
   una sola GET a `eu-assets.i.posthog.com/array/<chiave>/config` (configurazione pubblica del progetto; l'opzione
@@ -48,6 +57,42 @@ telefono e qualunque proprietà di persona.
 | `carosello_completato` | — | quanti arrivano in fondo al carosello del primo accesso (il carosello compare una volta per telefono) | `app/primo-accesso.tsx` (`fine`) |
 | `consenso_ai` | `risposta` ∈ si, no; `dove` ∈ carosello, sostituzione, ricette, racconta, account | quanti accettano le funzioni AI e dove; quanti rifiutano o revocano. "si" = riga `granted` scritta; "no" = riga `revoked` scritta (Account) oppure "Non ora" (nessuna scrittura) | `servizi/consenso.ts` (`registraConsensoAI`, dopo la scrittura riuscita); "Non ora" in `app/primo-accesso.tsx`, `app/racconta.tsx`, `useSostituzione.ts`, `useRicette.ts` |
 | `notifiche_permesso` | `esito` ∈ concesso, negato, piu_tardi; `dove` ∈ carosello, account | quanti attivano le notifiche al primo accesso; quanti rimandano; quanti le attivano poi dall'Account | `app/primo-accesso.tsx` ("Attiva le notifiche" con la risposta del sistema, "Più tardi"), `servizi/usePermessoNotifiche.ts` (Account) |
+
+### Prenotazione in app, conferma e riprenotazione (nuova journey, 12/12/2026)
+
+Decisioni di Alessandro del 12/12/2026 (censimento `~/Desktop/censimenti-app/censimento-fase3-eventi-posthog.md`). Nessuna
+risposta del questionario, nessun testo, nessun dato dell'account, nessun orario e nessuna nutrizionista entrano negli eventi.
+
+| Evento | Proprietà | Domanda di prodotto | Dove si emette |
+|---|---|---|---|
+| `prenota_passo` | `passo` ∈ intro, q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, intermezzo, attesa_anteprima, anteprima, ricerca_nutrizionista, nutrizionista, data_ora, account, controlla_email, nessuna_disponibilita, percorso_scaduto | imbuto della prenotazione in app: dove ci si ferma tra introduzione, domande, anteprima, nutrizionista, orario, account ed email | `servizi/prenota.ts` (`usePrenota`, all'arrivo su una schermata; regole pure in `core/prenota/traccia.ts`) |
+| `prenota_esito` | `esito` ∈ account_creato, email_gia_registrata, dati_non_validi, errore_account, percorso_ripreso, percorso_ricominciato, rientro_automatico | quanti account nascono dall'app; quanti inciampano su email già registrata, dati o errori; quanti riprendono un percorso lasciato a metà o lo ricominciano; quanti rientrano da soli dopo la conferma dell'email | `core/prenota/flusso.ts` tramite la dipendenza `esito` (collegata a `misura` in `servizi/prenota.ts`) |
+| `consulenza_confermata` | `tipo` ∈ prima, riprenotazione; `orario_cambiato` (booleano) | quante consulenze si confermano nell'app, prime e riprenotate; quanti cambiano l'orario prima di confermare | `servizi/usePrenotazione.ts` (esito `confermata` di "Conferma la consulenza") |
+| `orario_non_disponibile` | `tipo` ∈ prima, riprenotazione | quanto spesso l'orario scelto non è più libero al momento della conferma | `servizi/usePrenotazione.ts` (esito `nonDisponibile`) |
+| `riprenota_avviata` | — | quanti, dopo un annullamento con preavviso, iniziano a riprenotare (confronto con `consulenza_confermata` di tipo riprenotazione) | `servizi/usePrenotazione.ts` ("Scegli un nuovo orario" di Journey 8) |
+| `stato_mostrato` | `situazione` ∈ consulenza_svolta, consulenza_non_svolta, annullata_con_preavviso, annullata_tardi, percorso_concluso, ex_abbonato, sconosciuta, senza_percorso | quante installazioni vedono una schermata di stato bloccata, e quale | `servizi/useStatoMostrato.ts`, dalle rotte `app/stato/*` (una volta per apertura della schermata) |
+
+Regole di questi eventi:
+
+- **`prenota_passo` e i rami sanitari.** Le domande `q6_1`–`q6_5` (rami GLP-1 e DCA) **non si misurano**: comparirebbero solo
+  a chi ha dato una certa risposta sulla salute. Il passo `q6` si segna **una volta sola per percorso**, all'arrivo sulla
+  q6, uguale per tutti: tornando indietro dal gruppo q6 non si segna di nuovo, così né il nome del passo né il numero di
+  eventi rivelano una risposta. Per lo stesso motivo `q7a` e `q7b` (che dipendono dalla risposta alla q7) non si misurano:
+  dopo `q7` viene `q8`. Gli altri passi si segnano a ogni arrivo (anche tornando indietro), mai due volte di fila. Resta
+  visibile solo il tempo trascorso tra `q6` e `intermezzo`, che non si può togliere.
+- **`prenota_esito`**: `dati_non_validi` = tocco su "Crea account e prenota" con campi non validi (controllo dell'app) oppure
+  rifiuto del server per dati o consenso; `errore_account` = ogni altro tentativo non riuscito (rete, errore del server,
+  lead incompleto); il percorso scaduto alla creazione si vede in `prenota_passo` (`percorso_scaduto`). `percorso_ripreso` =
+  "Inizia" con un percorso salvato sul telefono; `percorso_ricominciato` = "Ricomincia" dalla schermata del percorso scaduto;
+  `rientro_automatico` = accesso riuscito al ritorno in primo piano da "Controlla la tua email".
+- **`consulenza_confermata`** parte solo quando la funzione risponde `confirmed`: mai su `already_confirmed` (consulenza già
+  in programma), che non è una prenotazione nuova. `orario_cambiato`: nella prima conferma vero se l'orario confermato è
+  stato scelto nell'app al posto di quello del funnel; nella riprenotazione vero se l'orario è stato scelto più di una volta
+  ("Modifica", oppure nuovo orario dopo un rifiuto).
+- **`orario_non_disponibile`**: orario preso (`slot_taken`), non più tra i liberi (`slot_unavailable`) o giorno pieno (`day_full`).
+- **`stato_mostrato`**: `senza_percorso` = account senza scheda cliente (stato L); `sconosciuta` = situazione che questa
+  versione non conosce e senza app completa (stato O). Le situazioni con l'app completa non hanno una schermata di stato.
+- **Si misura anche con i servizi finti di sviluppo**: gli eventi delle prove hanno `ambiente = sviluppo`.
 
 ### Diario
 
@@ -86,7 +131,7 @@ telefono e qualunque proprietà di persona.
 
 | Evento | Proprietà | Domanda di prodotto | Dove si emette |
 |---|---|---|---|
-| `errore_chiamata` | `funzione` ∈ avvio, diario_salva, diario_condividi, piano, trascrivi, compila, alternative, idee, ricetta; `codice` (elenco chiuso: `rete`, `tempo_scaduto`, `risposta_non_valida`, `sessione_assente`, i codici stabili del server degli agenti, `http_4xx`, `http_5xx`, `altro`) | quanto pesa la rete nei fallimenti; quali funzioni del server falliscono e con quale codice (il dettaglio è in Sentry e nei registri del server) | `servizi/analisi.ts` (`registraChiamata`) dalle chiamate al server degli agenti in `racconta.ts`, `sostituzione.ts`, `ricette.ts`; funzione del piano in `piano.ts`; scritture del diario in `giornate.ts` e `condivisione.ts`; lettura di avvio in `app/index.tsx` |
+| `errore_chiamata` | `funzione` ∈ avvio, diario_salva, diario_condividi, piano, trascrivi, compila, alternative, idee, ricetta e, dal 12/12/2026, le funzioni della prenotazione: lead (creazione, risposte, assegnazione, orario desiderato), anteprima, orari, registrazione, conferma, riprenotazione; `codice` (elenco chiuso: `rete`, `tempo_scaduto`, `risposta_non_valida`, `sessione_assente`, i codici stabili del server degli agenti, i codici stabili delle funzioni della prenotazione — `lead_expired`, `email_exists`, `slot_taken`, `not_eligible`…, elenco in `CODICI_ERRORE` —, `http_4xx`, `http_5xx`, `altro`) | quanto pesa la rete nei fallimenti; quali funzioni del server falliscono e con quale codice (il dettaglio è in Sentry e nei registri del server) | `servizi/analisi.ts` (`registraChiamata`) dalle chiamate al server degli agenti in `racconta.ts`, `sostituzione.ts`, `ricette.ts`; funzione del piano in `piano.ts`; scritture del diario in `giornate.ts` e `condivisione.ts`; lettura di avvio in `app/index.tsx`; prenotazione: client avvolto in `servizi/prenota.ts`, orari e conferma in `servizi/usePrenotazione.ts` (ogni risposta non riuscita, anche quelle che hanno già un evento proprio; restano anche in Sentry) |
 | `attesa_lunga` | `funzione` (come sopra); `secondi` (fascia, da `10_20s` in su) | quanti vedono "Ancora qualche secondo…"; quali funzioni superano i 10 s e di quanto | `servizi/analisi.ts` (`registraChiamata`: ogni chiamata, riuscita o no, oltre i 10 s) |
 | `prova_analisi` | — | nessuna: serve solo a verificare che gli eventi arrivino (pagina `/sviluppo/monitoraggio`, in sviluppo o con `EXPO_PUBLIC_PAGINA_MONITORAGGIO=1`) | `app/sviluppo/monitoraggio.tsx` |
 
@@ -95,7 +140,11 @@ telefono e qualunque proprietà di persona.
 - Schermate viste (`$screen`), tocchi, durata per schermata: richiederebbero la cattura automatica o il nome della rotta a
   ogni cambio; rimandati finché non serve una domanda precisa.
 - Accesso (esiti del login, recupero password): la schermata è prima dell'app; si misurerà con un evento dedicato se serve.
-- Stato del cliente (A–L), prenotazioni, Account (promemoria, eliminazione), menu, peso e misure: rimandati.
+- Stato del cliente con l'app completa (abbonato, consulenza in programma), Account (promemoria, eliminazione), menu, peso e
+  misure: rimandati. Dal 12/12/2026 si misurano invece la prenotazione in app, la conferma, la riprenotazione gratuita e le
+  schermate di stato bloccate (sezione sopra).
+- Nella prenotazione: le risposte, i rami GLP-1 e DCA, la nutrizionista assegnata, il giorno e l'ora scelti, i campi
+  dell'account, il reinvio dell'email di conferma.
 - Qualunque cosa richieda un identificativo della persona (percorsi del singolo cliente tra funnel e app, §C3 del censimento).
 
 ## Verifica
