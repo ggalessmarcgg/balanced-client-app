@@ -183,7 +183,8 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
         servizi.statoCambiato(router);
         return;
       case 'errore':
-        if (__DEV__) console.warn('[prenotazione] conferma non riuscita', esito.codice);
+        // console.log e non warn: il riquadro di LogBox coprirebbe la Notifica breve in fondo.
+        if (__DEV__) console.log('[prenotazione] conferma non riuscita', esito.codice);
         setAvviso({ chiave: Date.now(), testo: TESTI_CONFERMA.errore });
         return;
       default:
