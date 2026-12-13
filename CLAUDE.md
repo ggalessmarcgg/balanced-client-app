@@ -434,8 +434,8 @@ npx expo install --fix                   # riallinea versioni alla SDK
 
 - Riferimenti: nuova-customer-journey v0.10 §3; funzione `client-signup-v3` di onboarding-v2 (unica per sito e app, sorgente in
   `~/Desktop/onboarding-v2/supabase/functions/client-signup-v3/`, sola lettura); Figma Prenota · 12 `1042:9043`, 12.1 `1059:9914`,
-  13 `1042:9147`, 14 `1042:9249`, Stati · 5 `550:3890`. **Solo client finto**: `PRENOTA_CLIENT_VERO` resta falso, nessuna chiamata
-  reale alla v3, ad Auth o alla conferma finché non lo decide Alessandro.
+  13 `1042:9147`, 14 `1042:9249`, Stati · 5 `550:3890`. Dal 13/12/2026 `PRENOTA_CLIENT_VERO` è acceso: le build di
+  rilascio chiamano la v3 e Auth; in sviluppo resta il client finto (vedi il lotto A).
 - **Account** (`src/core/prenota/account.ts`): modulo con nome e cognome, email, telefono, password (almeno 8 caratteri; il login
   resta a 6), validazioni e testi del funnel, consenso "Accetto i Termini e l'Informativa privacy" non preselezionato
   (`src/ui/prenota/Consenso.tsx`, 1038:463, link nel browser interno) che sblocca "Crea account e prenota". **Un solo tentativo
