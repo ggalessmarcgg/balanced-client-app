@@ -18,6 +18,7 @@ import {
   messaggioPerEsito,
   nuovaCardInAttesa,
   orarioDellaCard,
+  secondiAlReinvio,
   TESTI_RIPRENOTA,
   VALIDITA_CARD_MS,
 } from './pagamento.ts';
@@ -156,6 +157,43 @@ describe('card "In attesa di conferma"', () => {
     assert.equal(cardInAttesaDa(JSON.stringify({ ...card, nutrizionista: { foto: 'x' } }), ADESSO)?.nutrizionista, null);
   });
 
+  it('conto alla rovescia del reinvio: 60 secondi dal primo invio riuscito, poi si può reinviare', () => {
+    assert.equal(secondiAlReinvio(card, ADESSO), 60);
+    assert.equal(secondiAlReinvio(card, dopo(1)), 60);
+    assert.equal(secondiAlReinvio(card, dopo(1_000)), 59);
+    assert.equal(secondiAlReinvio(card, dopo(59_001)), 1);
+    assert.equal(secondiAlReinvio(card, dopo(60_000)), 0);
+    assert.equal(secondiAlReinvio(card, dopo(5 * 60_000)), 0);
+    assert.equal(TESTI_RIPRENOTA.reinviaTra(60), 'Invia di nuovo tra 60 s');
+  });
+
+  it('conto alla rovescia: un reinvio riuscito o un altro orario (card nuova) fanno ripartire il minuto', () => {
+    // Reinvio riuscito 90 secondi dopo: stessa data e ora, nuovo momento dell'invio.
+    const reinviata = nuovaCardInAttesa(orarioDellaCard(card), card.nutrizionista, dopo(90_000));
+    assert.equal(secondiAlReinvio(card, dopo(90_000)), 0);
+    assert.equal(secondiAlReinvio(reinviata, dopo(90_000)), 60);
+    assert.equal(secondiAlReinvio(reinviata, dopo(100_000)), 50);
+    const altroOrario = nuovaCardInAttesa({ date: '2026-12-18', time: '09:00' }, NUTRIZIONISTA, dopo(200_000));
+    assert.equal(secondiAlReinvio(altroOrario, dopo(215_000)), 45);
+  });
+
+  it('conto alla rovescia: dopo la chiusura e la riapertura dell\'app restano solo i secondi che mancano', () => {
+    // La card torna dal portachiavi con l'ora dell'ultimo invio: riaperta dopo 25 secondi ne mancano 35.
+    const riletta = cardInAttesaDa(JSON.stringify(card), dopo(25_000));
+    assert.ok(riletta);
+    assert.equal(secondiAlReinvio(riletta, dopo(25_000)), 35);
+    // Riaperta dopo più di un minuto: nessuna attesa.
+    const piuTardi = cardInAttesaDa(JSON.stringify(card), dopo(3 * 60_000));
+    assert.ok(piuTardi);
+    assert.equal(secondiAlReinvio(piuTardi, dopo(3 * 60_000)), 0);
+  });
+
+  it('conto alla rovescia: con troppe_richieste la card non cambia e restano i secondi che mancano al minuto; mai più di 60', () => {
+    assert.equal(secondiAlReinvio(card, dopo(40_000)), 20);
+    assert.equal(secondiAlReinvio(card, dopo(-30_000)), 60);
+    assert.equal(secondiAlReinvio({ ...card, richiestaIl: 'x' }, ADESSO), 0);
+  });
+
   it('sparisce quando lo stato non è più I o K', () => {
     assert.equal(cardDaScartare('I'), false);
     assert.equal(cardDaScartare('K'), false);
@@ -209,6 +247,16 @@ describe('cablaggio della riprenotazione dagli stati I e K', () => {
     assert.equal(validaProprieta('riprenota_esito', { esito: 'inviata', ora: '18:30' } as never), null);
     assert.equal(validaProprieta('riprenota_avviata', {} as never), null);
     assert.equal(validaProprieta('consulenza_confermata', { tipo: 'riprenotazione_a_pagamento', orario_cambiato: false } as never), null);
+  });
+
+  it('il reinvio non parte finché il pulsante è in attesa, e la card nuova nasce solo da "inviata"', () => {
+    assert.match(hook, /if \(card && secondiAlReinvio\(card, new Date\(\)\) === 0\) void invia\(orarioDellaCard\(card\), 'reinvio'\)/);
+    // Dopo troppe_richieste la card (e quindi l'ora dell'ultimo invio) resta quella di prima.
+    const ramoPredefinito = hook.slice(hook.indexOf('default:'), hook.indexOf("if (esito.tipo === 'nonIdoneo')"));
+    assert.doesNotMatch(ramoPredefinito, /salvaCard|setLetta/);
+    const schermata = leggi('src/ui/schermate/SchermataInAttesaConferma.tsx');
+    assert.match(schermata, /<PulsanteReinvio key=\{card\.richiestaIl\}/);
+    assert.match(schermata, /TESTI_RIPRENOTA\.reinviaTra\(secondi\)/);
   });
 
   it('la card si salva solo dopo "inviata" e si cancella al cambio di stato', () => {

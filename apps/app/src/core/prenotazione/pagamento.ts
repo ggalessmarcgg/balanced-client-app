@@ -94,6 +94,8 @@ export const TESTI_RIPRENOTA = {
   inAttesa: 'In attesa di conferma',
   domandaReinvio: "Non hai ricevuto l'email o il link è scaduto?",
   reinvia: "Invia di nuovo l'email",
+  /** Attesa dopo un invio riuscito, come Prenota · 14 e · 14.1. */
+  reinviaTra: (secondi: number) => `Invia di nuovo tra ${secondi} s`,
   altroOrario: 'Scegli un altro orario',
   problemi: { prima: "Problemi con l'email? ", evidenza: 'Scrivici su WhatsApp' },
   /** Avviso del pannello riaperto: `TESTI_PANNELLO.linkNonDisponibile` in conferma.ts (stesso testo). */
@@ -125,7 +127,11 @@ export function messaggioPerEsito(esito: EsitoRichiestaLink): MessaggioRiprenota
 /** Validità del link inviato per email: dopo, la card sparisce e si torna alla schermata dello stato. */
 export const VALIDITA_CARD_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Ciò che la card mostra: giorno, ora e nutrizionista dell'ultima richiesta riuscita, con il momento della richiesta. */
+/**
+ * Ciò che la card mostra: giorno, ora e nutrizionista dell'ultima richiesta riuscita, con il momento della richiesta.
+ * `richiestaIl` è l'ora dell'ultimo invio riuscito (prima richiesta, reinvio o altro orario): da lì partono sia i sette
+ * giorni della card sia i 60 secondi di attesa del reinvio, che così riprendono giusti anche dopo aver chiuso l'app.
+ */
 export type CardInAttesa = { data: string; ora: string; nutrizionista: { nome: string; foto: string | null } | null; richiestaIl: string };
 
 /** Nel portachiavi, una per account: un altro account sullo stesso telefono non la vede. */
@@ -148,6 +154,21 @@ export function cardAncoraValida(card: CardInAttesa, adesso: Date): boolean {
   if (trascorso < 0 || trascorso >= VALIDITA_CARD_MS) return false;
   const orario = istanteRoma(card.data, card.ora);
   return orario !== null && adesso.getTime() < orario.getTime();
+}
+
+/** Attesa tra un invio riuscito e il reinvio successivo, come nel login e in Prenota · 14. */
+export const ATTESA_REINVIO_S = 60;
+
+/**
+ * Secondi che mancano prima di poter reinviare l'email (0 = si può): il minuto si conta dall'ultimo invio riuscito salvato
+ * nella card, quindi dopo la riapertura dell'app restano solo i secondi che mancano. Vale anche dopo `troppe_richieste`:
+ * il pulsante resta in attesa per ciò che manca al minuto. Mai più di 60, anche con l'orologio spostato.
+ */
+export function secondiAlReinvio(card: CardInAttesa, adesso: Date): number {
+  const richiesta = Date.parse(card.richiestaIl);
+  if (Number.isNaN(richiesta)) return 0;
+  const mancano = Math.ceil((richiesta + ATTESA_REINVIO_S * 1000 - adesso.getTime()) / 1000);
+  return Math.min(ATTESA_REINVIO_S, Math.max(0, mancano));
 }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;

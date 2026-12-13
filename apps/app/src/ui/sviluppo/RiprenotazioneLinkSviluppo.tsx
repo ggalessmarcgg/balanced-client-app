@@ -15,8 +15,8 @@ export type ScenarioRiprenotazioneLink = {
   codice: CodiceRiprenota;
   /** Risposta alla prima richiesta (dalla seconda in poi: inviata). `http` = HTTP 500 con il dettaglio `imprevisto`. */
   primo?: CodiceRichiestaLink | 'http';
-  /** Si parte con una card già salvata (Journey · 11); `scaduta` = richiesta di più di sette giorni fa; `orarioPassato` = orario scelto di ieri. */
-  card?: 'valida' | 'scaduta' | 'orarioPassato';
+  /** Si parte con una card già salvata (Journey · 11); `scaduta` = richiesta di più di sette giorni fa; `orarioPassato` = orario scelto di ieri; `appenaInviata` = inviata 20 secondi fa (reinvio in attesa per altri 40). */
+  card?: 'valida' | 'scaduta' | 'orarioPassato' | 'appenaInviata';
   /** Il pannello degli orari si apre da solo (per gli screenshot). */
   apri?: boolean;
 };
@@ -35,6 +35,7 @@ export const SCENARI_RIPRENOTAZIONE_LINK = {
   'journey-11-reinvio-errore': { codice: 'K', card: 'valida', primo: 'http' },
   'journey-11-reinvio-non-disponibile': { codice: 'K', card: 'valida', primo: 'orario_non_disponibile' },
   'journey-11-non-idoneo': { codice: 'I', card: 'valida', primo: 'non_idoneo' },
+  'journey-11-attesa-reinvio': { codice: 'K', card: 'appenaInviata' },
   'journey-11-scaduta': { codice: 'K', card: 'scaduta' },
   'journey-11-orario-passato': { codice: 'I', card: 'orarioPassato' },
 } as const satisfies Record<string, ScenarioRiprenotazioneLink>;
@@ -58,7 +59,8 @@ const attesa = (ms: number) => new Promise<void>((risolvi) => setTimeout(risolvi
 function creaServiziFinti(scenario: ScenarioRiprenotazioneLink): ServiziRiprenotaLink {
   const oggi = dataOggiRoma(new Date());
   const primoOrario = scenario.card === 'orarioPassato' ? { date: aggiungiGiorni(oggi, -1), time: '09:00' } : (orariFinti(oggi)[0] ?? { date: oggi, time: '09:00' });
-  const richiestaIl = new Date(Date.now() - (scenario.card === 'scaduta' ? VALIDITA_CARD_MS + 60_000 : 60_000));
+  // Le card "valide" hanno più di un minuto: il reinvio è subito disponibile, come dopo una riapertura dell'app.
+  const richiestaIl = new Date(Date.now() - (scenario.card === 'scaduta' ? VALIDITA_CARD_MS + 60_000 : scenario.card === 'appenaInviata' ? 20_000 : 61_000));
   let salvata = scenario.card ? JSON.stringify(nuovaCardInAttesa(primoOrario, NUTRIZIONISTA, richiestaIl)) : null;
   let richieste = 0;
   return {

@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DURATA_VISITA_MINUTI, fasciaOraria } from '@/core/appuntamenti/appuntamenti';
 import { etichettaData } from '@/core/diario/data';
-import { TESTI_RIPRENOTA, type CardInAttesa, type MessaggioRiprenota } from '@/core/prenotazione/pagamento';
+import { secondiAlReinvio, TESTI_RIPRENOTA, type CardInAttesa, type MessaggioRiprenota } from '@/core/prenotazione/pagamento';
 import { CardAccount } from '@/ui/CardAccount';
 import { FotoProfilo } from '@/ui/FotoProfilo';
 import { Icona } from '@/ui/icone';
@@ -50,6 +50,20 @@ function TestoConEvidenza({ prima, evidenza, dopo }: { prima: string; evidenza: 
       {dopo}
     </Testo>
   );
+}
+
+/**
+ * "Invia di nuovo l'email" con l'attesa di 60 secondi dall'ultimo invio riuscito (salvato nella card), come Prenota · 14 e
+ * · 14.1: finché mancano secondi il pulsante è disattivato e li conta; riaprendo l'app riparte da quelli che mancano.
+ */
+function PulsanteReinvio({ card, reinvio, onReinvia }: { card: CardInAttesa; reinvio: boolean; onReinvia?: () => void }) {
+  const [secondi, setSecondi] = useState(() => secondiAlReinvio(card, new Date()));
+  useEffect(() => {
+    const timer = setInterval(() => setSecondi(secondiAlReinvio(card, new Date())), 500);
+    return () => clearInterval(timer);
+  }, [card]);
+  if (secondi > 0) return <Pulsante etichetta={TESTI_RIPRENOTA.reinviaTra(secondi)} livello="secondario" stato="disabilitato" />;
+  return <Pulsante etichetta={TESTI_RIPRENOTA.reinvia} livello="secondario" stato={reinvio ? 'caricamento' : 'normale'} onPress={onReinvia} />;
 }
 
 /**
@@ -114,7 +128,8 @@ export function SchermataInAttesaConferma({ card, email, account, onAccount, rei
           <View style={stili.cardReinvio}>
             <Testo stile="etichetta">{t.domandaReinvio}</Testo>
             {esitoReinvio === 'inviata' ? <TestoConEvidenza prima={t.reinviata.prima} evidenza={email} dopo={t.reinviata.dopo} /> : esitoReinvio ? <Testo stile="body">{t.troppeRichieste}</Testo> : null}
-            <Pulsante etichetta={t.reinvia} livello="secondario" stato={reinvio ? 'caricamento' : 'normale'} onPress={onReinvia} />
+            {/* La chiave fa ripartire il conto a ogni invio riuscito (reinvio, altro orario). */}
+            <PulsanteReinvio key={card.richiestaIl} card={card} reinvio={reinvio} onReinvia={onReinvia} />
           </View>
           <CardAccount nomeCompleto={account.nomeCompleto} iniziali={account.iniziali} onPress={onAccount} />
         </View>

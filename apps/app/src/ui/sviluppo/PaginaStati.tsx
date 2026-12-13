@@ -68,6 +68,7 @@ export const STATI_SVILUPPO = [
   ['journey-11-reinvio-errore', 'K · Journey 11 · "Invia di nuovo l\'email": errore HTTP con "Riprova"'],
   ['journey-11-reinvio-non-disponibile', 'K · Journey 11 · "Invia di nuovo l\'email": orario non più disponibile (la card sparisce)'],
   ['journey-11-non-idoneo', 'I · Journey 11 · "Invia di nuovo l\'email": non idoneo'],
+  ['journey-11-attesa-reinvio', 'K · Journey 11 · riaperta 20 secondi dopo l\'invio: "Invia di nuovo tra 40 s"'],
   ['journey-11-scaduta', 'K · Card più vecchia di sette giorni: torna Journey 5'],
   ['journey-11-orario-passato', 'I · Card con l\'orario scelto già passato: torna Journey 6'],
   ['M', 'M · Journey 8 · Consulenza annullata con preavviso (1043:9668): riprenotazione gratuita con i servizi finti, fino a Oggi'],
@@ -393,6 +394,7 @@ export function SchermataSviluppo({ chiave }: { chiave: ChiaveStatoSviluppo }) {
     case 'journey-11-reinvio-errore':
     case 'journey-11-reinvio-non-disponibile':
     case 'journey-11-non-idoneo':
+    case 'journey-11-attesa-reinvio':
     case 'journey-11-scaduta':
     case 'journey-11-orario-passato':
       return <RiprenotazioneLinkSviluppo scenario={SCENARI_RIPRENOTAZIONE_LINK[chiave as ChiaveRiprenotazioneLink]} />;

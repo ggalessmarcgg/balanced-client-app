@@ -9,7 +9,7 @@ import { AppState } from 'react-native';
 
 import type { MotivoPannello } from '@/core/prenotazione/conferma';
 import type { OrarioDisponibile, StatoOrari } from '@/core/prenotazione/orari';
-import { cardAncoraValida, esitoPerAnalisi, messaggioPerEsito, nuovaCardInAttesa, orarioDellaCard, TESTI_RIPRENOTA, type CardInAttesa, type CodiceRiprenota, type EsitoRichiestaLink, type MessaggioRiprenota } from '@/core/prenotazione/pagamento';
+import { cardAncoraValida, esitoPerAnalisi, messaggioPerEsito, nuovaCardInAttesa, orarioDellaCard, secondiAlReinvio, TESTI_RIPRENOTA, type CardInAttesa, type CodiceRiprenota, type EsitoRichiestaLink, type MessaggioRiprenota } from '@/core/prenotazione/pagamento';
 import { apriPannello, chiudiPannello, orariLetti, scegliOrario, STATO_PANNELLO_INIZIALE } from '@/core/prenotazione/pannello';
 import type { StatoCliente } from '@/core/stato/stato';
 import { misura, registraChiamata } from '@/servizi/analisi';
@@ -233,7 +233,8 @@ export function useRiprenotazioneLink(statoCliente: StatoRiprenotaLink, servizi:
     if (scelta) void invia(scelta, 'pannello');
   }, [invia, scelta]);
   const onReinvia = useCallback(() => {
-    if (card) void invia(orarioDellaCard(card), 'reinvio');
+    // Entro il minuto dall'ultimo invio riuscito il pulsante è in attesa: nessuna richiesta.
+    if (card && secondiAlReinvio(card, new Date()) === 0) void invia(orarioDellaCard(card), 'reinvio');
   }, [card, invia]);
   const onRiprova = useCallback(() => {
     if (ultima.current) void invia(ultima.current.orario, ultima.current.origine);
