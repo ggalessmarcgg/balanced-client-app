@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { dataOggiRoma } from '@/core/diario/data';
+import { aggiungiGiorni, dataOggiRoma } from '@/core/diario/data';
 import { orariFinti } from '@/core/prenota/clientFinto';
 import { cardInAttesaDa, interpretaRispostaRichiestaLink, nuovaCardInAttesa, VALIDITA_CARD_MS, type CodiceRichiestaLink, type CodiceRiprenota } from '@/core/prenotazione/pagamento';
 import type { Profilo } from '@/core/stato/stato';
@@ -15,8 +15,8 @@ export type ScenarioRiprenotazioneLink = {
   codice: CodiceRiprenota;
   /** Risposta alla prima richiesta (dalla seconda in poi: inviata). `http` = HTTP 500 con il dettaglio `imprevisto`. */
   primo?: CodiceRichiestaLink | 'http';
-  /** Si parte con una card già salvata (Journey · 11); `scaduta` = richiesta di più di sette giorni fa. */
-  card?: 'valida' | 'scaduta';
+  /** Si parte con una card già salvata (Journey · 11); `scaduta` = richiesta di più di sette giorni fa; `orarioPassato` = orario scelto di ieri. */
+  card?: 'valida' | 'scaduta' | 'orarioPassato';
   /** Il pannello degli orari si apre da solo (per gli screenshot). */
   apri?: boolean;
 };
@@ -36,6 +36,7 @@ export const SCENARI_RIPRENOTAZIONE_LINK = {
   'journey-11-reinvio-non-disponibile': { codice: 'K', card: 'valida', primo: 'orario_non_disponibile' },
   'journey-11-non-idoneo': { codice: 'I', card: 'valida', primo: 'non_idoneo' },
   'journey-11-scaduta': { codice: 'K', card: 'scaduta' },
+  'journey-11-orario-passato': { codice: 'I', card: 'orarioPassato' },
 } as const satisfies Record<string, ScenarioRiprenotazioneLink>;
 export type ChiaveRiprenotazioneLink = keyof typeof SCENARI_RIPRENOTAZIONE_LINK;
 
@@ -56,7 +57,7 @@ const attesa = (ms: number) => new Promise<void>((risolvi) => setTimeout(risolvi
 /** Servizi finti di uno scenario: contatore delle richieste e card "salvata" in memoria, riletta con la regola vera dei sette giorni. */
 function creaServiziFinti(scenario: ScenarioRiprenotazioneLink): ServiziRiprenotaLink {
   const oggi = dataOggiRoma(new Date());
-  const primoOrario = orariFinti(oggi)[0] ?? { date: oggi, time: '09:00' };
+  const primoOrario = scenario.card === 'orarioPassato' ? { date: aggiungiGiorni(oggi, -1), time: '09:00' } : (orariFinti(oggi)[0] ?? { date: oggi, time: '09:00' });
   const richiestaIl = new Date(Date.now() - (scenario.card === 'scaduta' ? VALIDITA_CARD_MS + 60_000 : 60_000));
   let salvata = scenario.card ? JSON.stringify(nuovaCardInAttesa(primoOrario, NUTRIZIONISTA, richiestaIl)) : null;
   let richieste = 0;
@@ -69,7 +70,7 @@ function creaServiziFinti(scenario: ScenarioRiprenotazioneLink): ServiziRiprenot
       await attesa(900);
       richieste += 1;
       const primo = richieste === 1 ? (scenario.primo ?? 'inviata') : 'inviata';
-      if (primo === 'http') return interpretaRispostaRichiestaLink(500, { success: false, code: 'imprevisto' });
+      if (primo === 'http') return interpretaRispostaRichiestaLink(500, { success: false, dettaglio: 'imprevisto' });
       return interpretaRispostaRichiestaLink(200, { success: primo === 'inviata', code: primo });
     },
     leggiCard: async () => cardInAttesaDa(salvata, new Date()),

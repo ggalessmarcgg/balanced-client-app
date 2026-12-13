@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { TESTI_RIPRENOTA, type CodiceRiprenota } from '@/core/prenotazione/pagamento';
+import { inizialiNome } from '@/core/account/account';
 import type { Profilo } from '@/core/stato/stato';
 import type { RiprenotaLink } from '@/servizi/useRiprenotazioneLink';
 import { PannelloSceltaOrario } from '@/ui/prenotazione/PannelloSceltaOrario';
@@ -62,6 +63,9 @@ export function FlussoRiprenotazioneLink({ codice, profilo, riprenota: r, onEsci
     return (
       <SchermataInAttesaConferma
         card={r.card}
+        email={profilo.account.email}
+        account={{ nomeCompleto: profilo.nomeCompleto, iniziali: inizialiNome(profilo.nomeCompleto) }}
+        onAccount={onAccount}
         reinvio={r.invio === 'reinvio'}
         esitoReinvio={r.esitoReinvio}
         messaggio={r.messaggio}

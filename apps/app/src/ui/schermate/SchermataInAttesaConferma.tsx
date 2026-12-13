@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { DURATA_VISITA_MINUTI, fasciaOraria } from '@/core/appuntamenti/appuntamenti';
 import { etichettaData } from '@/core/diario/data';
 import { TESTI_RIPRENOTA, type CardInAttesa, type MessaggioRiprenota } from '@/core/prenotazione/pagamento';
+import { CardAccount } from '@/ui/CardAccount';
 import { FotoProfilo } from '@/ui/FotoProfilo';
 import { Icona } from '@/ui/icone';
 import { Messaggio } from '@/ui/Messaggio';
@@ -16,10 +17,15 @@ import { colori, margine, raggio, spazio, testi } from '@/ui/theme';
 
 export type SchermataInAttesaConfermaProps = {
   card: CardInAttesa;
+  /** Email dell'account, in grassetto nel testo principale e nell'esito del reinvio. */
+  email: string;
+  /** Card "Il tuo account" (1141:50): apre l'Account a schermo intero. */
+  account: { nomeCompleto: string; iniziali: string };
+  onAccount?: () => void;
   /** "Invia di nuovo l'email" in caricamento. */
   reinvio?: boolean;
   /** Esito del reinvio, sotto la domanda nella card (come Prenota · 14.1). */
-  esitoReinvio?: string | null;
+  esitoReinvio?: 'inviata' | 'troppeRichieste' | null;
   /** Messaggio nella zona dei pulsanti (non idoneo, nutrizionista non disponibile). */
   messaggio?: MessaggioRiprenota | null;
   onReinvia?: () => void;
@@ -33,13 +39,26 @@ export type SchermataInAttesaConfermaProps = {
 
 const FOTO_NUTRIZIONISTA = 20;
 
+/** Testo Body con una parte in Etichetta (SemiBold), come in "Controlla la tua email" della prenotazione. */
+function TestoConEvidenza({ prima, evidenza, dopo }: { prima: string; evidenza: string; dopo: string }) {
+  return (
+    <Testo stile="body" style={stili.pieno}>
+      {prima}
+      <Text style={testi.etichetta} maxFontSizeMultiplier={LIMITE_INGRANDIMENTO_TESTO}>
+        {evidenza}
+      </Text>
+      {dopo}
+    </Testo>
+  );
+}
+
 /**
- * Journey · 11 · Riprenotazione · in attesa di conferma (Figma 1062:10102): "Serve aiuto?", titolo "Controlla la tua
- * email", card "In attesa di conferma" con giorno, ora e nutrizionista dell'orario scelto (salvata sul telefono), card
- * del reinvio e in fondo "Problemi con l'email? Scrivici su WhatsApp". "Scegli un altro orario" ed "Esci" non sono nel
- * disegno: servono a cambiare orario (nuova richiesta) e a non restare bloccati per i sette giorni della card.
+ * Journey · 11 · Riprenotazione · in attesa di conferma (Figma 1062:10102, ridisegnata il 13/12/2026): "Serve aiuto?",
+ * titolo "Controlla la tua email", card "In attesa di conferma" con giorno, ora e nutrizionista dell'orario scelto
+ * (salvata sul telefono), card del reinvio, card "Il tuo account"; in fondo "Scegli un altro orario" (secondario),
+ * "Esci" e "Problemi con l'email? Scrivici su WhatsApp". La pagina è più alta dello schermo (944) e scorre.
  */
-export function SchermataInAttesaConferma({ card, reinvio = false, esitoReinvio = null, messaggio = null, onReinvia, onAltroOrario, onEsci, onWhatsApp, onAltezzaPiede, sovrapposti }: SchermataInAttesaConfermaProps) {
+export function SchermataInAttesaConferma({ card, email, account, onAccount, reinvio = false, esitoReinvio = null, messaggio = null, onReinvia, onAltroOrario, onEsci, onWhatsApp, onAltezzaPiede, sovrapposti }: SchermataInAttesaConfermaProps) {
   const t = TESTI_RIPRENOTA;
   return (
     <Pagina
@@ -47,7 +66,7 @@ export function SchermataInAttesaConferma({ card, reinvio = false, esitoReinvio 
       piede={
         <View style={stili.azioni} onLayout={onAltezzaPiede ? (e) => onAltezzaPiede(e.nativeEvent.layout.height) : undefined}>
           {messaggio ? <Messaggio tipo={messaggio.tipo} testo={messaggio.testo} /> : null}
-          <Pulsante etichetta={t.altroOrario} livello="terziario" onPress={reinvio ? undefined : onAltroOrario} style={stili.centrato} />
+          <Pulsante etichetta={t.altroOrario} livello="secondario" onPress={reinvio ? undefined : onAltroOrario} />
           <Pulsante etichetta="Esci" livello="terziario" onPress={onEsci} style={stili.centrato} />
           <Pressable onPress={onWhatsApp} accessibilityRole="link" style={stili.problemi}>
             <Testo stile="bodyDetails" style={stili.testoCentrato}>
@@ -65,9 +84,7 @@ export function SchermataInAttesaConferma({ card, reinvio = false, esitoReinvio 
       </View>
       <View style={stili.corpo}>
         <TitoloAccento prima={t.titolo.prima} accento={t.titolo.accento} />
-        <Testo stile="body" style={stili.pieno}>
-          {t.inviata}
-        </Testo>
+        <TestoConEvidenza prima={t.inviata.prima} evidenza={email} dopo={t.inviata.dopo} />
         <View style={stili.gruppo}>
           <View style={stili.cardAppuntamento}>
             <Testo stile="heading" accessibilityRole="header">
@@ -96,9 +113,10 @@ export function SchermataInAttesaConferma({ card, reinvio = false, esitoReinvio 
           </View>
           <View style={stili.cardReinvio}>
             <Testo stile="etichetta">{t.domandaReinvio}</Testo>
-            {esitoReinvio ? <Testo stile="body">{esitoReinvio}</Testo> : null}
+            {esitoReinvio === 'inviata' ? <TestoConEvidenza prima={t.reinviata.prima} evidenza={email} dopo={t.reinviata.dopo} /> : esitoReinvio ? <Testo stile="body">{t.troppeRichieste}</Testo> : null}
             <Pulsante etichetta={t.reinvia} livello="secondario" stato={reinvio ? 'caricamento' : 'normale'} onPress={onReinvia} />
           </View>
+          <CardAccount nomeCompleto={account.nomeCompleto} iniziali={account.iniziali} onPress={onAccount} />
         </View>
       </View>
     </Pagina>
@@ -106,10 +124,10 @@ export function SchermataInAttesaConferma({ card, reinvio = false, esitoReinvio 
 }
 
 // Misure da Figma 1062:10102: Aiuto px 20 / py 8; Corpo pt 24 / px 20, gap 24; card gap 12; Card appuntamento padding
-// 32, gap 12 ("Quando" gap 2, righe dettaglio gap 8); Card reinvio padding 24, gap 16; Azioni pt 12 / pb 16 / px 20.
+// 32, gap 12 ("Quando" gap 2, righe dettaglio gap 8); Card reinvio padding 24, gap 16; Azioni pt 12 / pb 16 / px 20, gap 4.
 const stili = StyleSheet.create({
   aiuto: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: margine.pagina, paddingVertical: spazio[8] },
-  corpo: { flex: 1, paddingTop: spazio[24], paddingBottom: spazio[24], paddingHorizontal: margine.pagina, gap: spazio[24] },
+  corpo: { flex: 1, paddingTop: spazio[24], paddingHorizontal: margine.pagina, gap: spazio[24] },
   pieno: { alignSelf: 'stretch' },
   gruppo: { alignSelf: 'stretch', gap: spazio[12] },
   cardAppuntamento: { alignSelf: 'stretch', padding: spazio[32], gap: spazio[12], backgroundColor: colori.sfondo.card, borderRadius: raggio.card },
