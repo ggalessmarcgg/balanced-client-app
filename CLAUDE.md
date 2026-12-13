@@ -514,8 +514,8 @@ npx expo install --fix                   # riallinea versioni alla SDK
 ## Nuova customer journey · Fase 4b (13/12/2026): riprenotazione dagli stati I e K con il link per email
 
 - Riferimenti: contratto del progetto onboarding-v2 (funzione `checkout-v2`, azione `richiedi_link`); Figma Journey · 5
-  `1043:9464`, · 6 `1043:9532`, · 10 `1043:9855`, · 11 `1062:10102` (in Figma "testi da rivedere": valgono i testi del
-  contratto); prove in `~/Desktop/censimenti-app/journey-fase4b/`.
+  `1043:9464`, · 6 `1043:9532`, · 10 `1043:9855`, · 11 `1062:10102` (ridisegnata il 13/12/2026, alta 944: la pagina
+  scorre); prove in `~/Desktop/censimenti-app/journey-fase4b/`.
 - **Regola degli store: nessuna parola su prezzi, pagare o checkout** oltre ai testi di `TESTI_RIPRENOTA`
   (`src/core/prenotazione/pagamento.ts`; un test lo controlla). Il completamento avviene fuori dall'app, dal link nell'email.
 - **Percorso** (`src/ui/prenotazione/FlussoRiprenotazioneLink.tsx`, rotte `app/stato/consulenza-non-svolta.tsx` e
@@ -531,19 +531,24 @@ npx expo install --fix                   # riallinea versioni alla SDK
   `non_idoneo` → messaggio e rilettura dello stato (se il codice cambia si va alla sua schermata); `nutrizionista_non_disponibile`
   e `troppe_richieste` → messaggio; HTTP 4xx/5xx, rete, tempo scaduto o codice sconosciuto → Notifica breve "Si è verificato
   un errore. Riprova tra qualche istante." con "Riprova", 8 sopra la zona dei pulsanti (quelli del pannello se è aperto).
+  Fuori dal 2xx il motivo si legge dal campo `dettaglio` del corpo (riserva: `code`) e serve solo ai registri.
   I messaggi stanno nella zona dei pulsanti (`Messaggio` sopra l'azione, `SchermataStatoSupporto messaggio`); dopo "Invia di
-  nuovo l'email" l'esito sta dentro la card del reinvio.
+  nuovo l'email" l'esito sta dentro la card del reinvio ("Ti abbiamo inviato una nuova email a <email>." come Prenota · 14.1,
+  oppure il testo di `troppe_richieste`). Testo principale di Journey · 11: "Ti abbiamo inviato un'email a <email
+  dell'account> con il link per completare la prenotazione.", email in grassetto.
 - **Card "In attesa di conferma"**: solo sul telefono, nel portachiavi, una per account
   (`balanced.riprenota.attesa.<client_id>`: giorno, ora, nutrizionista, momento della richiesta); **nessuna scrittura sul
   database prima del completamento**. Si scrive solo dopo `inviata`; finché è valida le rotte I e K mostrano Journey · 11 al
-  posto di Journey · 5/6. Sparisce dopo 7 giorni dalla richiesta (`VALIDITA_CARD_MS`, validità del link), quando lo stato
-  non è più I o K (`scartaCardInAttesaSeCambiato`: lettura di avvio e cambio di codice al ritorno in primo piano) e quando
+  posto di Journey · 5/6. Sparisce dopo 7 giorni dalla richiesta (`VALIDITA_CARD_MS`, validità del link), quando l'orario
+  scelto è passato (ora italiana; rivalutata alla lettura e a ogni ritorno in primo piano), quando lo stato non è più I o K (`scartaCardInAttesaSeCambiato`: lettura di avvio e cambio di codice al ritorno in primo piano) e quando
   il reinvio risponde che l'orario non è più disponibile. Da Journey · 11: "Invia di nuovo l'email" (stessa richiesta, stesso
-  orario), "Scegli un altro orario" (pannello, nuova richiesta, la card si aggiorna), "Esci"; gli ultimi due non sono nel
-  disegno.
-- **Analisi**: solo eventi già nel piano di traccia: `riprenota_avviata` su "Riprenota la consulenza" e
-  `orario_non_disponibile` con `tipo: riprenotazione`. Nessun `errore_chiamata` per la richiesta del link (manca la funzione
-  nel catalogo): da decidere.
+  orario), card "Il tuo account" (apre l'Account a schermo intero, dove resta "Elimina account"), "Scegli un altro orario"
+  (secondario: pannello, nuova richiesta, la card si aggiorna), "Esci".
+- **Analisi** (piano di traccia del 13/12/2026, 28 eventi): `riprenota_avviata` ha `tipo` (`riprenotazione` per M,
+  `riprenotazione_a_pagamento` per I e K: nome interno, mai mostrato), `orario_non_disponibile` ha lo stesso tipo dedicato,
+  `riprenota_esito` segna l'esito di ogni richiesta (inviata, orario_non_disponibile, non_idoneo,
+  nutrizionista_non_disponibile, troppe_richieste, errore); `errore_chiamata` e `attesa_lunga` con funzione `richiesta_link`.
+  I dettagli degli errori di `checkout-v2` non entrano in `CODICI_ERRORE` (elenco chiuso a 64 valori dal test): valgono `altro`.
 - **Mai chiamare `checkout-v2` da simulatore o test senza un passo approvato.** Pagina di sviluppo con servizi finti (card in
   memoria): `/sviluppo/stati?stato=I|K|journey-10-pannello|journey-10-orario-non-disponibile|journey-10-non-idoneo|journey-10-senza-nutrizionista|journey-10-troppe-richieste|journey-10-errore|journey-11-attesa|journey-11-reinvio-troppe|journey-11-reinvio-errore|journey-11-reinvio-non-disponibile|journey-11-non-idoneo|journey-11-scaduta`
   (`src/ui/sviluppo/RiprenotazioneLinkSviluppo.tsx`). Per percorrere i flussi senza tocchi sintetici: `onPress` dei `Pulsante`
@@ -1321,9 +1326,10 @@ npx expo install --fix                   # riallinea versioni alla SDK
   pulsante dell'anteprima (minimo 1,5 s, una ripetizione), 503 → "Nessuna disponibilità"; orari letti all'apertura di "Data e ora",
   `set_desired_slot` su "Continua". Niente "Indietro" in anteprima, nessuna disponibilità e percorso scaduto; in "Nessuna
   disponibilità" c'è "Torna all'accesso" (Figma 1105:10018, solo nell'app): riporta al login **senza cancellare** il percorso salvato.
-- **Client finto finché il flusso non è completo**: `PRENOTA_CLIENT_VERO = false` in `src/servizi/prenota.ts`. Con falso nessuna
-  funzione reale viene chiamata, la rotta `/prenota` e il link del login esistono solo in sviluppo (`PRENOTA_DISPONIBILE`,
-  `Stack.Protected`) e in una build di rilascio il login mostra la nota di prima. **Mai chiamare le funzioni vere da test o simulatore.**
+- **Client vero nelle build di rilascio (13/12/2026)**: `PRENOTA_CLIENT_VERO = true` in `src/servizi/prenota.ts`: la rotta
+  `/prenota` e il link del login ci sono sempre (`PRENOTA_DISPONIBILE`). Le funzioni vere si chiamano solo con
+  `PRENOTA_SUL_SERVER` (build di rilascio, oppure sviluppo con `EXPO_PUBLIC_PRENOTA_VERO_IN_SVILUPPO=1` per un passo
+  approvato): **in sviluppo resta il client finto**, con il seguito finto. **Mai chiamare le funzioni vere da test o simulatore.**
 - **Ripresa**: sul telefono solo token e copia delle risposte con i due segni (`assegnata`, `orarioScelto`), nel **portachiavi**
   sotto l'unica chiave `balanced.prenota` (`balanced.prenota.finto` con il client finto), con data di salvataggio: scartata dopo 30
   giorni; cancellata su "Ricomincia", sui codici di ciclo di vita alla ripresa, a un accesso riuscito dal login (`svuotaPrenota`) e,
