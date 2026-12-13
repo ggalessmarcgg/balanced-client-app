@@ -5,7 +5,7 @@ import { AppState, BackHandler } from 'react-native';
 import { URL_PRIVACY, URL_TERMINI } from '@/core/account/account';
 import { profiloMostrato } from '@/core/prenota/competenze';
 import { apriPaginaWeb } from '@/servizi/account';
-import { apriWhatsApp, impostaSeguitoFinto, passaEmailAlLogin, PRENOTA_CLIENT_VERO, seguitoFintoCorrente, usePrenota } from '@/servizi/prenota';
+import { apriWhatsApp, impostaSeguitoFinto, passaEmailAlLogin, PRENOTA_SUL_SERVER, seguitoFintoCorrente, usePrenota } from '@/servizi/prenota';
 import { SchermataPrenota, type AzioniPrenota } from '@/ui/schermate/SchermataPrenota';
 
 /**
@@ -50,7 +50,7 @@ export default function RottaPrenota() {
   const fase = stato.fase;
   // Solo con il client finto: ciò che la rotta di sviluppo del seguito mostrerà (mai la password).
   useEffect(() => {
-    if (PRENOTA_CLIENT_VERO || !__DEV__) return;
+    if (PRENOTA_SUL_SERVER || !__DEV__) return;
     const prima = seguitoFintoCorrente() ?? { nome: '', email: '', telefono: '', nutrizionista: null, orario: null };
     if (fase.tipo === 'dataOra') {
       const profilo = profiloMostrato(fase.nutrizionista, {});
@@ -65,7 +65,7 @@ export default function RottaPrenota() {
     if (!entrato) return;
     // Il login sotto questa rotta si chiude: da qui in poi "indietro" non deve tornarci.
     if (router.canDismiss()) router.dismissAll();
-    router.replace(PRENOTA_CLIENT_VERO ? '/' : '/sviluppo/prenota-seguito');
+    router.replace(PRENOTA_SUL_SERVER ? '/' : '/sviluppo/prenota-seguito');
   }, [entrato, router]);
 
   const emailEsistente = fase.tipo === 'account' ? fase.campi.email.trim() : '';

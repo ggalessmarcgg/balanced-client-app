@@ -29,10 +29,19 @@ import { misura, registraChiamata } from '@/servizi/analisi';
 import { leggi, rimuovi, scrivi } from '@/servizi/archivio';
 import { segnalaErrore } from '@/servizi/monitoraggio';
 
-/** Falso finché il flusso non è completo (lotto B: account e conferma). Con falso nessuna funzione reale viene chiamata. */
-export const PRENOTA_CLIENT_VERO: boolean = false;
+/**
+ * Acceso il 13/12/2026 per la build di produzione: le build di rilascio chiamano le funzioni vere (upsert-lead-v3,
+ * generate-plan-preview-v3, client-signup-v3, Auth) e il link "Clicca per prenotare una consulenza" del login c'è sempre.
+ */
+export const PRENOTA_CLIENT_VERO: boolean = true;
 /** Il link "Clicca per prenotare una consulenza" del login esiste solo se il flusso è apribile. */
 export const PRENOTA_DISPONIBILE = PRENOTA_CLIENT_VERO || __DEV__;
+/**
+ * Il flusso usa davvero le funzioni del server: sempre nelle build di rilascio; in sviluppo (simulatore, emulatore) resta
+ * il client finto, così nessuna prova crea lead o account veri, salvo `EXPO_PUBLIC_PRENOTA_VERO_IN_SVILUPPO=1` nel `.env`
+ * per un passo approvato.
+ */
+export const PRENOTA_SUL_SERVER: boolean = PRENOTA_CLIENT_VERO && (!__DEV__ || process.env.EXPO_PUBLIC_PRENOTA_VERO_IN_SVILUPPO === '1');
 
 const CHIAVE_FINTA = `${CHIAVE_PRENOTA}.finto`;
 /** Attese del client finto in sviluppo: abbastanza per vedere caricamenti e schermate di attesa. */
@@ -68,7 +77,7 @@ function creaFlusso(): FlussoPrenota {
     else segnalaErrore(new Error(`prenota_${punto}`), { origine: 'prenota', codice });
   };
   const esito = (nome: EsitoPrenota) => misura('prenota_esito', { esito: nome });
-  if (PRENOTA_CLIENT_VERO) return creaFlussoPrenota({ client: conMisure(clientVero()), accesso: { accedi, reinvia: reinviaConferma }, archivio: archivioPortachiavi(CHIAVE_PRENOTA), registra, esito });
+  if (PRENOTA_SUL_SERVER) return creaFlussoPrenota({ client: conMisure(clientVero()), accesso: { accedi, reinvia: reinviaConferma }, archivio: archivioPortachiavi(CHIAVE_PRENOTA), registra, esito });
   const attendi = (ms: number) => new Promise<void>((risolvi) => setTimeout(risolvi, ms));
   if (prova) {
     let memoria = prova.copia ? serializzaCopia({ token: 'finto-prova', ...prova.copia, salvatoIl: Date.now() }) : null;
