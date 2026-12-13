@@ -67,6 +67,8 @@ export const FUNZIONI = [
   'registrazione',
   'conferma',
   'riprenotazione',
+  // Riprenotazione dagli stati I e K (13/12/2026): checkout-v2, azione richiedi_link.
+  'richiesta_link',
 ] as const;
 /**
  * Codici d'errore ammessi: quelli dell'app (`rete`, `tempo_scaduto`, …), quelli stabili del server degli agenti
@@ -172,6 +174,14 @@ export const PASSI_PRENOTA = [
 export const ESITI_PRENOTA = ['account_creato', 'email_gia_registrata', 'dati_non_validi', 'errore_account', 'percorso_ripreso', 'percorso_ricominciato', 'rientro_automatico'] as const;
 /** Prima conferma (stati C e D) o riprenotazione gratuita (situazione M). */
 export const TIPI_CONSULENZA = ['prima', 'riprenotazione'] as const;
+/**
+ * Riprenotazione gratuita (situazione M) o dagli stati I e K con il link per email. `riprenotazione_a_pagamento` è un nome
+ * interno delle analisi: nell'app non compare alcun riferimento al pagamento.
+ */
+export const TIPI_RIPRENOTAZIONE = ['riprenotazione', 'riprenotazione_a_pagamento'] as const;
+export const TIPI_ORARIO_NON_DISPONIBILE = [...TIPI_CONSULENZA, 'riprenotazione_a_pagamento'] as const;
+/** Esito di una richiesta del link (checkout-v2, richiedi_link): i codici del contratto più `errore`. */
+export const ESITI_RIPRENOTA = ['inviata', 'orario_non_disponibile', 'non_idoneo', 'nutrizionista_non_disponibile', 'troppe_richieste', 'errore'] as const;
 /** Situazioni con una schermata di stato bloccata; `senza_percorso` = account senza scheda cliente. */
 export const SITUAZIONI_MOSTRATE = ['consulenza_svolta', 'consulenza_non_svolta', 'annullata_con_preavviso', 'annullata_tardi', 'percorso_concluso', 'ex_abbonato', 'sconosciuta', 'senza_percorso'] as const;
 
@@ -199,9 +209,11 @@ export const CATALOGO = {
   /** La funzione ha risposto `confirmed` (mai su `already_confirmed`). */
   consulenza_confermata: { tipo: TIPI_CONSULENZA, orario_cambiato: 'booleano' },
   /** Alla conferma l'orario era preso, non più offerto o il giorno pieno. */
-  orario_non_disponibile: { tipo: TIPI_CONSULENZA },
-  /** "Scegli un nuovo orario" dopo un annullamento con preavviso. */
-  riprenota_avviata: {},
+  orario_non_disponibile: { tipo: TIPI_ORARIO_NON_DISPONIBILE },
+  /** "Scegli un nuovo orario" dopo un annullamento con preavviso, o "Riprenota la consulenza" dagli stati I e K. */
+  riprenota_avviata: { tipo: TIPI_RIPRENOTAZIONE },
+  /** Risposta a una richiesta del link per riprenotare dagli stati I e K (primo invio, reinvio, altro orario). */
+  riprenota_esito: { esito: ESITI_RIPRENOTA },
   /** Apertura di una schermata di stato bloccata. */
   stato_mostrato: { situazione: SITUAZIONI_MOSTRATE },
   // Diario
@@ -335,6 +347,7 @@ export type Ambiente = (typeof AMBIENTI)[number];
 export type PassoPrenota = (typeof PASSI_PRENOTA)[number];
 export type EsitoPrenota = (typeof ESITI_PRENOTA)[number];
 export type TipoConsulenza = (typeof TIPI_CONSULENZA)[number];
+export type EsitoRiprenota = (typeof ESITI_RIPRENOTA)[number];
 export type SituazioneMostrata = (typeof SITUAZIONI_MOSTRATE)[number];
 
 /** Soglia dell'attesa lunga: dal secondo 10 (la barra d'attesa delle ricette dice "Circa 10 secondi"). */

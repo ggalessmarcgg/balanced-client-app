@@ -158,7 +158,7 @@ export function usePrenotazione(statoCliente: StatoPrenotazione, servizi: Serviz
   const onModifica = useCallback(() => apri('modifica'), [apri]);
   const onScegliNuovo = useCallback(() => apri('orarioPassato'), [apri]);
   const onScegliOrario = useCallback(() => {
-    misura('riprenota_avviata', {});
+    misura('riprenota_avviata', { tipo: 'riprenotazione' });
     apri('nuova');
   }, [apri]);
   const onChiudiPannello = useCallback(() => setStato(chiudiPannello), []);
