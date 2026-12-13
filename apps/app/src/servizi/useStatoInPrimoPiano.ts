@@ -6,7 +6,8 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { impostaStatoCliente } from '@/servizi/monitoraggio';
 import { rottaPerStato } from '@/servizi/rotte';
-import { rileggiStatoInPrimoPiano } from '@/servizi/statoCliente';
+import { scartaCardInAttesaSeCambiato } from '@/servizi/riprenotazioneLink';
+import { rileggiStatoInPrimoPiano, statoCorrente } from '@/servizi/statoCliente';
 
 /** Durante il carosello del primo accesso non si naviga: alla fine il carosello va alla rotta dello stato corrente. */
 const PERCORSO_CAROSELLO = '/primo-accesso';
@@ -30,6 +31,9 @@ export function useStatoInPrimoPiano(): void {
         .then((codice) => {
           if (!codice) return;
           impostaStatoCliente(codice);
+          // Lo stato è cambiato (per esempio abbonato): la card "In attesa di conferma" della riprenotazione si cancella.
+          const nuovo = statoCorrente();
+          if (nuovo) scartaCardInAttesaSeCambiato(nuovo);
           if (percorso.current.startsWith(PERCORSO_CAROSELLO)) return;
           if (router.canDismiss()) router.dismissAll();
           router.replace(rottaPerStato(codice));

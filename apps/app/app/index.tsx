@@ -7,6 +7,7 @@ import { leggiConsenso } from '@/servizi/consenso';
 import { impostaStatoCliente, segnalaErrore } from '@/servizi/monitoraggio';
 import { registraDispositivo } from '@/servizi/dispositivo';
 import { primoAccessoVisto } from '@/servizi/primoAccesso';
+import { scartaCardInAttesaSeCambiato } from '@/servizi/riprenotazioneLink';
 import { rottaPerStato } from '@/servizi/rotte';
 import { leggiStato, type EsitoStato } from '@/servizi/statoCliente';
 import { SchermataErrore } from '@/ui/schermate/SchermataErrore';
@@ -46,6 +47,8 @@ export default function Avvio() {
           const { clientId } = esito.stato.profilo;
           void registraDispositivo(clientId);
           void leggiConsenso(clientId);
+          // Card "In attesa di conferma" della riprenotazione: non serve più se lo stato non è più I o K.
+          if (!esito.daCache) scartaCardInAttesaSeCambiato(esito.stato);
         }
         impostaStatoCliente(esito.tipo === 'ok' ? esito.stato.codice : null);
         if (esito.tipo === 'rete' || esito.tipo === 'errore') misura('errore_chiamata', { funzione: 'avvio', codice: esito.tipo === 'rete' ? 'rete' : 'altro' });
