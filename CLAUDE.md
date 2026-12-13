@@ -365,7 +365,8 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - **Schermate bloccate** (Figma, sezione "13 · Nuova journey · Stati e riprenotazione"; `src/ui/schermate/SchermateStato.tsx`
   su `SchermataStatoSupporto`): H Journey 4 `1043:9396`, K Journey 5 `1043:9464`, I Journey 6 `1043:9532`, M Journey 8
   `1043:9668` (rotta `/stato/consulenza-annullata`, dalla Fase 4a con "Scegli un nuovo orario": vedi la sezione della
-  riprenotazione gratuita). In H, K e I in fondo solo "Esci"; "Riprenota la consulenza" arriva con la riprenotazione a pagamento. **Regola degli store: in questi stati nessun riferimento al pagamento.**
+  riprenotazione gratuita). In H in fondo solo "Esci"; in I e K dalla Fase 4b anche "Riprenota la consulenza" (vedi la sezione
+  della riprenotazione con il link). **Regola degli store: in questi stati nessun riferimento al pagamento.**
 - **Storico**: alla condivisione il primo diario si imposta solo se l'app sa già che il cliente non ne aveva
   (`primoDiarioDopoCondivisione` in `src/core/diario/storico.ts`); se è ancora sconosciuto lo storico lo legge dal database.
 - Sviluppo: `/sviluppo/situazione` (solo `__DEV__`) forza la situazione dell'account in sessione (`forzaSituazione`, anche
@@ -507,8 +508,46 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - **Mai chiamare `rebook_free_appointment` da simulatore o test senza un passo approvato.** Pagina di sviluppo con servizi
   finti: `/sviluppo/stati?stato=M|journey-8-orario-preso|journey-8-giorno-pieno|journey-8-non-piu-libero|journey-8-orario-passato|journey-8-nessun-orario|journey-8-senza-nutrizionista|journey-8-non-idonea|journey-8-errore|journey-8-gia-in-programma`
   (`src/ui/sviluppo/RiprenotazioneSviluppo.tsx`); esiti in `~/Desktop/censimenti-app/journey-fase4a/`.
-- Fuori da questa fase: riprenotazione a pagamento (Journey 5, 6, 10, 11), testi delle email per la riprenotazione (oggi
-  dicono "consulenza iniziale gratuita"), "Prenota una consulenza" in Menu · Appuntamenti.
+- Fuori da questa fase: testi delle email per la riprenotazione (oggi dicono "consulenza iniziale gratuita"), "Prenota una
+  consulenza" in Menu · Appuntamenti. La riprenotazione dagli stati I e K è la Fase 4b (sezione successiva).
+
+## Nuova customer journey · Fase 4b (13/12/2026): riprenotazione dagli stati I e K con il link per email
+
+- Riferimenti: contratto del progetto onboarding-v2 (funzione `checkout-v2`, azione `richiedi_link`); Figma Journey · 5
+  `1043:9464`, · 6 `1043:9532`, · 10 `1043:9855`, · 11 `1062:10102` (in Figma "testi da rivedere": valgono i testi del
+  contratto); prove in `~/Desktop/censimenti-app/journey-fase4b/`.
+- **Regola degli store: nessuna parola su prezzi, pagare o checkout** oltre ai testi di `TESTI_RIPRENOTA`
+  (`src/core/prenotazione/pagamento.ts`; un test lo controlla). Il completamento avviene fuori dall'app, dal link nell'email.
+- **Percorso** (`src/ui/prenotazione/FlussoRiprenotazioneLink.tsx`, rotte `app/stato/consulenza-non-svolta.tsx` e
+  `percorso-concluso.tsx`, hook `src/servizi/useRiprenotazioneLink.ts`): "Riprenota la consulenza" → stesso
+  `PannelloSceltaOrario` della riprenotazione gratuita (nutrizionista della scheda, `etichettaConferma` "Continua") →
+  "Continua" fa partire **subito** la richiesta (un passaggio solo, niente riepilogo) → Journey · 11. La riprenotazione
+  gratuita (M, `usePrenotazione`, `rebook_free_appointment`) non cambia.
+- **Chiamata** (`src/servizi/riprenotazioneLink.ts`): `POST <Supabase>/functions/v1/checkout-v2`, `apikey` = chiave
+  publishable, `Authorization: Bearer <token di sessione>`, corpo `{ action: "richiedi_link", data, ora }` (giorno e ora
+  italiani, `HH:MM`). Un tentativo per tocco (un 401 rinnova il token e ripete una volta), attesa massima 30 s. **L'app
+  legge solo `code`** (`interpretaRispostaRichiestaLink`): `inviata` → Journey · 11; `orario_non_disponibile` → pannello
+  riaperto con "Questo orario non è più disponibile. Scegline un altro." (motivo `linkNonDisponibile`) e orari riletti;
+  `non_idoneo` → messaggio e rilettura dello stato (se il codice cambia si va alla sua schermata); `nutrizionista_non_disponibile`
+  e `troppe_richieste` → messaggio; HTTP 4xx/5xx, rete, tempo scaduto o codice sconosciuto → Notifica breve "Si è verificato
+  un errore. Riprova tra qualche istante." con "Riprova", 8 sopra la zona dei pulsanti (quelli del pannello se è aperto).
+  I messaggi stanno nella zona dei pulsanti (`Messaggio` sopra l'azione, `SchermataStatoSupporto messaggio`); dopo "Invia di
+  nuovo l'email" l'esito sta dentro la card del reinvio.
+- **Card "In attesa di conferma"**: solo sul telefono, nel portachiavi, una per account
+  (`balanced.riprenota.attesa.<client_id>`: giorno, ora, nutrizionista, momento della richiesta); **nessuna scrittura sul
+  database prima del completamento**. Si scrive solo dopo `inviata`; finché è valida le rotte I e K mostrano Journey · 11 al
+  posto di Journey · 5/6. Sparisce dopo 7 giorni dalla richiesta (`VALIDITA_CARD_MS`, validità del link), quando lo stato
+  non è più I o K (`scartaCardInAttesaSeCambiato`: lettura di avvio e cambio di codice al ritorno in primo piano) e quando
+  il reinvio risponde che l'orario non è più disponibile. Da Journey · 11: "Invia di nuovo l'email" (stessa richiesta, stesso
+  orario), "Scegli un altro orario" (pannello, nuova richiesta, la card si aggiorna), "Esci"; gli ultimi due non sono nel
+  disegno.
+- **Analisi**: solo eventi già nel piano di traccia: `riprenota_avviata` su "Riprenota la consulenza" e
+  `orario_non_disponibile` con `tipo: riprenotazione`. Nessun `errore_chiamata` per la richiesta del link (manca la funzione
+  nel catalogo): da decidere.
+- **Mai chiamare `checkout-v2` da simulatore o test senza un passo approvato.** Pagina di sviluppo con servizi finti (card in
+  memoria): `/sviluppo/stati?stato=I|K|journey-10-pannello|journey-10-orario-non-disponibile|journey-10-non-idoneo|journey-10-senza-nutrizionista|journey-10-troppe-richieste|journey-10-errore|journey-11-attesa|journey-11-reinvio-troppe|journey-11-reinvio-errore|journey-11-reinvio-non-disponibile|journey-11-non-idoneo|journey-11-scaduta`
+  (`src/ui/sviluppo/RiprenotazioneLinkSviluppo.tsx`). Per percorrere i flussi senza tocchi sintetici: `onPress` dei `Pulsante`
+  e `onOrario` del pannello chiamati dal debugger attraverso le fibre di React.
 
 ## Varianti d'errore e di caricamento della nuova journey (12/12/2026)
 

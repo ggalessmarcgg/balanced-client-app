@@ -262,6 +262,26 @@ Totale: 13 sezioni, 105 schermate.
 | Prenota · 12.4 · Crea il tuo account · creazione non riuscita | `1118:10979` |
 | Prenota · 14.3 · Controlla la tua email · reinvio non riuscito | `1118:11053` |
 
+### 13 · Nuova journey · Stati e riprenotazione · `1043:9189` · 13 schermate
+
+Elenco letto il 13/12/2026 (Fase 4b). In Figma Journey · 11 porta la nota "testi da rivedere": nell'app valgono i testi del contratto.
+
+| Schermata | Node |
+| --- | --- |
+| Journey · 1 · Oggi · consulenza in programma (non abbonato) | `1043:9191` |
+| Journey · 2 · Piano · in arrivo dopo la consulenza | `1043:9304` |
+| Journey · 3 · Revisioni · prima del percorso | `1043:9342` |
+| Journey · 4 · Consulenza svolta · percorso da attivare | `1043:9396` |
+| Journey · 5 · Percorso concluso · "Riprenota la consulenza" | `1043:9464` |
+| Journey · 6 · Consulenza non svolta o annullata con meno di 24 ore · "Riprenota la consulenza" | `1043:9532` |
+| Journey · 8 · Annullata con preavviso · riprenota gratis | `1043:9668` |
+| Journey · 9 · Riprenotazione gratuita · scelta dell'orario | `1043:9736` |
+| Journey · 10 · Riprenotazione dagli stati I e K · scelta dell'orario con "Continua" | `1043:9855` |
+| Journey · 11 · Riprenotazione dagli stati I e K · in attesa di conferma | `1062:10102` |
+| Riferimento · Stati · 1 (riepilogo) | `1062:10148` |
+| Riferimento · Stati · 5 (consulenza prenotata) | `1062:10203` |
+| Journey · 12 · Situazione non riconosciuta | `1076:9957` |
+
 ## Note di lettura
 
 - Ogni schermata è un frame 393×N (iPhone con Dynamic Island): barra di stato `437:2` in alto (59), indicatore home `437:18` in basso (34). Le schermate con altezza > 852 sono pagine scrollabili disegnate per intero.
