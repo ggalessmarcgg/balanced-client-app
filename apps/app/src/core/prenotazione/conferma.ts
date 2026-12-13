@@ -140,14 +140,19 @@ export function interpretaRispostaRiprenotazione(risposta: unknown): EsitoConfer
   }
 }
 
-/** Motivo con cui si apre il pannello di scelta (varianti del componente Figma 555:422; `nuova` = Journey · 9, 1043:9768). */
-export type MotivoPannello = 'orarioPassato' | 'nonDisponibile' | 'modifica' | 'nuova';
+/**
+ * Motivo con cui si apre il pannello di scelta (varianti del componente Figma 555:422; `nuova` = Journey · 9, 1043:9768).
+ * `linkNonDisponibile`: l'orario scelto per la riprenotazione dagli stati I e K non è più libero (testo del contratto
+ * della Fase 4b, core/prenotazione/pagamento.ts).
+ */
+export type MotivoPannello = 'orarioPassato' | 'nonDisponibile' | 'modifica' | 'nuova' | 'linkNonDisponibile';
 
 export const TESTI_PANNELLO: Record<MotivoPannello, { titolo: string; avviso: string | null }> = {
   orarioPassato: { titolo: 'Scegli un nuovo orario', avviso: "L'orario che avevi scelto è passato. Scegli un nuovo giorno e un nuovo orario." },
   nonDisponibile: { titolo: 'Scegli un nuovo orario', avviso: 'Questo orario non è più disponibile: è stato appena prenotato. Scegli un nuovo giorno e un nuovo orario.' },
   modifica: { titolo: 'Cambia orario', avviso: null },
   nuova: { titolo: 'Scegli un orario', avviso: null },
+  linkNonDisponibile: { titolo: 'Scegli un nuovo orario', avviso: 'Questo orario non è più disponibile. Scegline un altro.' },
 };
 
 export const TESTI_NESSUN_ORARIO = {
