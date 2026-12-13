@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
+import { CATALOGO, codiceErrore, ESITI_RIPRENOTA, FUNZIONI, validaProprieta } from '../analisi/eventi.ts';
 import { TESTI_PANNELLO } from './conferma.ts';
 import {
   cardAncoraValida,
@@ -11,6 +12,7 @@ import {
   chiaveCardInAttesa,
   CODICI_RICHIESTA_LINK,
   corpoRichiestaLink,
+  esitoPerAnalisi,
   interpretaRispostaRichiestaLink,
   intestazioniRichiestaLink,
   messaggioPerEsito,
@@ -49,8 +51,14 @@ describe('riprenotazione dagli stati I e K: richiesta del link', () => {
 
   it('HTTP 4xx e 5xx: sempre errore con "Riprova", con il dettaglio come codice per i registri', () => {
     for (const dettaglio of ['sessione_non_valida', 'dati_non_validi', 'email_non_inviata', 'non_attivo', 'imprevisto']) {
-      assert.deepEqual(interpretaRispostaRichiestaLink(dettaglio === 'imprevisto' ? 500 : 400, { success: false, code: dettaglio }), { tipo: 'errore', codice: dettaglio });
+      // Il motivo arriva nel campo `dettaglio`; `code` è solo la riserva.
+      assert.deepEqual(interpretaRispostaRichiestaLink(dettaglio === 'imprevisto' ? 500 : 400, { success: false, dettaglio }), { tipo: 'errore', codice: dettaglio });
+      assert.deepEqual(interpretaRispostaRichiestaLink(400, { success: false, code: 'errore', dettaglio }), { tipo: 'errore', codice: dettaglio });
+      assert.deepEqual(interpretaRispostaRichiestaLink(400, { success: false, code: dettaglio }), { tipo: 'errore', codice: dettaglio });
     }
+    // Nelle analisi i dettagli non entrano (l'elenco dei codici è chiuso a 64 valori): diventano "altro"; rete e classi HTTP restano.
+    assert.equal(codiceErrore('imprevisto'), 'altro');
+    assert.equal(codiceErrore('http_5xx'), 'http_5xx');
     assert.deepEqual(interpretaRispostaRichiestaLink(401, null), { tipo: 'errore', codice: 'http_4xx' });
     assert.deepEqual(interpretaRispostaRichiestaLink(503, 'non json'), { tipo: 'errore', codice: 'http_5xx' });
     // Un codice "riuscito" con uno stato d'errore resta un errore.
@@ -64,7 +72,8 @@ describe('riprenotazione dagli stati I e K: richiesta del link', () => {
   });
 
   it('testi del contratto, parola per parola', () => {
-    assert.equal(TESTI_RIPRENOTA.inviata, 'Ti abbiamo inviato il link per completare la prenotazione.');
+    assert.equal(`${TESTI_RIPRENOTA.inviata.prima}maria.rossi@email.it${TESTI_RIPRENOTA.inviata.dopo}`, "Ti abbiamo inviato un'email a maria.rossi@email.it con il link per completare la prenotazione.");
+    assert.equal(`${TESTI_RIPRENOTA.reinviata.prima}maria.rossi@email.it${TESTI_RIPRENOTA.reinviata.dopo}`, 'Ti abbiamo inviato una nuova email a maria.rossi@email.it.');
     assert.equal(TESTI_RIPRENOTA.inAttesa, 'In attesa di conferma');
     assert.equal(TESTI_RIPRENOTA.orarioNonDisponibile, 'Questo orario non è più disponibile. Scegline un altro.');
     assert.equal(TESTI_PANNELLO.linkNonDisponibile.avviso, TESTI_RIPRENOTA.orarioNonDisponibile);
@@ -101,12 +110,27 @@ describe('card "In attesa di conferma"', () => {
     assert.equal(nuovaCardInAttesa(ORARIO, null, ADESSO).nutrizionista, null);
   });
 
+  // Orario lontano (oltre i sette giorni dalla richiesta), per provare la sola scadenza del link.
+  const lontana = nuovaCardInAttesa({ date: '2026-12-24', time: '18:30' }, NUTRIZIONISTA, ADESSO);
+
   it('vale sette giorni dalla richiesta, non un istante di più', () => {
     assert.equal(VALIDITA_CARD_MS, 7 * 24 * 60 * 60 * 1000);
-    assert.equal(cardAncoraValida(card, ADESSO), true);
-    assert.equal(cardAncoraValida(card, dopo(VALIDITA_CARD_MS - 1)), true);
-    assert.equal(cardAncoraValida(card, dopo(VALIDITA_CARD_MS)), false);
-    assert.equal(cardAncoraValida(card, dopo(VALIDITA_CARD_MS + 24 * 60 * 60 * 1000)), false);
+    assert.equal(cardAncoraValida(lontana, ADESSO), true);
+    assert.equal(cardAncoraValida(lontana, dopo(VALIDITA_CARD_MS - 1)), true);
+    assert.equal(cardAncoraValida(lontana, dopo(VALIDITA_CARD_MS)), false);
+    assert.equal(cardAncoraValida(lontana, dopo(VALIDITA_CARD_MS + 24 * 60 * 60 * 1000)), false);
+  });
+
+  it('sparisce quando l\'orario scelto è passato (ora italiana), anche dentro i sette giorni', () => {
+    // 17 dicembre 18:30 a Roma (ora solare) = 17:30 UTC.
+    assert.equal(cardAncoraValida(card, new Date('2026-12-17T17:29:59.000Z')), true);
+    assert.equal(cardAncoraValida(card, new Date('2026-12-17T17:30:00.000Z')), false);
+    assert.equal(cardAncoraValida(card, new Date('2026-12-18T09:00:00.000Z')), false);
+    assert.equal(cardInAttesaDa(JSON.stringify(card), new Date('2026-12-17T17:30:00.000Z')), null);
+    // In ora legale: 2 luglio 09:00 a Roma = 07:00 UTC.
+    const estiva = nuovaCardInAttesa({ date: '2026-07-02', time: '09:00' }, null, new Date('2026-07-01T08:00:00.000Z'));
+    assert.equal(cardAncoraValida(estiva, new Date('2026-07-02T06:59:00.000Z')), true);
+    assert.equal(cardAncoraValida(estiva, new Date('2026-07-02T07:00:00.000Z')), false);
   });
 
   it('una richiesta "nel futuro" (orologio spostato) o illeggibile non vale', () => {
@@ -117,7 +141,7 @@ describe('card "In attesa di conferma"', () => {
   it('lettura dal telefono: la card salvata torna uguale finché è valida, poi null', () => {
     const testo = JSON.stringify(card);
     assert.deepEqual(cardInAttesaDa(testo, dopo(60_000)), card);
-    assert.equal(cardInAttesaDa(testo, dopo(VALIDITA_CARD_MS)), null);
+    assert.equal(cardInAttesaDa(JSON.stringify(lontana), dopo(VALIDITA_CARD_MS)), null);
   });
 
   it('lettura dal telefono: assente, non JSON o fuori formato → null', () => {
@@ -154,7 +178,7 @@ describe('cablaggio della riprenotazione dagli stati I e K', () => {
     const gratuita = leggi('app/stato/consulenza-annullata.tsx');
     assert.match(gratuita, /usePrenotazione\(stato\)/);
     assert.doesNotMatch(gratuita, /RiprenotazioneLink/);
-    assert.doesNotMatch(leggi('src/servizi/usePrenotazione.ts'), /pagamento|RiprenotazioneLink|checkout/);
+    assert.doesNotMatch(leggi('src/servizi/usePrenotazione.ts'), /core\/prenotazione\/pagamento|RiprenotazioneLink|checkout/);
   });
 
   it('il pannello è quello degli orari, con "Continua" che fa partire la richiesta', () => {
@@ -170,10 +194,21 @@ describe('cablaggio della riprenotazione dagli stati I e K', () => {
     assert.match(servizio, /functions\/v1\/\$\{FUNZIONE_RICHIESTA_LINK\}/);
   });
 
-  it('analisi: solo gli eventi già nel piano di traccia', () => {
+  it('analisi: eventi del piano di traccia, con il tipo dedicato e il solo esito', () => {
     const eventi = [...hook.matchAll(/misura\('([a-z_]+)'/g)].map((m) => m[1]);
-    assert.deepEqual([...new Set(eventi)].sort(), ['orario_non_disponibile', 'riprenota_avviata']);
-    assert.doesNotMatch(hook, /registraChiamata/);
+    assert.deepEqual([...new Set(eventi)].sort(), ['orario_non_disponibile', 'riprenota_avviata', 'riprenota_esito']);
+    assert.match(hook, /misura\('riprenota_avviata', \{ tipo: 'riprenotazione_a_pagamento' \}\)/);
+    assert.match(hook, /misura\('orario_non_disponibile', \{ tipo: 'riprenotazione_a_pagamento' \}\)/);
+    assert.match(hook, /registraChiamata\('richiesta_link', inizio,/);
+    assert.match(leggi('src/servizi/usePrenotazione.ts'), /misura\('riprenota_avviata', \{ tipo: 'riprenotazione' \}\)/);
+    assert.ok((FUNZIONI as readonly string[]).includes('richiesta_link'));
+    // Ogni esito della richiesta ha il suo valore nel catalogo; nessuna proprietà oltre `esito`.
+    const tutti = [{ tipo: 'inviata' }, { tipo: 'orarioNonDisponibile' }, { tipo: 'nonIdoneo' }, { tipo: 'nutrizionistaNonDisponibile' }, { tipo: 'troppeRichieste' }, { tipo: 'errore', codice: 'rete' }] as const;
+    assert.deepEqual(tutti.map(esitoPerAnalisi), [...ESITI_RIPRENOTA]);
+    assert.deepEqual(Object.keys(CATALOGO.riprenota_esito), ['esito']);
+    assert.equal(validaProprieta('riprenota_esito', { esito: 'inviata', ora: '18:30' } as never), null);
+    assert.equal(validaProprieta('riprenota_avviata', {} as never), null);
+    assert.equal(validaProprieta('consulenza_confermata', { tipo: 'riprenotazione_a_pagamento', orario_cambiato: false } as never), null);
   });
 
   it('la card si salva solo dopo "inviata" e si cancella al cambio di stato', () => {

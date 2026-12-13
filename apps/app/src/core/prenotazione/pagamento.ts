@@ -3,6 +3,8 @@
 // prenotazione. Qui stanno il corpo della richiesta, la traduzione della risposta in un esito per le schermate, i testi
 // e la card "In attesa di conferma", che vive solo sul telefono: prima del completamento nulla si scrive sul database.
 // Regola degli store: in questo percorso nessuna parola su prezzi o pagamenti oltre ai testi qui sotto.
+import type { EsitoRiprenota } from '../analisi/eventi.ts';
+import { istanteRoma } from '../stato/orarioRoma.ts';
 import type { OrarioDisponibile } from './orari.ts';
 
 export const FUNZIONE_RICHIESTA_LINK = 'checkout-v2';
@@ -48,21 +50,34 @@ const ESITO_PER_CODICE: Record<CodiceRichiestaLink, EsitoRichiestaLink> = {
   troppe_richieste: { tipo: 'troppeRichieste' },
 };
 
-function codiceDi(corpo: unknown): string {
-  const code = typeof corpo === 'object' && corpo !== null ? (corpo as { code?: unknown }).code : null;
-  return typeof code === 'string' ? code : '';
+function campo(corpo: unknown, nome: 'code' | 'dettaglio'): string {
+  const valore = typeof corpo === 'object' && corpo !== null ? (corpo as Record<string, unknown>)[nome] : null;
+  return typeof valore === 'string' ? valore : '';
 }
 
 /**
- * Traduce stato HTTP e corpo. Fuori dal 2xx è sempre un errore (il dettaglio — `sessione_non_valida`,
- * `dati_non_validi`, `email_non_inviata`, `non_attivo`, `imprevisto` — serve solo ai registri); con il 200 conta il
- * solo `code`, e un codice che questa versione non conosce è un errore con "Riprova".
+ * Traduce stato HTTP e corpo. Fuori dal 2xx è sempre un errore: il motivo (`sessione_non_valida`, `dati_non_validi`,
+ * `email_non_inviata`, `non_attivo`, `imprevisto`) arriva nel campo `dettaglio` del corpo (riserva: `code`) e serve solo
+ * ai registri. Con il 200 conta il solo `code`, e un codice che questa versione non conosce è un errore con "Riprova".
  */
 export function interpretaRispostaRichiestaLink(statoHttp: number, corpo: unknown): EsitoRichiestaLink {
-  const codice = codiceDi(corpo);
-  if (statoHttp < 200 || statoHttp >= 300) return { tipo: 'errore', codice: codice || (statoHttp >= 500 ? 'http_5xx' : 'http_4xx') };
+  if (statoHttp < 200 || statoHttp >= 300) return { tipo: 'errore', codice: campo(corpo, 'dettaglio') || campo(corpo, 'code') || (statoHttp >= 500 ? 'http_5xx' : 'http_4xx') };
+  const codice = campo(corpo, 'code');
   if ((CODICI_RICHIESTA_LINK as readonly string[]).includes(codice)) return ESITO_PER_CODICE[codice as CodiceRichiestaLink];
   return { tipo: 'errore', codice: 'risposta_non_valida' };
+}
+
+/** Valore dell'evento `riprenota_esito` (piano di traccia del 13/12/2026): il solo esito, mai orario o nutrizionista. */
+const EVENTO_PER_ESITO: Record<EsitoRichiestaLink['tipo'], EsitoRiprenota> = {
+  inviata: 'inviata',
+  orarioNonDisponibile: 'orario_non_disponibile',
+  nonIdoneo: 'non_idoneo',
+  nutrizionistaNonDisponibile: 'nutrizionista_non_disponibile',
+  troppeRichieste: 'troppe_richieste',
+  errore: 'errore',
+};
+export function esitoPerAnalisi(esito: EsitoRichiestaLink): EsitoRiprenota {
+  return EVENTO_PER_ESITO[esito.tipo];
 }
 
 export const TESTI_RIPRENOTA = {
@@ -72,7 +87,10 @@ export const TESTI_RIPRENOTA = {
   continua: 'Continua',
   /** Journey · 11 (1062:10102). */
   titolo: { prima: 'Controlla la tua ', accento: 'email' },
-  inviata: 'Ti abbiamo inviato il link per completare la prenotazione.',
+  /** Testo principale: l'email dell'account in grassetto tra le due parti (Figma 1062:10109). */
+  inviata: { prima: "Ti abbiamo inviato un'email a ", dopo: ' con il link per completare la prenotazione.' },
+  /** Reinvio riuscito, dentro la card del reinvio: come Prenota · 14.1 (1113:10341). */
+  reinviata: { prima: 'Ti abbiamo inviato una nuova email a ', dopo: '.' },
   inAttesa: 'In attesa di conferma',
   domandaReinvio: "Non hai ricevuto l'email o il link è scaduto?",
   reinvia: "Invia di nuovo l'email",
@@ -119,18 +137,23 @@ export function nuovaCardInAttesa(orario: Pick<OrarioDisponibile, 'date' | 'time
   return { data: orario.date, ora: orario.time.slice(0, 5), nutrizionista: nutrizionista ? { nome: nutrizionista.nome, foto: nutrizionista.foto } : null, richiestaIl: adesso.toISOString() };
 }
 
-/** La card vale per sette giorni dalla richiesta; una data di richiesta nel futuro (orologio spostato) non la allunga. */
+/**
+ * La card vale per sette giorni dalla richiesta e finché l'orario scelto non è passato (ora italiana); una data di
+ * richiesta nel futuro (orologio spostato) non la allunga.
+ */
 export function cardAncoraValida(card: CardInAttesa, adesso: Date): boolean {
   const richiesta = Date.parse(card.richiestaIl);
   if (Number.isNaN(richiesta)) return false;
   const trascorso = adesso.getTime() - richiesta;
-  return trascorso >= 0 && trascorso < VALIDITA_CARD_MS;
+  if (trascorso < 0 || trascorso >= VALIDITA_CARD_MS) return false;
+  const orario = istanteRoma(card.data, card.ora);
+  return orario !== null && adesso.getTime() < orario.getTime();
 }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const ORA = /^\d{2}:\d{2}$/;
 
-/** Legge la card salvata: null se manca, è illeggibile, fuori formato o scaduta. */
+/** Legge la card salvata: null se manca, è illeggibile, fuori formato, scaduta o con l'orario già passato. */
 export function cardInAttesaDa(testo: string | null, adesso: Date): CardInAttesa | null {
   if (!testo) return null;
   let valore: unknown;

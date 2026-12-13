@@ -5,13 +5,14 @@
 // scrittura sul database. Regole, codici e testi in src/core/prenotazione/pagamento.ts.
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import type { MotivoPannello } from '@/core/prenotazione/conferma';
 import type { OrarioDisponibile, StatoOrari } from '@/core/prenotazione/orari';
-import { messaggioPerEsito, nuovaCardInAttesa, orarioDellaCard, TESTI_RIPRENOTA, type CardInAttesa, type CodiceRiprenota, type EsitoRichiestaLink, type MessaggioRiprenota } from '@/core/prenotazione/pagamento';
+import { cardAncoraValida, esitoPerAnalisi, messaggioPerEsito, nuovaCardInAttesa, orarioDellaCard, TESTI_RIPRENOTA, type CardInAttesa, type CodiceRiprenota, type EsitoRichiestaLink, type MessaggioRiprenota } from '@/core/prenotazione/pagamento';
 import { apriPannello, chiudiPannello, orariLetti, scegliOrario, STATO_PANNELLO_INIZIALE } from '@/core/prenotazione/pannello';
 import type { StatoCliente } from '@/core/stato/stato';
-import { misura } from '@/servizi/analisi';
+import { misura, registraChiamata } from '@/servizi/analisi';
 import { leggiOrari, type EsitoOrari } from '@/servizi/prenotazione';
 import { leggiCardInAttesa, richiediLinkRiprenotazione, rimuoviCardInAttesa, salvaCardInAttesa } from '@/servizi/riprenotazioneLink';
 import { rottaPerStato } from '@/servizi/rotte';
@@ -48,6 +49,8 @@ export const SERVIZI_RIPRENOTA_LINK: ServiziRiprenotaLink = {
   },
 };
 
+export type EsitoReinvio = 'inviata' | 'troppeRichieste';
+
 export type RiprenotaLink = {
   /** Falso finché la card salvata non è stata letta: la rotta non mostra nulla, così Journey · 5/6 non lampeggia prima di Journey · 11. */
   pronta: boolean;
@@ -61,8 +64,8 @@ export type RiprenotaLink = {
   invio: 'pannello' | 'reinvio' | null;
   /** Messaggio nella zona dei pulsanti (non idoneo, nutrizionista non disponibile, link appena inviato). */
   messaggio: MessaggioRiprenota | null;
-  /** Esito di "Invia di nuovo l'email", dentro la card del reinvio. */
-  esitoReinvio: string | null;
+  /** Esito di "Invia di nuovo l'email", dentro la card del reinvio: nuova email inviata oppure link appena inviato. */
+  esitoReinvio: EsitoReinvio | null;
   /** Richiesta non riuscita: Notifica breve con "Riprova". */
   avviso: { chiave: number; testo: string } | null;
   onRiprenota: () => void;
@@ -90,7 +93,7 @@ export function useRiprenotazioneLink(statoCliente: StatoRiprenotaLink, servizi:
   const [letturaOrari, setLetturaOrari] = useState(0);
   const [invio, setInvio] = useState<'pannello' | 'reinvio' | null>(null);
   const [messaggio, setMessaggio] = useState<MessaggioRiprenota | null>(null);
-  const [esitoReinvio, setEsitoReinvio] = useState<string | null>(null);
+  const [esitoReinvio, setEsitoReinvio] = useState<EsitoReinvio | null>(null);
   const [avviso, setAvviso] = useState<{ chiave: number; testo: string } | null>(null);
   const montato = useRef(true);
   const inCorso = useRef(false);
@@ -112,6 +115,14 @@ export function useRiprenotazioneLink(statoCliente: StatoRiprenotaLink, servizi:
       attivo = false;
     };
   }, [clientId, servizi]);
+  // Al ritorno in primo piano la card si rivaluta: se sono passati i sette giorni o l'orario scelto, torna Journey · 5/6.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (statoApp) => {
+      if (statoApp !== 'active') return;
+      setLetta((l) => (l && l.card && !cardAncoraValida(l.card, new Date()) ? { clientId: l.clientId, card: null } : l));
+    });
+    return () => sub.remove();
+  }, []);
   const pronta = letta?.clientId === clientId;
   const card = pronta ? letta.card : null;
 
@@ -149,7 +160,7 @@ export function useRiprenotazioneLink(statoCliente: StatoRiprenotaLink, servizi:
     [rileggiOrari],
   );
   const onRiprenota = useCallback(() => {
-    misura('riprenota_avviata', {});
+    misura('riprenota_avviata', { tipo: 'riprenotazione_a_pagamento' });
     apri('nuova');
   }, [apri]);
   const onAltroOrario = useCallback(() => apri('nuova'), [apri]);
@@ -171,9 +182,13 @@ export function useRiprenotazioneLink(statoCliente: StatoRiprenotaLink, servizi:
       setAvviso(null);
       setMessaggio(null);
       setEsitoReinvio(null);
+      const inizio = Date.now();
       const esito = await servizi.richiediLink(orario);
       inCorso.current = false;
-      if (esito.tipo === 'orarioNonDisponibile') misura('orario_non_disponibile', { tipo: 'riprenotazione' });
+      // Analisi (piano di traccia del 13/12/2026): il solo esito, mai orario, nutrizionista o email.
+      registraChiamata('richiesta_link', inizio, esito.tipo === 'errore' ? { tipo: 'errore', errore: { codice: esito.codice } } : { tipo: 'ok' });
+      misura('riprenota_esito', { esito: esitoPerAnalisi(esito) });
+      if (esito.tipo === 'orarioNonDisponibile') misura('orario_non_disponibile', { tipo: 'riprenotazione_a_pagamento' });
       if (!montato.current) return;
       setInvio(null);
       switch (esito.tipo) {
@@ -182,7 +197,7 @@ export function useRiprenotazioneLink(statoCliente: StatoRiprenotaLink, servizi:
           servizi.salvaCard(clientId, nuova);
           setLetta({ clientId, card: nuova });
           setStato(chiudiPannello);
-          if (origine === 'reinvio') setEsitoReinvio(TESTI_RIPRENOTA.inviata);
+          if (origine === 'reinvio') setEsitoReinvio('inviata');
           return;
         }
         case 'orarioNonDisponibile':
@@ -204,7 +219,7 @@ export function useRiprenotazioneLink(statoCliente: StatoRiprenotaLink, servizi:
         default:
           setStato(chiudiPannello);
           // "Link appena inviato" dopo un reinvio sta nella card del reinvio; gli altri messaggi nella zona dei pulsanti.
-          if (esito.tipo === 'troppeRichieste' && origine === 'reinvio') setEsitoReinvio(TESTI_RIPRENOTA.troppeRichieste);
+          if (esito.tipo === 'troppeRichieste' && origine === 'reinvio') setEsitoReinvio('troppeRichieste');
           else setMessaggio(messaggioPerEsito(esito));
           if (esito.tipo === 'nonIdoneo') servizi.rileggiStato(router);
           return;
