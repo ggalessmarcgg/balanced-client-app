@@ -542,7 +542,9 @@ npx expo install --fix                   # riallinea versioni alla SDK
   posto di Journey · 5/6. Sparisce dopo 7 giorni dalla richiesta (`VALIDITA_CARD_MS`, validità del link), quando l'orario
   scelto è passato (ora italiana; rivalutata alla lettura e a ogni ritorno in primo piano), quando lo stato non è più I o K (`scartaCardInAttesaSeCambiato`: lettura di avvio e cambio di codice al ritorno in primo piano) e quando
   il reinvio risponde che l'orario non è più disponibile. Da Journey · 11: "Invia di nuovo l'email" (stessa richiesta, stesso
-  orario), card "Il tuo account" (apre l'Account a schermo intero, dove resta "Elimina account"), "Scegli un altro orario"
+  orario; dopo ogni `inviata` il pulsante resta in attesa 60 secondi, "Invia di nuovo tra N s" come Prenota · 14: il minuto
+  si conta da `richiestaIl` della card, quindi riprende giusto dopo la riapertura dell'app e vale anche dopo
+  `troppe_richieste`, `secondiAlReinvio`), card "Il tuo account" (apre l'Account a schermo intero, dove resta "Elimina account"), "Scegli un altro orario"
   (secondario: pannello, nuova richiesta, la card si aggiorna), "Esci".
 - **Analisi** (piano di traccia del 13/12/2026, 28 eventi): `riprenota_avviata` ha `tipo` (`riprenotazione` per M,
   `riprenotazione_a_pagamento` per I e K: nome interno, mai mostrato), `orario_non_disponibile` ha lo stesso tipo dedicato,
@@ -550,7 +552,7 @@ npx expo install --fix                   # riallinea versioni alla SDK
   nutrizionista_non_disponibile, troppe_richieste, errore); `errore_chiamata` e `attesa_lunga` con funzione `richiesta_link`.
   I dettagli degli errori di `checkout-v2` non entrano in `CODICI_ERRORE` (elenco chiuso a 64 valori dal test): valgono `altro`.
 - **Mai chiamare `checkout-v2` da simulatore o test senza un passo approvato.** Pagina di sviluppo con servizi finti (card in
-  memoria): `/sviluppo/stati?stato=I|K|journey-10-pannello|journey-10-orario-non-disponibile|journey-10-non-idoneo|journey-10-senza-nutrizionista|journey-10-troppe-richieste|journey-10-errore|journey-11-attesa|journey-11-reinvio-troppe|journey-11-reinvio-errore|journey-11-reinvio-non-disponibile|journey-11-non-idoneo|journey-11-scaduta`
+  memoria): `/sviluppo/stati?stato=I|K|journey-10-pannello|journey-10-orario-non-disponibile|journey-10-non-idoneo|journey-10-senza-nutrizionista|journey-10-troppe-richieste|journey-10-errore|journey-11-attesa|journey-11-attesa-reinvio|journey-11-reinvio-troppe|journey-11-reinvio-errore|journey-11-reinvio-non-disponibile|journey-11-non-idoneo|journey-11-scaduta|journey-11-orario-passato`
   (`src/ui/sviluppo/RiprenotazioneLinkSviluppo.tsx`). Per percorrere i flussi senza tocchi sintetici: `onPress` dei `Pulsante`
   e `onOrario` del pannello chiamati dal debugger attraverso le fibre di React.
 
