@@ -156,8 +156,8 @@ export const DOMANDE: Domanda[] = [
     titolo: 'Hai ricevuto una diagnosi di disturbo del comportamento alimentare (DCA) o pensi di soffrirne?',
     tipo: 'singola',
     opzioni: [
-      { chiave: 'yes', etichetta: 'Sì' },
       { chiave: 'no', etichetta: 'No' },
+      { chiave: 'yes', etichetta: 'Sì' },
     ],
   },
   {
