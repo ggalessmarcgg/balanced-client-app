@@ -5,6 +5,7 @@ import type { Nutrizionista } from '@/core/stato/stato';
 import { BarraSuperiore } from '@/ui/BarraSuperiore';
 import { CardAccount } from '@/ui/CardAccount';
 import { CardNutrizionista } from '@/ui/CardNutrizionista';
+import { Messaggio } from '@/ui/Messaggio';
 import { Pulsante } from '@/ui/Pulsante';
 import { ElencoSupporto } from '@/ui/schermate/ElencoSupporto';
 import { Pagina } from '@/ui/schermate/Pagina';
@@ -23,6 +24,8 @@ export type SchermataStatoSupportoProps = {
   onEsci: () => void;
   /** Azione primaria sopra "Esci" (Journey · 8, 1043:9695: "Scegli un nuovo orario"). */
   azione?: { etichetta: string; onPress?: () => void } | null;
+  /** Messaggio nella zona dei pulsanti, sopra l'azione primaria (esiti della riprenotazione dagli stati I e K). */
+  messaggio?: { tipo: 'errore' | 'info'; testo: string } | null;
   onEmailSupporto?: () => void;
   onTelefonoSupporto?: () => void;
   onNutrizionista?: () => void;
@@ -34,14 +37,15 @@ export type SchermataStatoSupportoProps = {
  * Schermate di stato con il blocco Supporto (Figma Journey 4, 5, 6, 8 e Stati 11): barra superiore con le icone
  * nascoste, saluto, Supporto (righe che copiano il contatto), card della nutrizionista, card "Il tuo account" (dal
  * 31/10/2026: l'Account è raggiungibile anche prima dell'abbonamento); in fondo "Esci" (Figma 1043:9418), preceduto
- * dall'azione primaria dove il disegno la prevede (Journey · 8).
+ * dall'azione primaria dove il disegno la prevede (Journey · 5, · 6 e · 8).
  */
-export function SchermataStatoSupporto({ titolo, testo, nutrizionista, account, onAccount, onEsci, azione, onEmailSupporto, onTelefonoSupporto, onNutrizionista, sovrapposti }: SchermataStatoSupportoProps) {
+export function SchermataStatoSupporto({ titolo, testo, nutrizionista, account, onAccount, onEsci, azione, messaggio, onEmailSupporto, onTelefonoSupporto, onNutrizionista, sovrapposti }: SchermataStatoSupportoProps) {
   return (
     <Pagina
       sovrapposti={sovrapposti}
       piede={
         <View style={stili.comandi}>
+          {messaggio ? <Messaggio tipo={messaggio.tipo} testo={messaggio.testo} /> : null}
           {azione ? <Pulsante etichetta={azione.etichetta} onPress={azione.onPress} /> : null}
           <Pulsante etichetta="Esci" livello="terziario" onPress={onEsci} style={stili.centrato} />
         </View>

@@ -1,4 +1,5 @@
 import { TESTI_CONFERMA } from '@/core/prenotazione/conferma';
+import { TESTI_RIPRENOTA, type MessaggioRiprenota } from '@/core/prenotazione/pagamento';
 import { inizialiNome } from '@/core/account/account';
 import type { Genere, Profilo } from '@/core/stato/stato';
 import { SchermataStatoSupporto, type SchermataStatoSupportoProps } from '@/ui/schermate/SchermataStatoSupporto';
@@ -20,8 +21,11 @@ function account(profilo: Profilo): { nomeCompleto: string; iniziali: string } {
 }
 
 // Schermate bloccate della nuova journey (Figma, sezione "13 · Nuova journey · Stati e riprenotazione"). "Scegli un
-// nuovo orario" (Journey 8) c'è dalla Fase 4a; "Riprenota la consulenza" (Journey 5 e 6) arriva con la riprenotazione a
-// pagamento: fino ad allora lì in fondo c'è solo "Esci". Regola degli store: in questi stati nessun riferimento al pagamento.
+// nuovo orario" (Journey 8) c'è dalla Fase 4a; "Riprenota la consulenza" (Journey 5 e 6) dalla Fase 4b: apre il pannello
+// degli orari e chiede il link per email. Regola degli store: in questi stati nessun riferimento al pagamento.
+
+/** "Riprenota la consulenza" e il messaggio dell'ultimo esito, nella zona dei pulsanti (Journey · 5 e · 6). */
+type Riprenota = { onRiprenota?: () => void; messaggio?: MessaggioRiprenota | null };
 
 /** Journey · 4 · Consulenza svolta, percorso da attivare (Figma 1043:9396) — stato H. */
 export function SchermataPercorsoNonAttivo({ profilo, ...azioni }: SchermataStatoProps) {
@@ -37,11 +41,13 @@ export function SchermataPercorsoNonAttivo({ profilo, ...azioni }: SchermataStat
 }
 
 /** Journey · 6 · Consulenza non svolta o annullata con meno di 24 ore (Figma 1043:9532) — stato I. */
-export function SchermataConsulenzaNonSvolta({ profilo, ...azioni }: SchermataStatoProps) {
+export function SchermataConsulenzaNonSvolta({ profilo, onRiprenota, messaggio, ...azioni }: SchermataStatoProps & Riprenota) {
   return (
     <SchermataStatoSupporto
       titolo={<TitoloAccento prima="Ciao " accento={`${profilo.nome},`} />}
       testo="sembra che la tua consulenza non si sia svolta. Puoi prenotarne una nuova con la tua nutrizionista."
+      azione={{ etichetta: TESTI_RIPRENOTA.riprenota, onPress: onRiprenota }}
+      messaggio={messaggio}
       nutrizionista={profilo.nutrizionista}
       account={account(profilo)}
       {...azioni}
@@ -83,11 +89,13 @@ export function SchermataSituazioneNonRiconosciuta({ profilo, ...azioni }: Scher
 }
 
 /** Journey · 5 · Percorso concluso (Figma 1043:9464) — stato K. */
-export function SchermataPercorsoConcluso({ profilo, ...azioni }: SchermataStatoProps) {
+export function SchermataPercorsoConcluso({ profilo, onRiprenota, messaggio, ...azioni }: SchermataStatoProps & Riprenota) {
   return (
     <SchermataStatoSupporto
       titolo={<TitoloAccento prima={bentornata(profilo.genere)} accento={`${profilo.nome},`} />}
       testo="il tuo percorso si è concluso. Se vuoi ripartire, prenota una nuova consulenza con la tua nutrizionista."
+      azione={{ etichetta: TESTI_RIPRENOTA.riprenota, onPress: onRiprenota }}
+      messaggio={messaggio}
       nutrizionista={profilo.nutrizionista}
       account={account(profilo)}
       {...azioni}

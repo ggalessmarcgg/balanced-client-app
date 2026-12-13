@@ -10,7 +10,7 @@ import { NotificaBreve } from '@/ui/NotificaBreve';
 import { NotificaInBasso } from '@/ui/schermate/NotificaInBasso';
 import { SchermataAccesso, type VarianteAccesso } from '@/ui/schermate/SchermataAccesso';
 import { SchermataRecupero } from '@/ui/schermate/SchermataRecupero';
-import { SchermataAccountNonCollegato, SchermataSituazioneNonRiconosciuta, SchermataConsulenzaNonSvolta, SchermataPercorsoConcluso, SchermataPercorsoNonAttivo } from '@/ui/schermate/SchermateStato';
+import { SchermataAccountNonCollegato, SchermataSituazioneNonRiconosciuta, SchermataPercorsoNonAttivo } from '@/ui/schermate/SchermateStato';
 import { SchermataErrore } from '@/ui/schermate/SchermataErrore';
 import { SchermataCaricamento, SchermataErroreCaricamento, SchermataSenzaConnessione } from '@/ui/schermate/SchermateTrasversali';
 import { AccountSviluppo } from '@/ui/sviluppo/AccountSviluppo';
@@ -24,6 +24,7 @@ import { PrenotaSviluppo, STATI_PRENOTA, type ChiaveStatoPrenota } from '@/ui/sv
 import { RaccontaSviluppo } from '@/ui/sviluppo/RaccontaSviluppo';
 import { RevisioniSviluppo } from '@/ui/sviluppo/RevisioniSviluppo';
 import { RiepilogoSviluppo } from '@/ui/sviluppo/RiepilogoSviluppo';
+import { RiprenotazioneLinkSviluppo, SCENARI_RIPRENOTAZIONE_LINK, type ChiaveRiprenotazioneLink } from '@/ui/sviluppo/RiprenotazioneLinkSviluppo';
 import { RiprenotazioneSviluppo } from '@/ui/sviluppo/RiprenotazioneSviluppo';
 import { StatiSviluppo } from '@/ui/sviluppo/StatiSviluppo';
 import { StoricoSviluppo } from '@/ui/sviluppo/StoricoSviluppo';
@@ -55,7 +56,19 @@ export const STATI_SVILUPPO = [
   ['stati-4-molti-orari', 'Pannello scelta orario con molti orari: la griglia scorre, le azioni restano fisse'],
   ['stati-5-confermata', 'G · Stati 5 · Consulenza prenotata (550:3890)'],
   ['H', 'H · Journey 4 · Consulenza svolta, percorso da attivare (1043:9396)'],
-  ['I', 'I · Journey 6 · Consulenza non svolta o annullata tardi (1043:9532)'],
+  ['I', 'I · Journey 6 · Consulenza non svolta o annullata tardi (1043:9532): riprenotazione con i servizi finti, fino a Journey 11'],
+  ['journey-10-pannello', 'K · Journey 10 · Riprenotazione · scelta dell\'orario con "Continua" (1043:9855)'],
+  ['journey-10-orario-non-disponibile', 'K · Riprenotazione · orario non più disponibile (orario_non_disponibile), poi riuscita'],
+  ['journey-10-non-idoneo', 'I · Riprenotazione · non idoneo (non_idoneo): messaggio e rilettura dello stato'],
+  ['journey-10-senza-nutrizionista', 'I · Riprenotazione · nutrizionista non disponibile (nutrizionista_non_disponibile)'],
+  ['journey-10-troppe-richieste', 'K · Riprenotazione · link appena inviato (troppe_richieste)'],
+  ['journey-10-errore', 'K · Riprenotazione · errore HTTP con "Riprova"'],
+  ['journey-11-attesa', 'K · Journey 11 · In attesa di conferma (1062:10102), card già salvata'],
+  ['journey-11-reinvio-troppe', 'K · Journey 11 · "Invia di nuovo l\'email": link appena inviato'],
+  ['journey-11-reinvio-errore', 'K · Journey 11 · "Invia di nuovo l\'email": errore HTTP con "Riprova"'],
+  ['journey-11-reinvio-non-disponibile', 'K · Journey 11 · "Invia di nuovo l\'email": orario non più disponibile (la card sparisce)'],
+  ['journey-11-non-idoneo', 'I · Journey 11 · "Invia di nuovo l\'email": non idoneo'],
+  ['journey-11-scaduta', 'K · Card più vecchia di sette giorni: torna Journey 5'],
   ['M', 'M · Journey 8 · Consulenza annullata con preavviso (1043:9668): riprenotazione gratuita con i servizi finti, fino a Oggi'],
   ['journey-8-orario-preso', 'M · Riprenotazione · orario preso alla conferma (slot_taken), poi riuscita'],
   ['journey-8-giorno-pieno', 'M · Riprenotazione · giorno pieno alla conferma (day_full)'],
@@ -161,7 +174,7 @@ export const STATI_SVILUPPO = [
   ['revisioni-caricamento', 'Revisioni · sezione in caricamento'],
   ['revisioni-senza-connessione', 'Revisioni · sezione senza connessione, con il pallino sulla barra'],
   ['revisioni-errore', 'Revisioni · sezione con errore di caricamento'],
-  ['K', 'K · Journey 5 · Percorso concluso (1043:9464)'],
+  ['K', 'K · Journey 5 · Percorso concluso (1043:9464): riprenotazione con i servizi finti, fino a Journey 11'],
   ['L', 'L · Stati 11 · Account non collegato (558:4316)'],
   ['caricamento', "Caricamento all'avvio (senza barra di navigazione)"],
   ['senza-connessione', "Senza connessione all'avvio (senza barra)"],
@@ -367,7 +380,20 @@ export function SchermataSviluppo({ chiave }: { chiave: ChiaveStatoSviluppo }) {
     case 'H':
       return <SchermataPercorsoNonAttivo profilo={PROFILO} onAccount={nulla} onEsci={nulla} />;
     case 'I':
-      return <SchermataConsulenzaNonSvolta profilo={PROFILO} onAccount={nulla} onEsci={nulla} />;
+    case 'K':
+    case 'journey-10-pannello':
+    case 'journey-10-orario-non-disponibile':
+    case 'journey-10-non-idoneo':
+    case 'journey-10-senza-nutrizionista':
+    case 'journey-10-troppe-richieste':
+    case 'journey-10-errore':
+    case 'journey-11-attesa':
+    case 'journey-11-reinvio-troppe':
+    case 'journey-11-reinvio-errore':
+    case 'journey-11-reinvio-non-disponibile':
+    case 'journey-11-non-idoneo':
+    case 'journey-11-scaduta':
+      return <RiprenotazioneLinkSviluppo scenario={SCENARI_RIPRENOTAZIONE_LINK[chiave as ChiaveRiprenotazioneLink]} />;
     case 'M':
       return <RiprenotazioneSviluppo scenario="base" />;
     case 'journey-8-orario-preso':
@@ -576,8 +602,6 @@ export function SchermataSviluppo({ chiave }: { chiave: ChiaveStatoSviluppo }) {
       return <RevisioniSviluppo scenario="senzaConnessione" />;
     case 'revisioni-errore':
       return <RevisioniSviluppo scenario="errore" />;
-    case 'K':
-      return <SchermataPercorsoConcluso profilo={PROFILO} onAccount={nulla} onEsci={nulla} />;
     case 'L':
       return <SchermataAccountNonCollegato onEsci={nulla} />;
     case 'caricamento':

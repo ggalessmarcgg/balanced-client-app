@@ -26,6 +26,12 @@ export type PannelloSceltaOrarioProps = {
   /** Variante "Nessun orario" (738:7440): contatti del supporto da copiare. */
   onEmailSupporto?: () => void;
   onTelefonoSupporto?: () => void;
+  /** Etichetta del pulsante principale: "Conferma orario" (predefinita) o "Continua" (Journey · 10, 1043:9887). */
+  etichettaConferma?: string;
+  /** Journey · 10: "Continua" fa partire la richiesta e resta in caricamento finché non arriva la risposta. */
+  confermando?: boolean;
+  /** Altezza della zona dei pulsanti, per tenere una Notifica breve sopra di essa. */
+  onAltezzaAzioni?: (altezza: number) => void;
 };
 
 // Misure dal componente Figma 555:422: pannello pt 12 / px 20 / pb 34, gap 20; selettore e nota in
@@ -33,7 +39,8 @@ export type PannelloSceltaOrarioProps = {
 // pannello (decisione del 22/10/2026): il foglio si apre alto quanto il contenuto, con molti orari scorre solo la parte
 // sopra le azioni, che restano sempre visibili come nel diario; `distanzaPiede` 0 tiene i 20 di Figma dalla nota.
 // "Conferma orario" non chiama nulla: passa l'orario scelto alla card (due passaggi in ogni variante, 22/10/2026).
-export function PannelloSceltaOrario({ aperto, motivo, orari, scheda, scelta, onScheda, onOrario, onConferma, onAnnulla, onRiprova, onEmailSupporto, onTelefonoSupporto }: PannelloSceltaOrarioProps) {
+// Solo nella riprenotazione dagli stati I e K (Journey · 10) il pulsante è "Continua" e fa partire la richiesta.
+export function PannelloSceltaOrario({ aperto, motivo, orari, scheda, scelta, onScheda, onOrario, onConferma, onAnnulla, onRiprova, onEmailSupporto, onTelefonoSupporto, etichettaConferma = TESTI_CONFERMA.confermaOrario, confermando = false, onAltezzaAzioni }: PannelloSceltaOrarioProps) {
   const nessunOrario = orari.tipo === 'pronto' && orari.orari.length === 0;
   const testi = TESTI_PANNELLO[motivo];
 
@@ -70,9 +77,9 @@ export function PannelloSceltaOrario({ aperto, motivo, orari, scheda, scelta, on
       etichetta={testi.titolo}
       distanzaPiede={0}
       piede={
-        <View style={stili.azioni}>
-          <Pulsante etichetta={TESTI_CONFERMA.confermaOrario} stato={confermabile ? 'normale' : 'disabilitato'} onPress={onConferma} />
-          <Pulsante etichetta={TESTI_CONFERMA.annulla} livello="terziario" onPress={onAnnulla} style={stili.centrato} />
+        <View style={stili.azioni} onLayout={onAltezzaAzioni ? (e) => onAltezzaAzioni(e.nativeEvent.layout.height) : undefined}>
+          <Pulsante etichetta={etichettaConferma} stato={confermando ? 'caricamento' : confermabile ? 'normale' : 'disabilitato'} onPress={onConferma} />
+          <Pulsante etichetta={TESTI_CONFERMA.annulla} livello="terziario" onPress={confermando ? undefined : onAnnulla} style={stili.centrato} />
         </View>
       }
     >
