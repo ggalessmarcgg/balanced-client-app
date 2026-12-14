@@ -1155,8 +1155,13 @@ npx expo install --fix                   # riallinea versioni alla SDK
   `CA92.1`, FileTimestamp `C617.1`/`0A2A.1`/`3B52.1`, SystemBootTime `35F9.1`, DiskSpace `E174.1`/`85F4.1`), nessun
   tracciamento, dati raccolti come dichiarati a Google: email, ID utente, salute, attività fisica, audio, altri contenuti
   (collegati, funzionalità dell'app); interazioni, arresti anomali, altri dati diagnostici (non collegati, analisi); ID
-  dispositivo (collegato, funzionalità e analisi). Una libreria nuova o un dato nuovo richiede di aggiornarlo, insieme
-  alla scheda "Privacy dell'app" di App Store Connect.
+  dispositivo (collegato, funzionalità e analisi). Dalla 1.1.0 (13/12/2026, prenotazione in app) anche nome, numero di
+  telefono, altri dati (fascia d'età e genere) e informazioni sensibili (gravidanza e allattamento), collegati, funzionalità
+  dell'app; nome ed email anche per il marketing dello sviluppatore (email del giorno 3, Klaviyo). Una libreria nuova o un
+  dato nuovo richiede di aggiornarlo, insieme alla scheda "Privacy dell'app" di App Store Connect e alla sezione
+  "Sicurezza dei dati" di Google Play.
+- **Versione 1.1.0** (13/12/2026, `expo.version` in `app.json`, unica per iOS e Android); i numeri di build restano di EAS.
+  Senza expo-updates non ci sono `runtimeVersion` né canali: una versione nuova arriva solo dagli store.
 - `aps-environment` resta `development` nella configurazione (plugin `expo-notifications` senza `mode`, serve alle build
   locali): la firma di distribuzione lo porta a `production`; da controllare sulla prima build EAS.
 - Verifica senza build: `npx expo config --type introspect --json` (Info.plist, entitlement, manifesto risolti).
