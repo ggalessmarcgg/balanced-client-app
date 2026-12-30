@@ -162,6 +162,10 @@ export type ScenarioOggi =
 export type OpzioniPercorso = {
   card?: string | null;
   bozza?: boolean;
+  /** Card aperta su questo blocco (il messaggio del percorso resta anche mentre si scrive). */
+  blocco?: Blocco;
+  /** Flusso completo dalla card chiusa da iniziare: scrittura, bozza, chiusura, riapertura, invio, pannello. */
+  daIniziare?: boolean;
   rilettura?: 'ok' | 'lenta' | 'fallita' | 'mostrata' | 'nessuna';
   tutorial?: 'diario' | 'legenda';
 };
@@ -201,7 +205,7 @@ function iniziale(scenario: ScenarioOggi, opzioni: OpzioniPercorso = {}): Inizia
       // Come nei disegni: nessun giorno condiviso; "Riparti da oggi" ha il lunedì condiviso (1198:10641). Con la legenda
       // servono giornate valutate nei giorni passati.
       const settimana = opzioni.tutorial === 'legenda' ? SETTIMANA_VALUTAZIONI.filter((r) => r.submission_date !== OGGI) : opzioni.card === 'riparti' ? [riga('2026-10-05', 'submitted')] : [];
-      return { ...base, settimana, locale: opzioni.bozza ? diarioLocaleIniziale(CLIENT, OGGI, DIARIO_PASTI, bozza(DIARIO_PASTI)) : daIniziare };
+      return { ...base, settimana, blocco: opzioni.blocco ?? null, locale: opzioni.bozza ? diarioLocaleIniziale(CLIENT, OGGI, DIARIO_PASTI, bozza(DIARIO_PASTI)) : daIniziare };
     }
     case 'ripresa':
       // Pausa · 4 (1198:10842): oggi condiviso, nessun altro giorno della settimana.
@@ -214,8 +218,8 @@ function iniziale(scenario: ScenarioOggi, opzioni: OpzioniPercorso = {}): Inizia
       return {
         ...base,
         settimana: opzioni.tutorial === 'legenda' ? SETTIMANA_VALUTAZIONI.filter((r) => r.submission_date !== OGGI) : [],
-        locale: diarioLocaleIniziale(CLIENT, OGGI, DIARIO_VALORI, bozza(DIARIO_VALORI)),
-        blocco: 'commento',
+        locale: opzioni.daIniziare ? daIniziare : diarioLocaleIniziale(CLIENT, OGGI, DIARIO_VALORI, bozza(DIARIO_VALORI)),
+        blocco: opzioni.daIniziare ? null : 'commento',
       };
     case 'fuoriPercorso':
       return {
@@ -444,7 +448,7 @@ export function OggiSviluppo({ scenario, opzioni = OPZIONI_VUOTE }: { scenario: 
   return (
     <SchermataOggi
       nome={nome}
-      percorso={scenario === 'percorso' ? percorsoDaRiga({ card: opzioni.card ?? null, ripresa_il: null }) : null}
+      percorso={scenario === 'percorso' || opzioni.card ? percorsoDaRiga({ card: opzioni.card ?? null, ripresa_il: null }) : null}
       ripresa={
         scenario === 'ripresa' || scenario === 'ripresaFlusso'
           ? { aperto: ripresaAperta, foto: fotoNutrizionista, iniziali: 'MC', onChiudi: scenario === 'ripresa' ? () => setRipresaStatica(false) : ripresaFlusso.chiudi }

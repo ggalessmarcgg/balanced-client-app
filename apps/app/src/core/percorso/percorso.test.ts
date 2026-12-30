@@ -23,7 +23,7 @@ import {
   type ChiaveCard,
 } from './percorso.ts';
 
-const DA_INIZIARE = { nome: 'Giulia', condiviso: false, inBozza: false };
+const DA_INIZIARE = { nome: 'Giulia', condiviso: false };
 const testo = (m: ReturnType<typeof messaggioCard>) => (m ? `${m.titolo.prima}${m.titolo.accento}${m.titolo.dopo ?? ''} / ${m.sottotitolo}` : null);
 
 describe('stato_percorso: lettura', () => {
@@ -104,8 +104,15 @@ describe('card di Oggi', () => {
     }
   });
 
-  it('con una bozza, sul server o solo sul telefono, vale la card normale della bozza', () => {
-    for (const card of CHIAVI_CARD) assert.equal(messaggioCard({ card, ripresaIl: null }, { ...DA_INIZIARE, inBozza: true }), null);
+  it('il messaggio resta fino alla condivisione: bozza e card aperta non entrano nella regola', () => {
+    // Decisione del 30/12/2026: la regola guarda solo la card del database e "condiviso". Una bozza (sul server o solo
+    // sul telefono) e la card aperta non sono nemmeno parametri: lo stesso messaggio vale chiusa, in bozza e mentre si scrive.
+    assert.equal(messaggioCard.length, 2);
+    for (const card of CHIAVI_CARD) {
+      const conBozza: { nome: string; condiviso: boolean } = { ...DA_INIZIARE, ...{ inBozza: true, blocco: 'pasti' } };
+      assert.deepEqual(messaggioCard({ card, ripresaIl: null }, conBozza), messaggioCard({ card, ripresaIl: null }, DA_INIZIARE));
+      assert.notEqual(messaggioCard({ card, ripresaIl: null }, conBozza), null);
+    }
   });
 
   it('giornata condivisa → card "Hai condiviso la giornata!"', () => {

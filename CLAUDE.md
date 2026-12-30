@@ -1088,14 +1088,16 @@ npx expo install --fix                   # riallinea versioni alla SDK
   giorni, nessuna soglia, nessuna eccezione per cliente**. `null`, forma sconosciuta o card che questa versione non conosce
   → tutto come nella 1.1.0. Testi e chiavi stanno in quel solo file (`CARD_PERCORSO`, `TESTI_RIPRESA`); un test legge dal
   file della migrazione le card e i tipi di notifica del calendario: un valore nuovo nel database lo fa fallire.
-- **Card di Oggi** (`messaggioCard`): solo con il diario di oggi non condiviso e senza bozza (né sul server né sul
-  telefono) la card chiusa cambia titolo e sottotitolo, e il sottotitolo prende il posto della data (`SalutoDiario
-  sottotitolo`); pulsanti e resto invariati. `inizia_piano` → "Inizia il tuo piano, {nome}!", `riparti` → "Riparti da oggi,
-  {nome}!" (entrambe "Condividi la giornata con la tua nutrizionista."), `non_perfetti` → "Non serve essere perfetti!" /
-  "Riprendi a condividere, un po’ alla volta.", `progressi` → "Una pausa non cancella i tuoi progressi." / "Riprendi da
-  oggi, ritroviamo insieme il ritmo.". In corsivo serif il nome, oppure l'ultima parola (senza nome: "Inizia il tuo
-  *piano!*", "Riparti da *oggi!*", non disegnati in Figma). Con una bozza vale la card della bozza; aprendo un blocco
-  ("Scrivi") torna il titolo normale del diario. La copia della card sopra il velo del tutorial è la stessa card.
+- **Card di Oggi** (`messaggioCard`): finché il diario di oggi non è condiviso la card cambia titolo e sottotitolo, e il
+  sottotitolo prende il posto della data (`SalutoDiario sottotitolo`). **Il messaggio resta fino alla condivisione**
+  (correzione del 30/12/2026): anche con una bozza (pulsante "Continua") e anche a card aperta, mentre si scrive; la
+  regola guarda solo la card del database e "condiviso". Pulsanti, blocchi e tutto il resto restano quelli di sempre; dopo
+  la condivisione "Hai condiviso la giornata!". `inizia_piano` → "Inizia il tuo piano, {nome}!", `riparti` → "Riparti da
+  oggi, {nome}!" (entrambe "Condividi la giornata con la tua nutrizionista."), `non_perfetti` → "Non serve essere
+  perfetti!" / "Riprendi a condividere, un po’ alla volta.", `progressi` → "Una pausa non cancella i tuoi progressi." /
+  "Riprendi da oggi, ritroviamo insieme il ritmo.". In corsivo serif il nome, oppure l'ultima parola (senza nome: "Inizia
+  il tuo *piano!*", "Riparti da *oggi!*", non disegnati in Figma). La copia della card sopra il velo del tutorial è la
+  stessa card.
 - **Pannello "Bello rivederti"** (`src/ui/diario/PannelloRipresa.tsx`, Pausa · 4: `PannelloDalBasso` spaziatura 24, titolo
   H1 centrato, foto 48 con le iniziali come riserva, messaggio tra virgolette, "Chiudi" terziario compatto). Compare
   quando `ripresa_il` ha una data diversa dall'ultima mostrata a quel cliente (portachiavi
@@ -1121,10 +1123,11 @@ npx expo install --fix                   # riallinea versioni alla SDK
   telefono con le notifiche attive, mai due volte lo stesso tipo nello stesso giorno; il job `diary-journey-app-2040`
   nasce spento. **Mai chiamare la funzione a mano:** scrive per i clienti veri.
 - **Decisioni confermate da Alessandro (30/12/2026):** senza nome il corsivo va sull'ultima parola; sugli schermi larghi
-  titoli e pannello vanno a capo solo quando non ci stanno (nessun a capo fisso); il messaggio vale solo sulla card chiusa.
+  titoli e pannello vanno a capo solo quando non ci stanno (nessun a capo fisso). Il messaggio "solo sulla card chiusa" è
+  stato poi sostituito, lo stesso giorno, dalla regola "fino alla condivisione" qui sopra.
 - Sviluppo: `/sviluppo/situazione` forza `stato_percorso` dell'account in sessione (card, card sconosciuta, ripresa,
   `null`) senza scrivere dati e azzera la ripresa già mostrata; pagina degli stati
-  `percorso-1-inizia-piano|percorso-2-riparti|percorso-3-non-perfetti|percorso-4-progressi|percorso-bozza|percorso-sconosciuta|percorso-tutorial-diario|ripresa-pannello|ripresa-pannello-legenda|ripresa-flusso|ripresa-flusso-legenda|ripresa-flusso-lenta|ripresa-flusso-fallita|ripresa-flusso-gia-mostrata|ripresa-flusso-nessuna`
+  `percorso-1-inizia-piano|percorso-2-riparti|percorso-3-non-perfetti|percorso-4-progressi|percorso-bozza|percorso-aperta-progressi|percorso-aperta-inizia|percorso-flusso|percorso-sconosciuta|percorso-tutorial-diario|ripresa-pannello|ripresa-pannello-legenda|ripresa-flusso|ripresa-flusso-legenda|ripresa-flusso-lenta|ripresa-flusso-fallita|ripresa-flusso-gia-mostrata|ripresa-flusso-nessuna`
   (parametri `&nome=…`, `&nome=-` senza nome, `&foto=no`; i flussi usano il servizio vero con una rilettura finta);
   `/sviluppo/notifiche-prova` ha una notifica locale per ogni tipo nuovo. **Sul simulatore non si condividono giornate.**
 
@@ -1253,7 +1256,8 @@ npx expo install --fix                   # riallinea versioni alla SDK
   fallito); ID
   dispositivo (collegato, funzionalità e analisi). Dalla 1.1.0 (13/12/2026, prenotazione in app) anche nome, numero di
   telefono, altri dati (fascia d'età e genere) e informazioni sensibili (gravidanza e allattamento), collegati, funzionalità
-  dell'app; nome ed email anche per il marketing dello sviluppatore (email del giorno 3, Klaviyo). Una libreria nuova o un
+  dell'app; nome, email e (dalla 1.2.0, come già dichiarato in App Store Connect dal 14/12/2026) numero di telefono anche
+  per il marketing dello sviluppatore (email del giorno 3, Klaviyo). Una libreria nuova o un
   dato nuovo richiede di aggiornarlo, insieme alla scheda "Privacy dell'app" di App Store Connect e alla sezione
   "Sicurezza dei dati" di Google Play.
 - **Versione 1.2.0** (30/12/2026, `expo.version` in `app.json`, unica per iOS e Android; la 1.1.0 è del 13/12/2026); i numeri

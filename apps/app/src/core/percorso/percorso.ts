@@ -66,11 +66,11 @@ export const CARD_PERCORSO: Record<ChiaveCard, { titolo: (nome: string) => Titol
 
 /**
  * Messaggio della card di Oggi, oppure null = card di oggi invariata ("Ciao Giulia, come è andata oggi?" e la data).
- * Il messaggio vale solo quando il diario di oggi non è condiviso e non c'è una bozza, né sul server né sul telefono
- * (`inBozza` è la stessa regola della card: riga in bozza oppure un contenuto locale qualunque).
+ * Il messaggio resta fino alla condivisione (decisione del 30/12/2026): anche con una bozza e anche a card aperta,
+ * mentre si scrive. Cambiano solo titolo e sottotitolo; dopo la condivisione vale "Hai condiviso la giornata!".
  */
-export function messaggioCard(percorso: Percorso | null | undefined, giornata: { nome: string; condiviso: boolean; inBozza: boolean }): MessaggioCard | null {
-  if (!percorso?.card || giornata.condiviso || giornata.inBozza) return null;
+export function messaggioCard(percorso: Percorso | null | undefined, giornata: { nome: string; condiviso: boolean }): MessaggioCard | null {
+  if (!percorso?.card || giornata.condiviso) return null;
   const voce = CARD_PERCORSO[percorso.card];
   return { titolo: voce.titolo(giornata.nome.trim()), sottotitolo: voce.sottotitolo };
 }

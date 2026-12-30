@@ -92,7 +92,10 @@ export const STATI_SVILUPPO = [
   ['percorso-2-riparti', 'Pausa · 1 · Oggi dal giorno 4 (1198:10641)'],
   ['percorso-3-non-perfetti', 'Pausa · 2 · Oggi dal giorno 7 (1198:10708)'],
   ['percorso-4-progressi', 'Pausa · 3 · Oggi dal giorno 14 (1198:10775)'],
-  ['percorso-bozza', 'Percorso con una bozza di oggi: vale la card normale della bozza ("Continua")'],
+  ['percorso-bozza', 'Percorso con una bozza di oggi: il messaggio resta, il pulsante è "Continua"'],
+  ['percorso-aperta-progressi', 'Percorso a card aperta (Pasti): titolo su tre righe mentre si scrive'],
+  ['percorso-aperta-inizia', 'Percorso a card aperta (Commento) con "Inizia il tuo piano"'],
+  ['percorso-flusso', 'Percorso · flusso con i tocchi dalla card da iniziare: scrittura, bozza, chiusura, riapertura, invio, pannello'],
   ['percorso-sconosciuta', 'Percorso con un valore di card che l’app non conosce: card di oggi invariata'],
   ['percorso-tutorial-diario', 'Percorso con il tutorial del diario: la copia della card sopra il velo ha lo stesso messaggio'],
   ['ripresa-pannello', 'Pausa · 4 · Ripartenza: pannello "Bello rivederti" aperto (1198:10842)'],
@@ -454,6 +457,12 @@ export function SchermataSviluppo({ chiave }: { chiave: ChiaveStatoSviluppo }) {
       return <OggiSviluppo scenario="percorso" opzioni={{ card: 'progressi' }} />;
     case 'percorso-bozza':
       return <OggiSviluppo scenario="percorso" opzioni={{ card: 'riparti', bozza: true }} />;
+    case 'percorso-aperta-progressi':
+      return <OggiSviluppo scenario="percorso" opzioni={{ card: 'progressi', bozza: true, blocco: 'pasti' }} />;
+    case 'percorso-aperta-inizia':
+      return <OggiSviluppo scenario="percorso" opzioni={{ card: 'inizia_piano', bozza: true, blocco: 'commento' }} />;
+    case 'percorso-flusso':
+      return <OggiSviluppo scenario="ripresaFlusso" opzioni={{ card: 'progressi', rilettura: 'ok', daIniziare: true }} />;
     case 'percorso-sconosciuta':
       return <OggiSviluppo scenario="percorso" opzioni={{ card: 'card_che_non_conosco' }} />;
     case 'percorso-tutorial-diario':

@@ -182,15 +182,17 @@ export function SchermataOggi({
   // quindi la pagina scorre prima di quanto serve per farcelo stare (useRiquadroTutorial con spazioSotto).
   const tutorialAttivo = tutorial !== null && blocco === null && !pannelloAperto && !ripresa?.aperto && (tutorial.tipo === 'legenda' || !condiviso) ? tutorial : null;
   const misura = useRiquadroTutorial(tutorialAttivo !== null, { spazioSotto: tutorialAttivo?.tipo === 'legenda' ? spazioSottoPerLegenda() : spazioSottoPerDiario() });
-  // Card degli esperimenti: solo sulla card chiusa da iniziare. La stessa card è ricopiata sopra il velo del tutorial.
-  const messaggio = messaggioCard(percorso, { nome, condiviso, inBozza });
+  // Card degli esperimenti: titolo e sottotitolo restano fino alla condivisione, anche con una bozza e a card aperta;
+  // pulsanti, blocchi e tutto il resto non cambiano. La stessa card è ricopiata sopra il velo del tutorial.
+  const messaggio = messaggioCard(percorso, { nome, condiviso });
+  const saluto = messaggio ? (
+    <SalutoDiario {...messaggio.titolo} dataEtichetta={data} sottotitolo={messaggio.sottotitolo} />
+  ) : (
+    <SalutoDiario prima="Ciao " accento={`${nome}, `} dopo="come è andata oggi?" dataEtichetta={data} />
+  );
   const cardChiusa = (
     <CardDiario>
-      {messaggio ? (
-        <SalutoDiario {...messaggio.titolo} dataEtichetta={data} sottotitolo={messaggio.sottotitolo} />
-      ) : (
-        <SalutoDiario prima="Ciao " accento={`${nome}, `} dopo="come è andata oggi?" dataEtichetta={data} />
-      )}
+      {saluto}
       <View style={stili.scelta}>
         {inBozza ? (
           <PulsanteTondo etichetta="Continua" colore={colori.azione.primaria} icona={<Icona misura={32} nome="Matita" colore={colori.azione.primaria} />} onPress={onScrivi} accessibilityHint="Riprende la bozza del diario" />
@@ -261,7 +263,7 @@ export function SchermataOggi({
         ) : (
           <View {...scorrimento.panHandlers}>
             <CardDiario aperta>
-              <SalutoDiario prima="Ciao " accento={`${nome}, `} dopo="come è andata oggi?" dataEtichetta={data} />
+              {saluto}
               <IndicatoreAvanzamento
                 attivo={BLOCCHI.indexOf(blocco)}
                 passi={BLOCCHI.length}
