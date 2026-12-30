@@ -448,6 +448,17 @@ export function ambienteAnalisi(contesto: { sviluppo: boolean; profilo: unknown 
   return contesto.profilo === 'production' ? 'produzione' : 'preview';
 }
 
+/**
+ * Il profilo da cui ricavare l'ambiente, dalla 1.2.0 (aggiornamenti senza store): vale il canale di aggiornamento
+ * della build (`production` / `preview`, lo stesso nome del profilo di eas.json), che è scritto nella parte nativa e non
+ * cambia con un aggiornamento; `extra.profiloBuild` dopo un aggiornamento è quello di chi lo ha pubblicato (di solito
+ * assente) e farebbe passare per `preview` gli eventi dei clienti. Senza canale (build di rilascio locale) resta il
+ * profilo della build.
+ */
+export function profiloPerAmbiente(contesto: { canale: unknown; profiloBuild: unknown }): unknown {
+  return typeof contesto.canale === 'string' && contesto.canale.length > 0 ? contesto.canale : contesto.profiloBuild;
+}
+
 /** Le proprietà di un evento con quelle comuni (`ambiente`): è ciò che `misura` passa all'SDK. */
 export function conProprietaComuni(proprieta: Record<string, ValoreProprieta>, ambiente: Ambiente): Record<string, ValoreProprieta> {
   return { ...proprieta, ambiente };

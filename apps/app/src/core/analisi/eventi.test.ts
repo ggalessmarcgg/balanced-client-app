@@ -5,6 +5,7 @@ import { DIARIO_VUOTO } from '../diario/modello.ts';
 import {
   ambienteAnalisi,
   AMBIENTI,
+  profiloPerAmbiente,
   analisiAttiva,
   blocchiCompilati,
   CATALOGO,
@@ -197,6 +198,22 @@ test('ambienteAnalisi: dal profilo della build; ciò che non è certamente produ
   assert.equal(ambienteAnalisi({ sviluppo: false, profilo: 'production' }), 'produzione');
   assert.equal(ambienteAnalisi({ sviluppo: false, profilo: 'preview' }), 'preview');
   for (const profilo of [null, undefined, '', 'Production', 'development', 42]) assert.equal(ambienteAnalisi({ sviluppo: false, profilo }), 'preview');
+});
+
+test('ambiente dopo un aggiornamento senza store: vale il canale della build, non il profilo di chi ha pubblicato', () => {
+  const ambiente = (canale: unknown, profiloBuild: unknown) => ambienteAnalisi({ sviluppo: false, profilo: profiloPerAmbiente({ canale, profiloBuild }) });
+  // Build di produzione appena installata: canale e profilo coincidono.
+  assert.equal(ambiente('production', 'production'), 'produzione');
+  // Dopo un aggiornamento il profilo della build non c'è più: resta il canale.
+  assert.equal(ambiente('production', null), 'produzione');
+  assert.equal(ambiente('production', undefined), 'produzione');
+  // Un aggiornamento pubblicato sul canale di prova non finisce mai tra i numeri veri, qualunque profilo porti.
+  assert.equal(ambiente('preview', 'production'), 'preview');
+  assert.equal(ambiente('preview', null), 'preview');
+  // Senza canale (build di rilascio locale, canale vuoto): come prima, dal profilo della build.
+  assert.equal(ambiente(null, 'production'), 'produzione');
+  assert.equal(ambiente('', null), 'preview');
+  assert.equal(ambiente(undefined, undefined), 'preview');
 });
 
 test('catalogo chiuso sugli eventi della nuova journey: proprietà e valori fuori elenco non partono', () => {

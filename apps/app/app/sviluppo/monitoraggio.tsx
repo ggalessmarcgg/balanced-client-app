@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { infoAggiornamenti } from '@/servizi/aggiornamenti';
 import { ANALISI_ATTIVA, codiceAnonimo, diagnosticaAnalisi, inviaOra, misura } from '@/servizi/analisi';
 import { AMBIENTE_MONITORAGGIO, MONITORAGGIO_ATTIVO, segnalaErrore, segnalaProva } from '@/servizi/monitoraggio';
 import { Pulsante } from '@/ui/Pulsante';
@@ -29,6 +30,7 @@ export default function MonitoraggioProva() {
       <ScrollView contentContainerStyle={stili.contenuto}>
         <Text style={stili.info}>{`monitoraggio: ${MONITORAGGIO_ATTIVO ? 'attivo' : 'spento'} · ambiente: ${AMBIENTE_MONITORAGGIO}`}</Text>
         <Text style={stili.info}>{`analisi (PostHog): ${ANALISI_ATTIVA ? 'attiva' : 'spenta'} · codice anonimo: ${codiceAnonimo() ?? '—'}`}</Text>
+        <Text style={stili.info}>{`aggiornamenti senza store\n${infoAggiornamenti()}`}</Text>
         <Text style={stili.info}>{`PostHog · in coda: ${diagnostica.inCoda} · ultimo invio: ${diagnostica.ultimoInvio}`}</Text>
         <Pulsante
           etichetta="Evento di prova PostHog (prova_analisi)"

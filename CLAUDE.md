@@ -1121,6 +1121,46 @@ npx expo install --fix                   # riallinea versioni alla SDK
   (parametri `&nome=…`, `&nome=-` senza nome, `&foto=no`; i flussi usano il servizio vero con una rilettura finta);
   `/sviluppo/notifiche-prova` ha una notifica locale per ogni tipo nuovo. **Sul simulatore non si condividono giornate.**
 
+## Aggiornamenti senza store (EAS Update, 30/12/2026, versione 1.2.0)
+
+- **Versione 1.2.0** (`expo.version`). `expo-updates` 58.0.25, configurato in `app.json`: `runtimeVersion: { policy:
+  "appVersion" }` (versione di runtime = versione dell'app), `updates.url` del progetto EAS esistente
+  (`https://u.expo.dev/<projectId>`), `checkAutomatically: "ON_LOAD"`, `fallbackToCacheTimeout: 0`. Canali in `eas.json`:
+  profilo `preview` → canale `preview`, profilo `production` → canale `production`. Nessuna firma degli aggiornamenti
+  (code signing) per ora.
+- **L'avvio non aspetta mai la rete**: l'app parte subito con il codice che ha già (quello della build o l'ultimo
+  aggiornamento scaricato), controlla e scarica in secondo piano, e l'aggiornamento vale dal riavvio successivo. Nessun
+  messaggio, nessun riavvio forzato, nessuna chiamata a `checkForUpdateAsync` / `reloadAsync` nel codice. Se un
+  aggiornamento fa chiudere l'app all'avvio, expo-updates prova da solo a tornare al codice precedente (misure di
+  protezione attive: `disableAntiBrickingMeasures` non è impostato).
+- **Regola della versione**: un aggiornamento raggiunge tutte le build con la stessa versione di runtime sul suo canale.
+  Per questo **ogni modifica alla parte nativa** (pacchetto con codice nativo, `app.json`, plugin, permessi, icone,
+  manifesto della privacy, SDK di Expo) **richiede una versione nuova dell'app e una build per gli store**; senza store
+  passa solo ciò che è JavaScript e risorse (schermate, testi, logica, correzioni, immagini e font già previsti).
+- **Unico import** in `src/servizi/aggiornamenti.ts`: `canaleAggiornamenti()` e `infoAggiornamenti()` (pagina
+  `/sviluppo/monitoraggio`: canale, versione di runtime, se gira il codice della build o un aggiornamento, id). Nelle
+  build di sviluppo gli aggiornamenti sono spenti (il codice arriva da Metro).
+- **Ambiente degli eventi di analisi**: dalla 1.2.0 si ricava prima dal canale della build (`profiloPerAmbiente` in
+  `src/core/analisi/eventi.ts`), perché dopo un aggiornamento `extra.profiloBuild` è quello di chi ha pubblicato (assente)
+  e gli eventi dei clienti sarebbero diventati `preview`. I nomi dei canali devono restare uguali ai nomi dei profili.
+- **Variabili al momento della pubblicazione**: le `EXPO_PUBLIC_*` entrano nel codice quando si pubblica, quindi un
+  aggiornamento si pubblica **sempre con l'ambiente EAS del suo canale** (`eas update --channel production --environment
+  production`, oppure `preview` con `preview`): altrimenti l'aggiornamento di produzione porterebbe l'ambiente Sentry
+  `preview` e la pagina di monitoraggio, o partirebbe senza indirizzi e chiavi.
+- **Sentry dopo un aggiornamento**: l'SDK riconosce expo-updates da solo (contesto `ota_updates` e tag con canale,
+  versione di runtime e id dell'aggiornamento; breadcrumb `expo.updates`, che il nostro filtro lascia senza dati); la
+  release resta quella della build nativa. Le mappe del codice dell'aggiornamento **non** le carica nessuno in
+  automatico: dopo ogni `eas update`, dalla stessa cartella, `SENTRY_AUTH_TOKEN=… npx sentry-expo-upload-sourcemaps dist`
+  (organizzazione e progetto li legge dal plugin in `app.json`; il token non sta nel repo). Senza questo passaggio gli
+  errori arrivano lo stesso, ma con il codice illeggibile.
+- **Cosa manda expo-updates a Expo** a ogni controllo: piattaforma, versione di runtime, canale, id dell'aggiornamento in
+  uso, un codice casuale dell'installazione (`EAS-Client-ID`) e, dopo una chiusura anomala, il testo dell'errore fatale
+  precedente (al massimo 1024 caratteri); nessun dato dell'account. Vedi il report del 30/12/2026 per le dichiarazioni
+  sulla privacy.
+- **Mai `eas update` senza approvazione esplicita**, come build e pubblicazioni. Dopo la modifica: `npx expo prebuild -p
+  ios` / `-p android` e nuova build di sviluppo (la build precedente si ferma all'avvio: manca il modulo nativo
+  `ExpoUpdates`, richiamato anche da PostHog).
+
 ## Android (verifica del 29/10/2026 e lotto 1 di correzioni del 30/10/2026)
 
 - Strumenti sul Mac: OpenJDK 17 (formula Homebrew `openjdk@17`, la cask Zulu chiede sudo) e SDK da riga di comando in
@@ -1162,7 +1202,7 @@ npx expo install --fix                   # riallinea versioni alla SDK
   versione `1.0.0` con `versionCode` gestito da EAS (`cli.appVersionSource: remote`, `autoIncrement` in produzione: il
   `versionCode 1` del prebuild locale non conta), progetto Expo dell'organizzazione Balanced, keystore generato da EAS e custodito
   da Alessandro in Dashlane (`credentials.json` scaricato con `eas credentials`, mai nel repo: `.gitignore`), nessun profilo
-  `development` su EAS (lo sviluppo resta `expo run:android` / `run:ios` in locale), expo-updates rimandato.
+  `development` su EAS (lo sviluppo resta `expo run:android` / `run:ios` in locale), expo-updates dalla 1.2.0 (30/12/2026).
 - `apps/app/eas.json`: profili `preview` (APK firmato, `distribution: internal`, ambiente `preview`) e `production` (AAB,
   ambiente `production`, `autoIncrement`), Node fissato; `submit.production` sulla traccia `internal` in bozza, senza chiave del
   service account. I comandi `eas` si lanciano da `apps/app`.
@@ -1207,8 +1247,9 @@ npx expo install --fix                   # riallinea versioni alla SDK
   dell'app; nome ed email anche per il marketing dello sviluppatore (email del giorno 3, Klaviyo). Una libreria nuova o un
   dato nuovo richiede di aggiornarlo, insieme alla scheda "Privacy dell'app" di App Store Connect e alla sezione
   "Sicurezza dei dati" di Google Play.
-- **Versione 1.1.0** (13/12/2026, `expo.version` in `app.json`, unica per iOS e Android); i numeri di build restano di EAS.
-  Senza expo-updates non ci sono `runtimeVersion` né canali: una versione nuova arriva solo dagli store.
+- **Versione 1.2.0** (30/12/2026, `expo.version` in `app.json`, unica per iOS e Android; la 1.1.0 è del 13/12/2026); i numeri
+  di build restano di EAS. Dalla 1.2.0 c'è expo-updates (`runtimeVersion` = versione dell'app, canali `preview` e
+  `production`): vedi «Aggiornamenti senza store».
 - `aps-environment` resta `development` nella configurazione (plugin `expo-notifications` senza `mode`, serve alle build
   locali): la firma di distribuzione lo porta a `production`; da controllare sulla prima build EAS.
 - Verifica senza build: `npx expo config --type introspect --json` (Info.plist, entitlement, manifesto risolti).

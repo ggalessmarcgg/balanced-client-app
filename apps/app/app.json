@@ -2,7 +2,15 @@
   "expo": {
     "name": "Balanced",
     "slug": "balanced",
-    "version": "1.1.0",
+    "version": "1.2.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/6aa1a7dc-b09e-45d7-a1de-ea53acf93f73",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "scheme": "balanced",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

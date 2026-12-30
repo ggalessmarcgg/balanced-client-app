@@ -39,6 +39,10 @@ telefono e qualunque proprietà di persona.
   build che non è certamente di produzione non finisce mai tra i numeri veri. Senza `ambiente` valido un evento non parte
   (terzo livello di controllo). Verifica senza build: `EAS_BUILD_PROFILE=production npx expo config --json` mostra
   `extra.profiloBuild`.
+  **Dalla 1.2.0 (30/12/2026, aggiornamenti senza store)** vale prima di tutto il **canale di aggiornamento della build**
+  (`production` / `preview`, lo stesso nome del profilo; `profiloPerAmbiente`): è scritto nella parte nativa e resta
+  giusto dopo un aggiornamento, quando `extra.profiloBuild` è quello di chi ha pubblicato. Senza canale (build di rilascio
+  locale) resta il profilo della build.
 - **Aggiungere un evento**: prima qui (con la domanda a cui risponde), poi nel `CATALOGO`, poi la chiamata `misura`.
 - **Richieste dell'SDK oltre agli eventi** (verifica del 3/11/2026 intercettando il traffico sull'emulatore): all'avvio
   una sola GET a `eu-assets.i.posthog.com/array/<chiave>/config` (configurazione pubblica del progetto; l'opzione

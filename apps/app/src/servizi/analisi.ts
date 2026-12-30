@@ -20,7 +20,8 @@ import Constants from 'expo-constants';
 import { PostHog, PostHogPersistedProperty } from 'posthog-react-native';
 import { AppState } from 'react-native';
 
-import { ambienteAnalisi, analisiAttiva, codiceErrore, conProprietaComuni, fasciaAttesaLunga, filtraEventoInUscita, validaProprieta, type Ambiente, type Funzione, type NomeEvento, type Proprieta } from '@/core/analisi/eventi';
+import { ambienteAnalisi, analisiAttiva, codiceErrore, conProprietaComuni, fasciaAttesaLunga, filtraEventoInUscita, profiloPerAmbiente, validaProprieta, type Ambiente, type Funzione, type NomeEvento, type Proprieta } from '@/core/analisi/eventi';
+import { canaleAggiornamenti } from '@/servizi/aggiornamenti';
 
 const CHIAVE = process.env.EXPO_PUBLIC_POSTHOG_KEY;
 const HOST_UE = 'https://eu.i.posthog.com';
@@ -30,9 +31,13 @@ export const ANALISI_ATTIVA: boolean = analisiAttiva({ sviluppo: __DEV__, chiave
 
 /**
  * Da quale build arrivano gli eventi (proprietà `ambiente` di ogni evento): dal profilo della build, che app.config.js
- * copia da `EAS_BUILD_PROFILE` in `extra.profiloBuild`. In sviluppo è sempre `sviluppo`.
+ * copia da `EAS_BUILD_PROFILE` in `extra.profiloBuild`; dalla 1.2.0 prima di tutto dal canale di aggiornamento della build,
+ * che resta giusto anche dopo un aggiornamento senza store. In sviluppo è sempre `sviluppo`.
  */
-export const AMBIENTE_ANALISI: Ambiente = ambienteAnalisi({ sviluppo: __DEV__, profilo: (Constants.expoConfig?.extra as { profiloBuild?: unknown } | undefined)?.profiloBuild });
+export const AMBIENTE_ANALISI: Ambiente = ambienteAnalisi({
+  sviluppo: __DEV__,
+  profilo: profiloPerAmbiente({ canale: canaleAggiornamenti(), profiloBuild: (Constants.expoConfig?.extra as { profiloBuild?: unknown } | undefined)?.profiloBuild }),
+});
 
 let posthog: PostHog | null = null;
 /**
