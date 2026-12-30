@@ -3,6 +3,7 @@
 // (campo calcolato `stato_accesso` di clients, migrazione 20261210195301_stato_accesso_cliente): qui si traduce soltanto
 // la `situazione` nel codice dello stato. Nessun calcolo su appuntamenti, orari o soglie.
 import { datiAccount, type DatiAccount, type RigaAccount } from '../account/account.ts';
+import { percorsoDaRiga, type Percorso } from '../percorso/percorso.ts';
 import { istanteRoma } from './orarioRoma.ts';
 
 /** Valori di appointments.status (CHECK appointments_status_check). */
@@ -62,11 +63,23 @@ export type DatiStato = {
   lead: LeadSlotRiga | null;
   nutrizionista: NutrizionistaRiga | null;
   accesso: StatoAccessoRiga | null;
+  /** Campo calcolato `stato_percorso` (esperimenti sulla condivisione), così come arriva; null o assente = come prima. */
+  percorso?: unknown;
 };
 
 export type Genere = 'female' | 'male' | 'other';
 export type Nutrizionista = { id: string; nome: string; foto: string | null; specializzazione: string | null; numeroAlbo: string | null };
-export type Profilo = { clientId: string; nome: string; nomeCompleto: string; genere: Genere | null; telefono: string | null; nutrizionista: Nutrizionista | null; account: DatiAccount };
+export type Profilo = {
+  clientId: string;
+  nome: string;
+  nomeCompleto: string;
+  genere: Genere | null;
+  telefono: string | null;
+  nutrizionista: Nutrizionista | null;
+  account: DatiAccount;
+  /** Stato del percorso deciso dal database (card di Oggi, giorno della ripresa); null o assente = tutto come prima. */
+  percorso?: Percorso | null;
+};
 export type Slot = { data: string; ora: string; istante: Date };
 /** `fine` è la fine del blocco in calendario (end_time, `HH:MM`); al cliente si mostra la fine della visita (durate in appuntamenti.ts). */
 export type Appuntamento = Slot & { id: string; fine: string | null; stato: StatoAppuntamentoDb; linkVideochiamata: string | null };
@@ -157,8 +170,9 @@ function nomeNutrizionista(riga: NutrizionistaRiga): string {
   return [riga.title, riga.full_name].filter((p) => p && p.trim()).join(' ').trim();
 }
 
-function profiloDi(cliente: ClienteRiga, nutrizionista: NutrizionistaRiga | null): Profilo {
+function profiloDi(cliente: ClienteRiga, nutrizionista: NutrizionistaRiga | null, percorso: unknown): Profilo {
   return {
+    percorso: percorsoDaRiga(percorso),
     clientId: cliente.id,
     nome: primoNome(cliente.full_name),
     nomeCompleto: (cliente.full_name ?? '').trim(),
@@ -217,7 +231,7 @@ const STATUS_ABBONATO = 'subscribed';
 export function calcolaStato(dati: DatiStato): StatoCliente {
   const { cliente } = dati;
   if (!cliente) return { codice: 'L' };
-  const profilo = profiloDi(cliente, dati.nutrizionista);
+  const profilo = profiloDi(cliente, dati.nutrizionista, dati.percorso);
   const situazione = situazioneDi(dati.accesso);
   if (!situazione) return dati.accesso?.app_completa === true ? { codice: 'N', profilo, abbonato: cliente.status === STATUS_ABBONATO } : { codice: 'O', profilo };
   const codice = CODICE_PER_SITUAZIONE[situazione];

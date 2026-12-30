@@ -7,9 +7,14 @@ import { aggiornaGiornata, type GiornataLocale } from '@/core/diario/giornata';
 import type { RigaSettimana } from '@/core/diario/letture';
 import { BLOCCHI, bloccoSuccessivo, campiDaSalvare, DIARIO_VUOTO, type Blocco, type Diario, type Pasto } from '@/core/diario/modello';
 import { giorniSettimana } from '@/core/diario/settimana';
+import { pannelloRipresaAperto, percorsoDaRiga, tutorialConRipresa } from '@/core/percorso/percorso';
+import type { StatoCliente } from '@/core/stato/stato';
+import { azzeraRipresa, dopoCondivisione as dopoCondivisioneRipresa, segnaRipresaMostrata, usePannelloRipresa } from '@/servizi/ripresa';
+import { statoCorrente, type EsitoStato } from '@/servizi/statoCliente';
 import type { StatoPannello } from '@/servizi/usePannelloGiornata';
 import type { NotificaBreveProps } from '@/ui/NotificaBreve';
 import { SchermataOggi } from '@/ui/schermate/SchermataOggi';
+import { PROFILO_PRENOTAZIONE } from '@/ui/sviluppo/StatiSviluppo';
 
 // Pagina Oggi con dati finti per i confronti con Figma (sezioni "3 · Oggi e diario" e "3.2 · Giornate e storico"):
 // venerdì 9 ottobre 2026 come nei disegni, settimana L M condivisi, M non condiviso, G condiviso, V oggi, S D futuri.
@@ -141,7 +146,25 @@ export type ScenarioOggi =
   // Legenda con il promemoria in cima: la Card settimana è più in basso e la pagina scorre per far stare il fumetto.
   | 'tutorial7ConPromemoria'
   // Fase 2: consulenza in programma con le giornate della settimana condivise fuori dal percorso (oggi compreso).
-  | 'fuoriPercorso';
+  | 'fuoriPercorso'
+  // Esperimenti sulla condivisione (30/12/2026): card con il messaggio del percorso, pannello "Bello rivederti" già
+  // aperto, e il flusso completo dopo "Invia alla nutrizionista" con la rilettura finta dello stato.
+  | 'percorso'
+  | 'ripresa'
+  | 'ripresaFlusso';
+
+/**
+ * Opzioni degli scenari degli esperimenti. `card` = valore di `stato_percorso.card` (anche sconosciuto); `rilettura` =
+ * come va la rilettura dello stato dopo la condivisione finta (`mostrata`: riuscita, ma quella ripresa è già stata
+ * mostrata; `nessuna`: riuscita senza ripresa; `lenta`: oltre i 2 secondi); `tutorial` = tutorial di Oggi che spetta.
+ * Dai parametri della rotta: `nome` (vuoto o "-" = senza nome), `foto=no` (nutrizionista senza foto).
+ */
+export type OpzioniPercorso = {
+  card?: string | null;
+  bozza?: boolean;
+  rilettura?: 'ok' | 'lenta' | 'fallita' | 'mostrata' | 'nessuna';
+  tutorial?: 'diario' | 'legenda';
+};
 
 // Scenario "avanzamento": i blocchi cambiano da soli ogni 3 s (avanti e poi indietro) per verificare l'indicatore.
 const CICLO_BLOCCHI: Blocco[] = ['pasti', 'valori', 'sport', 'commento', 'sport', 'valori', 'pasti'];
@@ -161,7 +184,7 @@ type Iniziale = {
   commentoAFuoco?: boolean;
 };
 
-function iniziale(scenario: ScenarioOggi): Iniziale {
+function iniziale(scenario: ScenarioOggi, opzioni: OpzioniPercorso = {}): Iniziale {
   const bozza = (diario: Diario): StatoRiga => ({ tipo: 'bozza', id: 'riga-finta', salvato: campiDaSalvare(diario) });
   const daIniziare = diarioLocaleIniziale(CLIENT, OGGI, DIARIO_VUOTO, { tipo: 'assente' });
   const base = { blocco: null, pasto: null, settimana: SETTIMANA, pannello: null };
@@ -174,6 +197,26 @@ function iniziale(scenario: ScenarioOggi): Iniziale {
     case 'tutorial7ConPromemoria':
       // Legenda: giornate valutate nei giorni passati, oggi ancora da iniziare.
       return { ...base, locale: daIniziare, settimana: SETTIMANA_VALUTAZIONI.filter((r) => r.submission_date !== OGGI) };
+    case 'percorso': {
+      // Come nei disegni: nessun giorno condiviso; "Riparti da oggi" ha il lunedì condiviso (1198:10641). Con la legenda
+      // servono giornate valutate nei giorni passati.
+      const settimana = opzioni.tutorial === 'legenda' ? SETTIMANA_VALUTAZIONI.filter((r) => r.submission_date !== OGGI) : opzioni.card === 'riparti' ? [riga('2026-10-05', 'submitted')] : [];
+      return { ...base, settimana, locale: opzioni.bozza ? diarioLocaleIniziale(CLIENT, OGGI, DIARIO_PASTI, bozza(DIARIO_PASTI)) : daIniziare };
+    }
+    case 'ripresa':
+      // Pausa · 4 (1198:10842): oggi condiviso, nessun altro giorno della settimana.
+      return {
+        ...base,
+        settimana: opzioni.tutorial === 'legenda' ? SETTIMANA_VALUTAZIONI.filter((r) => r.submission_date !== OGGI) : [],
+        locale: dopoCondivisione(diarioLocaleIniziale(CLIENT, OGGI, DIARIO_VALORI, bozza(DIARIO_VALORI)), 'riga-finta', '2026-10-09T19:12:00.000Z'),
+      };
+    case 'ripresaFlusso':
+      return {
+        ...base,
+        settimana: opzioni.tutorial === 'legenda' ? SETTIMANA_VALUTAZIONI.filter((r) => r.submission_date !== OGGI) : [],
+        locale: diarioLocaleIniziale(CLIENT, OGGI, DIARIO_VALORI, bozza(DIARIO_VALORI)),
+        blocco: 'commento',
+      };
     case 'fuoriPercorso':
       return {
         ...base,
@@ -295,19 +338,58 @@ function pannelloFinto(data: string, righe: RigaSettimana[]): StatoPannello {
   return { data, fase: { tipo: 'pronto', giornata: giornata(data, data === '2026-10-08' ? GIORNATA_COMPLETA : GIORNATA_BREVE), commento }, modifica: null };
 }
 
+const OPZIONI_VUOTE: OpzioniPercorso = {};
+
 /** Promemoria del disegno (Journey · 1, 1062:10091), con il mese minuscolo come in Menu · Appuntamenti. */
 const PROMEMORIA_FIGMA = { giorno: 'Giovedì 15 ottobre', orario: '18:30 – 19:10', onPress: () => {} };
 
-export function OggiSviluppo({ scenario }: { scenario: ScenarioOggi }) {
+/** Rilettura finta dello stato dopo la condivisione: nessuna rete, solo un'attesa e uno stato costruito qui. */
+function rileggiFinta(rilettura: NonNullable<OpzioniPercorso['rilettura']>): () => Promise<EsitoStato> {
+  const stato: StatoCliente = { codice: 'J', profilo: { ...PROFILO_PRENOTAZIONE, clientId: CLIENT, percorso: rilettura === 'nessuna' ? null : { card: null, ripresaIl: OGGI } } };
+  return () =>
+    new Promise((risolvi) => {
+      if (rilettura === 'fallita') setTimeout(() => risolvi({ tipo: 'rete' }), ATTESA_FINTA_MS);
+      else setTimeout(() => risolvi({ tipo: 'ok', stato, daCache: false }), rilettura === 'lenta' ? ATTESA_FINTA_LENTA_MS : ATTESA_FINTA_MS);
+    });
+}
+const ATTESA_FINTA_MS = 400;
+const ATTESA_FINTA_LENTA_MS = 4000;
+
+export function OggiSviluppo({ scenario, opzioni = OPZIONI_VUOTE }: { scenario: ScenarioOggi; opzioni?: OpzioniPercorso }) {
   // ?scorri=fondo: la pagina parte scorsa in fondo (screenshot delle card dell'andamento, sotto la piega).
-  const { scorri } = useLocalSearchParams<{ scorri?: string }>();
-  const [stato] = useState(() => iniziale(scenario));
+  const { scorri, nome: nomeRichiesto, foto } = useLocalSearchParams<{ scorri?: string; nome?: string; foto?: string }>();
+  const [stato] = useState(() => iniziale(scenario, opzioni));
   const [locale, setLocale] = useState(stato.locale);
   const [settimana, setSettimana] = useState(stato.settimana);
   const [blocco, setBlocco] = useState<Blocco | null>(stato.blocco);
   const [pannello, setPannello] = useState<StatoPannello | null>(stato.pannello);
-  const [tutorial, setTutorial] = useState<'diario' | 'legenda' | null>(scenario === 'tutorial8' ? 'diario' : scenario === 'tutorial7' || scenario === 'tutorial7ConPromemoria' ? 'legenda' : null);
+  const [tutorial, setTutorial] = useState<'diario' | 'legenda' | null>(
+    scenario === 'tutorial8' ? 'diario' : scenario === 'tutorial7' || scenario === 'tutorial7ConPromemoria' ? 'legenda' : (opzioni.tutorial ?? null),
+  );
   const [notifica, setNotifica] = useState<'errore' | 'condiviso' | null>(scenario === 'erroreSalvataggio' ? 'errore' : scenario === 'condivisoNotifica' ? 'condiviso' : null);
+  const [inviando, setInviando] = useState(false);
+
+  // Esperimenti sulla condivisione. Nome: "Giulia" nelle card e "Alessandro" nel pannello come nei disegni; ?nome=… lo
+  // cambia (vuoto o "-" = senza nome). Foto: quella della nutrizionista dell'account in sessione, se c'è; ?foto=no la toglie.
+  const nome = nomeRichiesto === undefined ? (scenario === 'ripresa' || scenario === 'ripresaFlusso' ? 'Alessandro' : 'Giulia') : nomeRichiesto === '-' ? '' : nomeRichiesto;
+  const inSessione = statoCorrente();
+  const fotoNutrizionista = foto === 'no' || !inSessione || !('profilo' in inSessione) ? null : (inSessione.profilo.nutrizionista?.foto ?? null);
+  // Pannello "Bello rivederti": aperto da subito nello scenario statico; nel flusso lo decide il servizio vero
+  // (`dopoCondivisione` con la rilettura finta) e lo apre lo stesso hook della rotta di Oggi, con il cliente finto.
+  const [ripresaStatica, setRipresaStatica] = useState(scenario === 'ripresa');
+  const [flussoPronto, setFlussoPronto] = useState(scenario !== 'ripresaFlusso');
+  useEffect(() => {
+    if (scenario !== 'ripresaFlusso') return;
+    void azzeraRipresa(CLIENT).then(() => {
+      if (opzioni.rilettura === 'mostrata') segnaRipresaMostrata(CLIENT, OGGI);
+      setFlussoPronto(true);
+    });
+  }, [scenario, opzioni.rilettura]);
+  const ripresaFlusso = usePannelloRipresa(CLIENT, (giorno) =>
+    pannelloRipresaAperto({ ripresa: giorno, oggiInVista: scenario === 'ripresaFlusso', cardAperta: blocco !== null, pannelloGiornata: pannello !== null, notifica: notifica !== null }),
+  );
+  const ripresaAperta = scenario === 'ripresa' ? ripresaStatica : ripresaFlusso.aperto;
+  const tutorialDaMostrare = tutorialConRipresa(tutorial, scenario === 'ripresa' ? (ripresaStatica ? OGGI : null) : ripresaFlusso.ripresa);
 
   useEffect(() => {
     if (scenario !== 'avanzamento') return;
@@ -321,10 +403,22 @@ export function OggiSviluppo({ scenario }: { scenario: ScenarioOggi }) {
 
   const aggiorna = useCallback((diario: Diario) => setLocale((l) => aggiornaDiario(l, diario)), []);
   const condividi = useCallback(() => {
+    if (scenario !== 'ripresaFlusso') {
+      setLocale((l) => dopoCondivisione(l, 'riga-finta', new Date().toISOString()));
+      setBlocco(null);
+      setNotifica('condiviso');
+      return;
+    }
+    // Come in useDiario: giornata condivisa, poi il pannello oppure la Notifica breve, mai insieme.
+    if (!flussoPronto) return;
+    setInviando(true);
     setLocale((l) => dopoCondivisione(l, 'riga-finta', new Date().toISOString()));
-    setBlocco(null);
-    setNotifica('condiviso');
-  }, []);
+    void dopoCondivisioneRipresa(CLIENT, rileggiFinta(opzioni.rilettura ?? 'ok')).then((seguito) => {
+      setInviando(false);
+      if (seguito.tipo !== 'pannello') setNotifica('condiviso');
+      setBlocco(null);
+    });
+  }, [scenario, flussoPronto, opzioni.rilettura]);
 
   const apriGiorno = useCallback(
     (data: string) => {
@@ -349,14 +443,20 @@ export function OggiSviluppo({ scenario }: { scenario: ScenarioOggi }) {
 
   return (
     <SchermataOggi
-      nome="Giulia"
+      nome={nome}
+      percorso={scenario === 'percorso' ? percorsoDaRiga({ card: opzioni.card ?? null, ripresa_il: null }) : null}
+      ripresa={
+        scenario === 'ripresa' || scenario === 'ripresaFlusso'
+          ? { aperto: ripresaAperta, foto: fotoNutrizionista, iniziali: 'MC', onChiudi: scenario === 'ripresa' ? () => setRipresaStatica(false) : ripresaFlusso.chiudi }
+          : null
+      }
       onNotifiche={() => segnaToccoBarra('notifiche')}
       onMenu={() => segnaToccoBarra('menu')}
       locale={locale}
       giorni={giorniSettimana(OGGI, settimana)}
       andamento={andamentoSettimana(OGGI, settimana, { diario: locale.diario, condiviso: locale.riga.tipo === 'condiviso' })}
       blocco={blocco}
-      inviando={false}
+      inviando={inviando}
       onScrivi={() => setBlocco('pasti')}
       onRacconta={() => {}}
       onChiudi={() => setBlocco(null)}
@@ -370,7 +470,7 @@ export function OggiSviluppo({ scenario }: { scenario: ScenarioOggi }) {
       scorriInFondoAllAvvio={scorri === 'fondo'}
       notifica={propsNotifica}
       promemoria={scenario === 'journey1' || scenario === 'tutorial8' || scenario === 'tutorial7ConPromemoria' || scenario === 'fuoriPercorso' ? PROMEMORIA_FIGMA : null}
-      tutorial={tutorial ? { tipo: tutorial, onHoCapito: () => setTutorial(null) } : null}
+      tutorial={tutorialDaMostrare ? { tipo: tutorialDaMostrare, onHoCapito: () => setTutorial(null) } : null}
       giornata={{
         pannello,
         onApriGiorno: apriGiorno,

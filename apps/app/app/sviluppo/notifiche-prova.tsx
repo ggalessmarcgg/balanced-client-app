@@ -65,6 +65,12 @@ export default function NotificheProva() {
     { nome: 'Consulenza tra un’ora → Appuntamenti', titolo: 'Tra un’ora la tua consulenza', testo: 'Alle 16:00 con Camilla: entra dall’app quando è il momento.', tipo: 'consultation_reminder_hour_before', tabella: 'appointments', destinazione: 'appuntamenti', riferimento: () => 'consulenza-finta' },
     { nome: 'Controllo domani → Appuntamenti', titolo: 'Domani la tua visita di controllo', testo: 'Alle 16:00 in videochiamata con Camilla. Tieni a portata di mano le misure.', tipo: 'control_visit_reminder_day_before', tabella: 'control_visits', destinazione: 'appuntamenti', riferimento: () => 'visita-finta' },
     { nome: 'Controllo tra un’ora → Appuntamenti', titolo: 'Tra un’ora la tua visita di controllo', testo: 'Alle 16:00 con Camilla: entra dall’app quando è il momento.', tipo: 'control_visit_reminder_hour_before', tabella: 'control_visits', destinazione: 'appuntamenti', riferimento: () => 'visita-finta' },
+    // Esperimenti sulla condivisione (30/12/2026): solo notifiche locali, mai push vere. Testi di prova, non quelli del server.
+    { nome: 'Partire bene, giorno 3 → Oggi', titolo: 'Prova · Partire bene (giorno 3)', testo: 'Notifica locale di prova: apre Oggi.', tipo: 'diary_start_checkin', tabella: 'clients', destinazione: 'oggi', riferimento: () => clientId },
+    { nome: 'Partire bene, giorno 10 → Oggi', titolo: 'Prova · Partire bene (giorno 10)', testo: 'Notifica locale di prova: apre Oggi.', tipo: 'diary_start_value', tabella: 'clients', destinazione: 'oggi', riferimento: () => clientId },
+    { nome: 'Pausa, giorno 4 → Oggi', titolo: 'Prova · Non fermarsi (giorno 4)', testo: 'Notifica locale di prova: apre Oggi.', tipo: 'diary_pause_restart', tabella: 'clients', destinazione: 'oggi', riferimento: () => clientId },
+    { nome: 'Pausa, giorno 7 → Oggi', titolo: 'Prova · Non fermarsi (giorno 7)', testo: 'Notifica locale di prova: apre Oggi.', tipo: 'diary_pause_not_perfect', tabella: 'clients', destinazione: 'oggi', riferimento: () => clientId },
+    { nome: 'Pausa, giorno 14 senza destinazione → Oggi dal tipo', titolo: 'Prova · Non fermarsi (giorno 14)', testo: 'Notifica locale di prova senza destinazione: apre Oggi dal tipo.', tipo: 'diary_pause_progress', tabella: 'clients', destinazione: '', riferimento: () => clientId },
   ];
   const programma = async (p: Prova) => {
     const data = { tipo: p.tipo, riferimento: p.riferimento(), tabella: p.tabella, destinazione: p.destinazione, categoria: canalePerTipo(p.tipo) };

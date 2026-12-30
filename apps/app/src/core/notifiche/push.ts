@@ -3,6 +3,8 @@
 // con gli identificativi usati dal server, i dati che arrivano con la push (`data` di FCM, tutte stringhe) e la
 // destinazione da aprire al tocco. Logica pura: chi legge la notifica (expo-notifications) sta in servizi/.
 
+import { TIPI_PERCORSO_DIARIO } from './notifiche.ts';
+
 /** Categorie Android (canali), create all'avvio prima di chiedere il permesso; id = quelli del server (`channel_id`). */
 export const CANALI_ANDROID = [
   { id: 'nutrizionista', nome: 'Dalla tua nutrizionista' },
@@ -19,6 +21,7 @@ export const TIPI_PROMEMORIA = [
   'consultation_reminder_hour_before',
   'control_visit_reminder_day_before',
   'control_visit_reminder_hour_before',
+  ...TIPI_PERCORSO_DIARIO,
 ] as const;
 
 export function canalePerTipo(tipo: string | null): IdCanale {
@@ -77,6 +80,8 @@ export const DESTINAZIONE_PER_TIPO: Record<string, DestinazionePush['tipo']> = {
   consultation_reminder_hour_before: 'appuntamenti',
   control_visit_reminder_day_before: 'appuntamenti',
   control_visit_reminder_hour_before: 'appuntamenti',
+  // Esperimenti sulla condivisione: come il promemoria del diario, aprono Oggi.
+  ...Object.fromEntries(TIPI_PERCORSO_DIARIO.map((tipo) => [tipo, 'oggi' as const])),
 };
 
 const DESTINAZIONE_PER_NOME: Record<string, DestinazionePush['tipo']> = {

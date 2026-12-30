@@ -7,7 +7,7 @@ import { classificaErrore } from '@/core/accesso/errori';
 import type { DatiAccount } from '@/core/account/account';
 import { datiDaRiga, SELEZIONE_STATO, TABELLA_STATO, type RigaStato } from '@/core/stato/letture';
 import { calcolaStato, type Appuntamento, type CodiceStato, type StatoCliente } from '@/core/stato/stato';
-import { accessoForzato, type SituazioneForzata } from '@/core/stato/sviluppo';
+import { accessoForzato, type PercorsoForzato, type SituazioneForzata } from '@/core/stato/sviluppo';
 import { segnaConnessione } from '@/servizi/connessione';
 import { leggi, rimuovi, scrivi } from '@/servizi/archivio';
 import { supabase } from '@/servizi/supabase';
@@ -29,6 +29,10 @@ let inCorso: Promise<EsitoStato> | null = null;
 let generazione = 0;
 /** Solo in sviluppo: situazione forzata al posto di quella letta (pagina /sviluppo/situazione). */
 let forzata: SituazioneForzata | null = null;
+/** Solo in sviluppo: `stato_percorso` forzato (undefined = quello letto). */
+let percorsoForzato: PercorsoForzato | undefined;
+/** Lo stato in memoria viene dall'ultima lettura riuscita sul server (falso: copia salvata, senza rete). */
+let dalServer = false;
 
 const ascoltatori = new Set<() => void>();
 
@@ -69,8 +73,17 @@ export function useStatoCliente(): StatoCliente | null {
   return useSyncExternalStore(osserva, statoCorrente, statoCorrente);
 }
 
+/**
+ * Vero se lo stato in memoria è stato appena letto dal server e non viene dalla copia salvata: il pannello "Bello
+ * rivederti" vale solo così.
+ */
+export function statoDalServer(): boolean {
+  return inMemoria !== null && dalServer;
+}
+
 export function svuotaStatoInMemoria(): void {
   memorizza(null);
+  dalServer = false;
   ultimaCache = null;
   generazione += 1;
 }
@@ -89,8 +102,18 @@ export function situazioneForzata(): SituazioneForzata | null {
   return __DEV__ ? forzata : null;
 }
 
+/** Solo in sviluppo: forza `stato_percorso` nelle prossime letture (undefined lo toglie). Nelle versioni per i clienti non fa nulla. */
+export function forzaPercorso(percorso: PercorsoForzato | undefined): void {
+  if (__DEV__) percorsoForzato = percorso;
+}
+
+export function percorsoForzatoCorrente(): PercorsoForzato | undefined {
+  return __DEV__ ? percorsoForzato : undefined;
+}
+
 /** Stato dalla riga letta o salvata; in sviluppo con la situazione forzata (la copia salvata resta quella vera). */
-function statoDi(riga: RigaStato | null): StatoCliente {
+function statoDi(letta: RigaStato | null): StatoCliente {
+  const riga = __DEV__ && letta && percorsoForzato !== undefined ? { ...letta, stato_percorso: percorsoForzato } : letta;
   if (!__DEV__ || !forzata) return calcolaStato(datiDaRiga(riga));
   if (forzata === 'riga_assente' || !riga) return calcolaStato(datiDaRiga(null));
   return calcolaStato(datiDaRiga({ ...riga, stato_accesso: accessoForzato(forzata, riga.stato_accesso, new Date()) }));
@@ -156,6 +179,7 @@ async function leggiDalServer(): Promise<EsitoStato> {
         const letto = statoDi(salvata);
         if (partenza !== generazione) return { tipo: 'ok', stato: letto, daCache: true };
         ultimaCache = { userId, riga: salvata, letto: new Date().toISOString() };
+        dalServer = false;
         return { tipo: 'ok', stato: memorizza(letto) ?? letto, daCache: true };
       }
       return { tipo: 'rete' };
@@ -168,6 +192,7 @@ async function leggiDalServer(): Promise<EsitoStato> {
   if (partenza !== generazione) return { tipo: 'ok', stato: letto, daCache: false };
   const cache: Cache = { userId, riga: data, letto: new Date().toISOString() };
   ultimaCache = cache;
+  dalServer = true;
   scrivi(CHIAVE_CACHE, JSON.stringify(cache)).catch(() => {});
   return { tipo: 'ok', stato: memorizza(letto) ?? letto, daCache: false };
 }
@@ -185,6 +210,16 @@ export function leggiStato({ forza = false } = {}): Promise<EsitoStato> {
     });
   }
   return inCorso;
+}
+
+/**
+ * Dopo una condivisione riuscita del diario (scritta o da Racconta): rilettura forzata, perché lo stato del percorso lo
+ * calcola il database e cambia con la condivisione. Se una lettura era già in corso (partita prima della scrittura) si
+ * aspetta che finisca e se ne fa una nuova: quella vecchia potrebbe non vedere ancora la giornata condivisa.
+ */
+export async function rileggiStatoDopoCondivisione(): Promise<EsitoStato> {
+  if (inCorso) await inCorso.catch(() => {});
+  return leggiStato({ forza: true });
 }
 
 /**

@@ -92,7 +92,7 @@ describe('elencoNotifiche e pallino', () => {
   it('il filtro della lettura esclude i promemoria, compresi quelli di consulenze e visite di controllo', () => {
     assert.equal(
       FILTRO_TIPI_ESCLUSI,
-      '(diary_reminder,weight_update,measurement_update,consultation_reminder_day_before,consultation_reminder_hour_before,control_visit_reminder_day_before,control_visit_reminder_hour_before)',
+      '(diary_reminder,weight_update,measurement_update,consultation_reminder_day_before,consultation_reminder_hour_before,control_visit_reminder_day_before,control_visit_reminder_hour_before,diary_start_checkin,diary_start_value,diary_pause_restart,diary_pause_not_perfect,diary_pause_progress)',
     );
     const promemoria = ['consultation_reminder_day_before', 'consultation_reminder_hour_before', 'control_visit_reminder_day_before', 'control_visit_reminder_hour_before'].map((tipo, i) =>
       riga({ id: `p${i}`, notification_type: tipo, created_at: '2026-10-15T09:30:00.000Z' }),

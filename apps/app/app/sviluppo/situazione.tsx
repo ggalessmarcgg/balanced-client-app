@@ -4,9 +4,12 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CODICE_PER_SITUAZIONE, NOMI_STATI } from '@/core/stato/stato';
-import { SITUAZIONI_FORZABILI, type SituazioneForzata } from '@/core/stato/sviluppo';
+import { SITUAZIONI_FORZABILI, type PercorsoForzato, type SituazioneForzata } from '@/core/stato/sviluppo';
 import { rottaPerStato } from '@/servizi/rotte';
-import { forzaSituazione, leggiStato, situazioneForzata, statoCorrente } from '@/servizi/statoCliente';
+import { CHIAVI_CARD } from '@/core/percorso/percorso';
+import { dataOggiRoma } from '@/core/diario/data';
+import { azzeraRipresa } from '@/servizi/ripresa';
+import { forzaPercorso, forzaSituazione, leggiStato, percorsoForzatoCorrente, situazioneForzata, statoCorrente } from '@/servizi/statoCliente';
 import { azzeraTutorialOggi } from '@/servizi/tutorialOggi';
 import { Pulsante } from '@/ui/Pulsante';
 import { Testo } from '@/ui/Testo';
@@ -41,6 +44,20 @@ export default function SituazioneDiSviluppo() {
     [router],
   );
 
+  // Esperimenti sulla condivisione: `stato_percorso` forzato per l'account in sessione, senza scrivere nulla. La lettura
+  // resta quella vera; cambia solo il campo. La ripresa forzata ha la data di oggi oppure una data di prova diversa.
+  const percorso = percorsoForzatoCorrente();
+  const applicaPercorso = useCallback(
+    (forzato: PercorsoForzato | undefined) => {
+      forzaPercorso(forzato);
+      void leggiStato({ forza: true }).then((letto) => {
+        if (letto.tipo !== 'ok') return setEsito(`lettura non riuscita: ${letto.tipo}`);
+        router.replace(rottaPerStato(letto.stato.codice));
+      });
+    },
+    [router],
+  );
+
   return (
     <SafeAreaView style={stili.pagina} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={stili.elenco}>
@@ -52,6 +69,26 @@ export default function SituazioneDiSviluppo() {
           <Pulsante key={s} etichetta={etichetta(s)} livello="secondario" onPress={() => applica(s)} />
         ))}
         <Pulsante etichetta="Togli la forzatura (stato vero)" livello="terziario" onPress={() => applica(null)} />
+        <Testo stile="accentoSerif">Percorso forzato</Testo>
+        <Testo stile="caption" colore={colori.testo.secondario}>
+          {`stato_percorso: ${percorso === undefined ? 'quello letto dal database' : JSON.stringify(percorso)}`}
+        </Testo>
+        {CHIAVI_CARD.map((card) => (
+          <Pulsante key={card} etichetta={`card: ${card}`} livello="secondario" onPress={() => applicaPercorso({ card, ripresa_il: null })} />
+        ))}
+        <Pulsante etichetta="card sconosciuta" livello="secondario" onPress={() => applicaPercorso({ card: 'card_che_non_conosco', ripresa_il: null })} />
+        <Pulsante etichetta="ripresa oggi" livello="secondario" onPress={() => applicaPercorso({ card: null, ripresa_il: dataOggiRoma(new Date()) })} />
+        <Pulsante etichetta="ripresa in un'altra data" livello="secondario" onPress={() => applicaPercorso({ card: null, ripresa_il: '2026-11-15' })} />
+        <Pulsante etichetta="stato_percorso null" livello="secondario" onPress={() => applicaPercorso(null)} />
+        <Pulsante etichetta="Togli la forzatura del percorso" livello="terziario" onPress={() => applicaPercorso(undefined)} />
+        <Pulsante
+          etichetta="Azzera la ripresa già mostrata"
+          livello="terziario"
+          stato={stato && 'profilo' in stato ? 'normale' : 'disabilitato'}
+          onPress={() => {
+            if (stato && 'profilo' in stato) void azzeraRipresa(stato.profilo.clientId).then(() => setEsito('ripresa azzerata: il pannello può ricomparire'));
+          }}
+        />
         <Pulsante
           etichetta="Azzera i tutorial di Oggi"
           livello="terziario"

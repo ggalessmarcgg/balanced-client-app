@@ -6,6 +6,7 @@ import type { DiarioLocale } from '@/core/diario/bozza';
 import { etichettaData } from '@/core/diario/data';
 import { BLOCCHI, haContenuto, TITOLI_BLOCCHI, type Blocco, type Diario, type Pasto } from '@/core/diario/modello';
 import type { GiornoSettimana } from '@/core/diario/settimana';
+import { messaggioCard, type Percorso } from '@/core/percorso/percorso';
 import { TESTO_TUTORIAL_DIARIO, type TutorialOggi } from '@/core/diario/tutorialOggi';
 import type { StatoPannello } from '@/servizi/usePannelloGiornata';
 import { AvvisoConnessione } from '@/ui/AvvisoConnessione';
@@ -18,6 +19,7 @@ import { CardSettimana } from '@/ui/diario/CardSettimana';
 import { IndicatoreAvanzamento } from '@/ui/diario/IndicatoreAvanzamento';
 import { LegendaGiornate, spazioSottoPerLegenda } from '@/ui/diario/LegendaGiornate';
 import { PannelloGiornata } from '@/ui/diario/PannelloGiornata';
+import { PannelloRipresa, type PannelloRipresaProps } from '@/ui/diario/PannelloRipresa';
 import { PromemoriaConsulenza, type PromemoriaConsulenzaProps } from '@/ui/diario/PromemoriaConsulenza';
 import { PulsanteTondo } from '@/ui/diario/PulsanteTondo';
 import { TransizioneBlocco } from '@/ui/diario/TransizioneBlocco';
@@ -95,6 +97,13 @@ export type SchermataOggiProps = {
    * Card settimana (Tutorial · 7, 1071:9778). Compare con la card del diario chiusa e nessun pannello aperto.
    */
   tutorial?: { tipo: TutorialOggi; onHoCapito: () => void } | null;
+  /**
+   * Stato del percorso deciso dal database (esperimenti "Partire bene" e "Non fermarsi"): con il diario di oggi né
+   * condiviso né in bozza la card chiusa mostra il suo titolo e, al posto della data, il suo sottotitolo. null = come prima.
+   */
+  percorso?: Percorso | null;
+  /** Pannello "Bello rivederti" (Figma 1198:10842); finché è aperto i tutorial di Oggi non compaiono. */
+  ripresa?: Omit<PannelloRipresaProps, 'nome'> | null;
   /** Pagina di sviluppo: parte scorsa in fondo (screenshot dell'andamento). */
   scorriInFondoAllAvvio?: boolean;
 };
@@ -133,6 +142,8 @@ export function SchermataOggi({
   giornata,
   promemoria = null,
   tutorial = null,
+  percorso = null,
+  ripresa = null,
   scorriInFondoAllAvvio = false,
 }: SchermataOggiProps) {
   const [pastoAperto, setPastoAperto] = useState<Pasto | null>(pastoApertoIniziale);
@@ -169,11 +180,17 @@ export function SchermataOggi({
 
   // Tutorial di Oggi: l'elemento evidenziato è la card del diario chiusa oppure la Card settimana; il fumetto sta sotto,
   // quindi la pagina scorre prima di quanto serve per farcelo stare (useRiquadroTutorial con spazioSotto).
-  const tutorialAttivo = tutorial !== null && blocco === null && !pannelloAperto && (tutorial.tipo === 'legenda' || !condiviso) ? tutorial : null;
+  const tutorialAttivo = tutorial !== null && blocco === null && !pannelloAperto && !ripresa?.aperto && (tutorial.tipo === 'legenda' || !condiviso) ? tutorial : null;
   const misura = useRiquadroTutorial(tutorialAttivo !== null, { spazioSotto: tutorialAttivo?.tipo === 'legenda' ? spazioSottoPerLegenda() : spazioSottoPerDiario() });
+  // Card degli esperimenti: solo sulla card chiusa da iniziare. La stessa card è ricopiata sopra il velo del tutorial.
+  const messaggio = messaggioCard(percorso, { nome, condiviso, inBozza });
   const cardChiusa = (
     <CardDiario>
-      <SalutoDiario prima="Ciao " accento={`${nome}, `} dopo="come è andata oggi?" dataEtichetta={data} />
+      {messaggio ? (
+        <SalutoDiario {...messaggio.titolo} dataEtichetta={data} sottotitolo={messaggio.sottotitolo} />
+      ) : (
+        <SalutoDiario prima="Ciao " accento={`${nome}, `} dopo="come è andata oggi?" dataEtichetta={data} />
+      )}
       <View style={stili.scelta}>
         {inBozza ? (
           <PulsanteTondo etichetta="Continua" colore={colori.azione.primaria} icona={<Icona misura={32} nome="Matita" colore={colori.azione.primaria} />} onPress={onScrivi} accessibilityHint="Riprende la bozza del diario" />
@@ -224,6 +241,7 @@ export function SchermataOggi({
           )}
           {elementoNotifica}
           {sovrapposti}
+          {ripresa && <PannelloRipresa nome={nome} {...ripresa} />}
           {elementoTutorial}
         </>
       }

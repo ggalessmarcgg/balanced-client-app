@@ -11,7 +11,15 @@ export const LIMITE_NOTIFICHE = 50;
 /**
  * Promemoria generati dai cron: mai nell'elenco (filtro `not.in` nella lettura). Dalla Fase 5 della nuova journey anche
  * i promemoria di consulenze e visite di controllo (giorno prima, un'ora prima): solo push, contratto notifiche v0.4.
+ * Dal 30/12/2026 anche le notifiche degli esperimenti sulla condivisione (`TIPI_PERCORSO_DIARIO`).
  */
+/**
+ * Notifiche degli esperimenti "Partire bene" e "Non fermarsi" (30/12/2026, funzione `percorso_diario` del database):
+ * giorni 3 e 10 dall'arrivo del piano, giorni 4, 7 e 14 di pausa. Come il promemoria del diario: solo push, mai nella
+ * campanella né nel suo pallino, categoria "Promemoria", apertura su Oggi.
+ */
+export const TIPI_PERCORSO_DIARIO = ['diary_start_checkin', 'diary_start_value', 'diary_pause_restart', 'diary_pause_not_perfect', 'diary_pause_progress'] as const;
+
 export const TIPI_ESCLUSI = [
   'diary_reminder',
   'weight_update',
@@ -20,6 +28,7 @@ export const TIPI_ESCLUSI = [
   'consultation_reminder_hour_before',
   'control_visit_reminder_day_before',
   'control_visit_reminder_hour_before',
+  ...TIPI_PERCORSO_DIARIO,
 ] as const;
 /** Valore del filtro PostgREST `notification_type=not.in.(…)`. */
 export const FILTRO_TIPI_ESCLUSI = `(${TIPI_ESCLUSI.join(',')})`;

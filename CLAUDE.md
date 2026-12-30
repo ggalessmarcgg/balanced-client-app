@@ -1074,6 +1074,53 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - Prove: `/sviluppo/notifiche-prova` ha una notifica locale per ogni promemoria (nessuna push vera); verifica dell'apertura
   dal debugger in `~/Desktop/censimenti-app/journey-fase5/`.
 
+## Esperimenti sulla condivisione · "Partire bene" e "Non fermarsi" (30/12/2026, versione 1.2.0), lato app
+
+- Riferimenti: censimento `~/Desktop/censimenti-app/censimento-esperimenti-condivisione.md` (parti A, B, C, D, F); migrazione
+  `supabase/migrations/20261230194524_percorso_diario.sql` (applicata dalla chat di progetto, file identico allo statement
+  registrato, verificato con l'impronta md5): calendario `percorso_diario(date)` e campo calcolato
+  `public.stato_percorso(clients)`; Figma pagina "🧪 App iOS Android · Esperimenti": Partire bene · 1 `1208:461`, Pausa · 1
+  `1198:10641`, · 2 `1198:10708`, · 3 `1198:10775`, · 4 `1198:10842`. Confronti in
+  `~/Desktop/censimenti-app/esperimenti-condivisione/`.
+- **Giorni e regole li decide solo il database.** `stato_percorso` (`{ percorso, giorno, card, ripresa_il }`, anche `null`)
+  si legge nella stessa select dello stato (`SELEZIONE_STATO`), senza richieste in più. L'app ne porta nel profilo solo
+  `card` e `ripresaIl` (`percorsoDaRiga` in `src/core/percorso/percorso.ts` → `Profilo.percorso`): **nessun conteggio di
+  giorni, nessuna soglia, nessuna eccezione per cliente**. `null`, forma sconosciuta o card che questa versione non conosce
+  → tutto come nella 1.1.0. Testi e chiavi stanno in quel solo file (`CARD_PERCORSO`, `TESTI_RIPRESA`); un test legge dal
+  file della migrazione le card e i tipi di notifica del calendario: un valore nuovo nel database lo fa fallire.
+- **Card di Oggi** (`messaggioCard`): solo con il diario di oggi non condiviso e senza bozza (né sul server né sul
+  telefono) la card chiusa cambia titolo e sottotitolo, e il sottotitolo prende il posto della data (`SalutoDiario
+  sottotitolo`); pulsanti e resto invariati. `inizia_piano` → "Inizia il tuo piano, {nome}!", `riparti` → "Riparti da oggi,
+  {nome}!" (entrambe "Condividi la giornata con la tua nutrizionista."), `non_perfetti` → "Non serve essere perfetti!" /
+  "Riprendi a condividere, un po’ alla volta.", `progressi` → "Una pausa non cancella i tuoi progressi." / "Riprendi da
+  oggi, ritroviamo insieme il ritmo.". In corsivo serif il nome, oppure l'ultima parola (senza nome: "Inizia il tuo
+  *piano!*", "Riparti da *oggi!*", non disegnati in Figma). Con una bozza vale la card della bozza; aprendo un blocco
+  ("Scrivi") torna il titolo normale del diario. La copia della card sopra il velo del tutorial è la stessa card.
+- **Pannello "Bello rivederti"** (`src/ui/diario/PannelloRipresa.tsx`, Pausa · 4: `PannelloDalBasso` spaziatura 24, titolo
+  H1 centrato, foto 48 con le iniziali come riserva, messaggio tra virgolette, "Chiudi" terziario compatto). Compare
+  quando `ripresa_il` ha una data diversa dall'ultima mostrata a quel cliente (portachiavi
+  `balanced.oggi.ripresa.<client_id>`, resta dopo "Esci" come i tutorial) e **solo con lo stato appena letto dal server**
+  (`statoDalServer()` in `statoCliente.ts`), mai con la copia salvata. Due momenti (`src/servizi/ripresa.ts`):
+  1. subito dopo la condivisione che chiude la pausa: `useDiario.condividi` e `useRiepilogo.invia` chiamano
+     `dopoCondivisione`, che rilegge lo stato in modo forzato (`rileggiStatoDopoCondivisione`) e aspetta al massimo 2
+     secondi (`ATTESA_RILETTURA_MS`): **pannello oppure Notifica breve, mai insieme** (`seguitoCondivisione`); rilettura
+     fallita o lenta → Notifica breve, e il pannello al rientro successivo. Da Racconta compare dopo il ritorno in Oggi;
+  2. alla prima apertura o al primo rientro in Oggi (`useMomentiRipresa`), per la bozza partita da sola alle 23:50.
+  Si apre solo con Oggi in vista, card chiusa, nessun altro pannello e nessuna Notifica breve
+  (`pannelloRipresaAperto`); **prima il pannello, poi il tutorial della legenda** (`tutorialConRipresa`). La data si
+  salva quando il pannello si apre davvero. "Esci" svuota la ripresa in sospeso (`svuotaRipresa`).
+- **Rilettura dello stato dopo ogni condivisione riuscita** (scritta o da Racconta): serve anche a togliere la card del
+  percorso senza aspettare il rientro. Con `giaCondiviso` (riga già condivisa dal server) non si rilegge: vale il rientro.
+- **Notifiche**: `TIPI_PERCORSO_DIARIO` (`diary_start_checkin`, `diary_start_value`, `diary_pause_restart`,
+  `diary_pause_not_perfect`, `diary_pause_progress`) in `src/core/notifiche/notifiche.ts`: fuori dalla campanella e dal
+  pallino (`TIPI_ESCLUSI`), categoria Android "Promemoria", apertura su Oggi, valori di `notifica_aperta` con lo stesso
+  nome (piano di traccia aggiornato; nessun altro evento nuovo). Testi e invii sono del server e del database.
+- Sviluppo: `/sviluppo/situazione` forza `stato_percorso` dell'account in sessione (card, card sconosciuta, ripresa,
+  `null`) senza scrivere dati e azzera la ripresa già mostrata; pagina degli stati
+  `percorso-1-inizia-piano|percorso-2-riparti|percorso-3-non-perfetti|percorso-4-progressi|percorso-bozza|percorso-sconosciuta|percorso-tutorial-diario|ripresa-pannello|ripresa-pannello-legenda|ripresa-flusso|ripresa-flusso-legenda|ripresa-flusso-lenta|ripresa-flusso-fallita|ripresa-flusso-gia-mostrata|ripresa-flusso-nessuna`
+  (parametri `&nome=…`, `&nome=-` senza nome, `&foto=no`; i flussi usano il servizio vero con una rilettura finta);
+  `/sviluppo/notifiche-prova` ha una notifica locale per ogni tipo nuovo. **Sul simulatore non si condividono giornate.**
+
 ## Android (verifica del 29/10/2026 e lotto 1 di correzioni del 30/10/2026)
 
 - Strumenti sul Mac: OpenJDK 17 (formula Homebrew `openjdk@17`, la cask Zulu chiede sudo) e SDK da riga di comando in

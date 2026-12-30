@@ -11,6 +11,7 @@ import { condividiOggi } from '@/servizi/condivisione';
 import { salvaBozzaInAttesa } from '@/servizi/giornate';
 import { aggiornaMemoria, memoriaDiario, persistiMemoria, useMemoriaDiario } from '@/servizi/memoriaDiario';
 import { segnaTutorialVisto, useMemoriaRacconta } from '@/servizi/racconta';
+import { dopoCondivisione } from '@/servizi/ripresa';
 import { mostraNotificaInOggi, notificaScrittura, type NotificaDiario } from '@/servizi/useDiario';
 
 export type StatoRiepilogo = {
@@ -70,7 +71,11 @@ export function useRiepilogo(esci: () => void): StatoRiepilogo & { azioni: Azion
     if (inviando) return;
     setInviando(true);
     condividiOggi('vocale')
-      .then((esito) => {
+      .then(async (esito) => {
+        // Condivisione riuscita: rilettura forzata dello stato (al massimo 2 secondi) per sapere se spetta il pannello
+        // "Bello rivederti" al posto della Notifica breve; il pannello si apre in Oggi, dopo il ritorno.
+        const clientId = memoriaDiario().locale?.clientId;
+        const seguito = esito?.tipo === 'ok' && clientId ? await dopoCondivisione(clientId) : null;
         if (!montato.current) return;
         setInviando(false);
         if (!esito) return;
@@ -80,7 +85,7 @@ export function useRiepilogo(esci: () => void): StatoRiepilogo & { azioni: Azion
           return;
         }
         // Condivisa (o già condivisa altrove): la conferma compare in Oggi, con la card "Hai condiviso la giornata!".
-        if (n) mostraNotificaInOggi(n);
+        if (n && seguito?.tipo !== 'pannello') mostraNotificaInOggi(n);
         esci();
       })
       .catch(() => {

@@ -25,6 +25,9 @@ export const SELEZIONE_STATO = [
   // Regola di accesso della nuova journey: campo calcolato di clients (funzione public.stato_accesso), nella stessa
   // richiesta. Porta situazione, app completa e ultima consulenza lunga: gli appuntamenti non si incorporano più.
   'stato_accesso',
+  // Esperimenti sulla condivisione (30/12/2026): secondo campo calcolato di clients (funzione public.stato_percorso),
+  // nella stessa richiesta. Può essere null: in quel caso tutto resta com'era.
+  'stato_percorso',
 ].join(',');
 
 /** Forma della riga restituita da PostgREST con SELEZIONE_STATO. */
@@ -32,11 +35,13 @@ export type RigaStato = ClienteRiga & {
   consultation_leads_v2: LeadSlotRiga | null;
   /** Assente nelle copie salvate prima del 10/12/2026. */
   stato_accesso?: StatoAccessoRiga | null;
+  /** Assente nelle copie salvate dalla 1.1.0; la forma la verifica `percorsoDaRiga`. */
+  stato_percorso?: unknown;
   nutritionist_profiles: NutrizionistaRiga | null;
 };
 
 export function datiDaRiga(riga: RigaStato | null): DatiStato {
   if (!riga) return { cliente: null, lead: null, nutrizionista: null, accesso: null };
-  const { consultation_leads_v2, nutritionist_profiles, stato_accesso, ...cliente } = riga;
-  return { cliente, lead: consultation_leads_v2, nutrizionista: nutritionist_profiles, accesso: stato_accesso ?? null };
+  const { consultation_leads_v2, nutritionist_profiles, stato_accesso, stato_percorso, ...cliente } = riga;
+  return { cliente, lead: consultation_leads_v2, nutrizionista: nutritionist_profiles, accesso: stato_accesso ?? null, percorso: stato_percorso ?? null };
 }

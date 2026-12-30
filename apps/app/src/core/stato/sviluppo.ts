@@ -39,3 +39,9 @@ export function accessoForzato(situazione: Exclude<SituazioneForzata, 'riga_asse
     calcolata_il: adesso.toISOString(),
   };
 }
+
+/**
+ * Solo per le prove: `stato_percorso` forzato al posto di quello letto (card di Oggi e giorno della ripresa degli
+ * esperimenti sulla condivisione). `null` come valore forza "nessun percorso", cioè il comportamento di prima.
+ */
+export type PercorsoForzato = { card: string | null; ripresa_il: string | null } | null;

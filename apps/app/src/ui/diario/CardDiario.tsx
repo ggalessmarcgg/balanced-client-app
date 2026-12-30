@@ -65,15 +65,20 @@ export type SalutoDiarioProps = {
   dopo?: string;
   /** "Venerdì 9 ottobre" */
   dataEtichetta: string;
+  /**
+   * Testo al posto della data (card degli esperimenti sulla condivisione, Figma 1208:461: "Condividi la giornata con la
+   * tua nutrizionista."): stesso stile e stesso posto.
+   */
+  sottotitolo?: string;
 };
 
-/** Saluto della card: titolo H1 con la parola in serif e la data in Body details al 60 %, gap 8. */
-export function SalutoDiario({ prima, accento, dopo, dataEtichetta }: SalutoDiarioProps) {
+/** Saluto della card: titolo H1 con la parola in serif e la data (o il sottotitolo) in Body details al 60 %, gap 8. */
+export function SalutoDiario({ prima, accento, dopo, dataEtichetta, sottotitolo }: SalutoDiarioProps) {
   return (
     <View style={stili.saluto}>
       <TitoloAccento prima={prima} accento={accento} dopo={dopo} />
       <Testo stile="bodyDetails" colore={colori.testo.secondario}>
-        {dataEtichetta}
+        {sottotitolo ?? dataEtichetta}
       </Testo>
     </View>
   );

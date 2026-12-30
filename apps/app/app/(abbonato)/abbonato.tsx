@@ -1,17 +1,20 @@
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { promemoriaConsulenza } from '@/core/appuntamenti/appuntamenti';
 import { andamentoSettimana } from '@/core/diario/andamento';
+import { iniziali, nomeSenzaTitolo } from '@/core/diario/commento';
 import { dataValida } from '@/core/diario/data';
 import { giorniSettimana } from '@/core/diario/settimana';
 import { settimanaConGiornateValutate } from '@/core/diario/tutorialOggi';
+import { pannelloRipresaAperto, tutorialConRipresa } from '@/core/percorso/percorso';
 import { haAppCompleta, primaDelPercorso, type Appuntamento, type Profilo } from '@/core/stato/stato';
 import { useNuovaRevisione } from '@/servizi/memoriaRevisioni';
 import { aggiornaNotifiche, useNotificheNuove } from '@/servizi/notifiche';
 import { aggiornaPiano } from '@/servizi/piano';
 import { aggiornaStatoRevisioni } from '@/servizi/revisioni';
+import { useMomentiRipresa, usePannelloRipresa } from '@/servizi/ripresa';
 import { useStatoCliente } from '@/servizi/statoCliente';
 import { useTutorialOggi } from '@/servizi/tutorialOggi';
 import { useSenzaRete } from '@/servizi/connessione';
@@ -80,6 +83,16 @@ function Oggi({ profilo, primaDelPercorso: prima, consulenza }: { profilo: Profi
   // Tutorial di Oggi: diario prima del percorso, legenda dei colori alla prima settimana con giornate valutate.
   const giorni = useMemo(() => (diario.locale ? giorniSettimana(diario.locale.data, diario.settimana) : []), [diario.locale, diario.settimana]);
   const tutorial = useTutorialOggi(profilo.clientId, { primaDelPercorso: prima, giornateValutate: settimanaConGiornateValutate(giorni) });
+  // Pannello "Bello rivederti" (esperimento "Non fermarsi"): proposto all'apertura di Oggi e a ogni rientro con lo stato
+  // appena letto dal server, oppure subito dopo la condivisione (useDiario, useRiepilogo). Si apre con Oggi in vista
+  // (dopo Racconta: al ritorno), la card chiusa, nessun altro pannello e nessuna Notifica breve; prima il pannello, poi
+  // i tutorial di Oggi.
+  useMomentiRipresa(profilo.clientId);
+  const oggiInVista = useIsFocused() && diario.fase.tipo === 'pronto' && diario.locale !== null;
+  const ripresa = usePannelloRipresa(profilo.clientId, (giorno) =>
+    pannelloRipresaAperto({ ripresa: giorno, oggiInVista, cardAperta: diario.blocco !== null, pannelloGiornata: pannello.pannello !== null, notifica: diario.notifica !== null }),
+  );
+  const tutorialDaMostrare = tutorialConRipresa(tutorial.tutorial, ripresa.ripresa);
   const { riprova: riprovaBozza } = diario;
   const { salvaModifiche } = pannello;
   const onRiprova = useCallback(() => {
@@ -109,7 +122,14 @@ function Oggi({ profilo, primaDelPercorso: prima, consulenza }: { profilo: Profi
       locale={diario.locale}
       giorni={giorni}
       promemoria={consulenza ? { ...promemoriaConsulenza(consulenza, new Date()), onPress: onAppuntamenti } : null}
-      tutorial={tutorial.tutorial ? { tipo: tutorial.tutorial, onHoCapito: tutorial.hoCapito } : null}
+      tutorial={tutorialDaMostrare ? { tipo: tutorialDaMostrare, onHoCapito: tutorial.hoCapito } : null}
+      percorso={profilo.percorso ?? null}
+      ripresa={{
+        aperto: ripresa.aperto,
+        foto: profilo.nutrizionista?.foto ?? null,
+        iniziali: profilo.nutrizionista ? iniziali(nomeSenzaTitolo(profilo.nutrizionista.nome)) : undefined,
+        onChiudi: ripresa.chiudi,
+      }}
       andamento={andamentoSettimana(diario.locale.data, diario.settimana, { diario: diario.locale.diario, condiviso: diario.locale.riga.tipo === 'condiviso' })}
       blocco={diario.blocco}
       inviando={diario.inviando}

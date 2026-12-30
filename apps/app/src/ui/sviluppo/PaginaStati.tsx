@@ -87,6 +87,22 @@ export const STATI_SVILUPPO = [
   ['journey-fuori-percorso', 'F · Fase 2 · Oggi con le giornate condivise fuori dal percorso (outside_path): cerchio bianco, apribili, andamento pieno'],
   ['journey-12', 'O · Journey 12 · Situazione non riconosciuta (1076:9957)'],
   ...STATI_PRENOTA,
+  // Esperimenti sulla condivisione (30/12/2026). Parametri in più: &nome=… (vuoto o "-" = senza nome), &foto=no.
+  ['percorso-1-inizia-piano', 'Partire bene · 1 · Oggi dall’arrivo del piano (1208:461)'],
+  ['percorso-2-riparti', 'Pausa · 1 · Oggi dal giorno 4 (1198:10641)'],
+  ['percorso-3-non-perfetti', 'Pausa · 2 · Oggi dal giorno 7 (1198:10708)'],
+  ['percorso-4-progressi', 'Pausa · 3 · Oggi dal giorno 14 (1198:10775)'],
+  ['percorso-bozza', 'Percorso con una bozza di oggi: vale la card normale della bozza ("Continua")'],
+  ['percorso-sconosciuta', 'Percorso con un valore di card che l’app non conosce: card di oggi invariata'],
+  ['percorso-tutorial-diario', 'Percorso con il tutorial del diario: la copia della card sopra il velo ha lo stesso messaggio'],
+  ['ripresa-pannello', 'Pausa · 4 · Ripartenza: pannello "Bello rivederti" aperto (1198:10842)'],
+  ['ripresa-pannello-legenda', 'Ripartenza con la legenda che spetta: prima il pannello, poi il tutorial'],
+  ['ripresa-flusso', 'Ripartenza · flusso: "Invia alla nutrizionista" → rilettura finta → pannello, senza Notifica breve'],
+  ['ripresa-flusso-legenda', 'Ripartenza · flusso con la legenda che spetta: pannello, poi tutorial'],
+  ['ripresa-flusso-lenta', 'Ripartenza · flusso con la rilettura oltre i 2 secondi: Notifica breve, nessun pannello'],
+  ['ripresa-flusso-fallita', 'Ripartenza · flusso con la rilettura fallita: Notifica breve, nessun pannello'],
+  ['ripresa-flusso-gia-mostrata', 'Ripartenza · flusso con quella ripresa già mostrata: Notifica breve, nessun pannello'],
+  ['ripresa-flusso-nessuna', 'Condivisione senza ripresa (stato_percorso senza ripresa_il): Notifica breve come nella 1.1.0'],
   ['tutorial-7-legenda', 'Tutorial 7 · Oggi · colori delle giornate (1071:9778)'],
   ['tutorial-7-legenda-promemoria', 'F · Tutorial 7 con il promemoria in cima: la pagina scorre per far stare la legenda sotto la card'],
   ['tutorial-8-diario', 'F · Tutorial 8 · Oggi · diario prima del percorso (1073:9810)'],
@@ -428,6 +444,36 @@ export function SchermataSviluppo({ chiave }: { chiave: ChiaveStatoSviluppo }) {
       return <OggiSviluppo scenario="fuoriPercorso" />;
     case 'journey-12':
       return <SchermataSituazioneNonRiconosciuta profilo={PROFILO} onAccount={nulla} onEsci={nulla} />;
+    case 'percorso-1-inizia-piano':
+      return <OggiSviluppo scenario="percorso" opzioni={{ card: 'inizia_piano' }} />;
+    case 'percorso-2-riparti':
+      return <OggiSviluppo scenario="percorso" opzioni={{ card: 'riparti' }} />;
+    case 'percorso-3-non-perfetti':
+      return <OggiSviluppo scenario="percorso" opzioni={{ card: 'non_perfetti' }} />;
+    case 'percorso-4-progressi':
+      return <OggiSviluppo scenario="percorso" opzioni={{ card: 'progressi' }} />;
+    case 'percorso-bozza':
+      return <OggiSviluppo scenario="percorso" opzioni={{ card: 'riparti', bozza: true }} />;
+    case 'percorso-sconosciuta':
+      return <OggiSviluppo scenario="percorso" opzioni={{ card: 'card_che_non_conosco' }} />;
+    case 'percorso-tutorial-diario':
+      return <OggiSviluppo scenario="percorso" opzioni={{ card: 'inizia_piano', tutorial: 'diario' }} />;
+    case 'ripresa-pannello':
+      return <OggiSviluppo scenario="ripresa" />;
+    case 'ripresa-pannello-legenda':
+      return <OggiSviluppo scenario="ripresa" opzioni={{ tutorial: 'legenda' }} />;
+    case 'ripresa-flusso':
+      return <OggiSviluppo scenario="ripresaFlusso" opzioni={{ rilettura: 'ok' }} />;
+    case 'ripresa-flusso-legenda':
+      return <OggiSviluppo scenario="ripresaFlusso" opzioni={{ rilettura: 'ok', tutorial: 'legenda' }} />;
+    case 'ripresa-flusso-lenta':
+      return <OggiSviluppo scenario="ripresaFlusso" opzioni={{ rilettura: 'lenta' }} />;
+    case 'ripresa-flusso-fallita':
+      return <OggiSviluppo scenario="ripresaFlusso" opzioni={{ rilettura: 'fallita' }} />;
+    case 'ripresa-flusso-gia-mostrata':
+      return <OggiSviluppo scenario="ripresaFlusso" opzioni={{ rilettura: 'mostrata' }} />;
+    case 'ripresa-flusso-nessuna':
+      return <OggiSviluppo scenario="ripresaFlusso" opzioni={{ rilettura: 'nessuna' }} />;
     case 'tutorial-7-legenda':
       return <OggiSviluppo scenario="tutorial7" />;
     case 'tutorial-7-legenda-promemoria':

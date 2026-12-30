@@ -15,6 +15,7 @@ import { condividiOggi } from '@/servizi/condivisione';
 import { bozzePrecedentiInAttesa, leggiDiarioOggi, precaricaAutori, type EsitoScrittura } from '@/servizi/diario';
 import { giornateInAttesa, riprovaLetture, salvaBozzaInAttesa, salvaGiornateInAttesa } from '@/servizi/giornate';
 import { aggiornaMemoria, memoriaDiario, persistiMemoria, useMemoriaDiario } from '@/servizi/memoriaDiario';
+import { dopoCondivisione } from '@/servizi/ripresa';
 import { notificaModifica, type NotificaDiario, type NutrizionistaCliente } from '@/servizi/usePannelloGiornata';
 
 export type { NotificaDiario, NutrizionistaCliente } from '@/servizi/usePannelloGiornata';
@@ -257,17 +258,20 @@ export function useDiario(clientId: string, nutrizionista: NutrizionistaCliente 
     if (!memoriaDiario().locale || inviando) return;
     setInviando(true);
     condividiOggi('scritto')
-      .then((esito) => {
+      .then(async (esito) => {
+        // Condivisione riuscita: lo stato si rilegge in modo forzato (al massimo 2 secondi) e compare il pannello
+        // "Bello rivederti" oppure la Notifica breve di conferma, mai insieme (servizi/ripresa.ts).
+        const seguito = esito?.tipo === 'ok' ? await dopoCondivisione(clientId) : null;
         if (!montato.current) return;
         setInviando(false);
-        const n = esito ? notificaDi(esito, true) : null;
+        const n = esito && seguito?.tipo !== 'pannello' ? notificaDi(esito, true) : null;
         if (n) setNotifica(n);
         if (esito && esito.tipo !== 'errore') setBlocco(null);
       })
       .catch(() => {
         if (montato.current) setInviando(false);
       });
-  }, [inviando]);
+  }, [inviando, clientId]);
 
   const riprova = useCallback(() => {
     setNotifica(null);

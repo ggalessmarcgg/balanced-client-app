@@ -7,6 +7,7 @@
 //
 // Nomi stabili in italiano con i trattini bassi (`area_azione`): non cambiano al cambiare dei testi a schermo.
 import type { Diario } from '../diario/modello.ts';
+import { TIPI_PERCORSO_DIARIO } from '../notifiche/notifiche.ts';
 
 // ---- Valori ammessi ----------------------------------------------------------------------------------------------
 
@@ -46,6 +47,8 @@ export const TIPI_NOTIFICA = [
   'consulenza_tra_un_ora',
   'controllo_domani',
   'controllo_tra_un_ora',
+  // Esperimenti sulla condivisione (30/12/2026): stesso nome del database.
+  ...TIPI_PERCORSO_DIARIO,
   'altro',
 ] as const;
 export const ORIGINI_NOTIFICA = ['sistema', 'campanella'] as const;
