@@ -1115,6 +1115,13 @@ npx expo install --fix                   # riallinea versioni alla SDK
   `diary_pause_not_perfect`, `diary_pause_progress`) in `src/core/notifiche/notifiche.ts`: fuori dalla campanella e dal
   pallino (`TIPI_ESCLUSI`), categoria Android "Promemoria", apertura su Oggi, valori di `notifica_aperta` con lo stesso
   nome (piano di traccia aggiornato; nessun altro evento nuovo). Testi e invii sono del server e del database.
+- **Invio serale** (migrazione `supabase/migrations/20261230205309_invio_serale_2040.sql`, applicata dalla chat di
+  progetto, file identico allo statement registrato, impronta md5 verificata): il trigger delle push inoltra anche i
+  cinque tipi nuovi; `queue_diary_journey_notifications()` scrive le righe alle 20:40 italiane solo per chi ha un
+  telefono con le notifiche attive, mai due volte lo stesso tipo nello stesso giorno; il job `diary-journey-app-2040`
+  nasce spento. **Mai chiamare la funzione a mano:** scrive per i clienti veri.
+- **Decisioni confermate da Alessandro (30/12/2026):** senza nome il corsivo va sull'ultima parola; sugli schermi larghi
+  titoli e pannello vanno a capo solo quando non ci stanno (nessun a capo fisso); il messaggio vale solo sulla card chiusa.
 - Sviluppo: `/sviluppo/situazione` forza `stato_percorso` dell'account in sessione (card, card sconosciuta, ripresa,
   `null`) senza scrivere dati e azzera la ripresa già mostrata; pagina degli stati
   `percorso-1-inizia-piano|percorso-2-riparti|percorso-3-non-perfetti|percorso-4-progressi|percorso-bozza|percorso-sconosciuta|percorso-tutorial-diario|ripresa-pannello|ripresa-pannello-legenda|ripresa-flusso|ripresa-flusso-legenda|ripresa-flusso-lenta|ripresa-flusso-fallita|ripresa-flusso-gia-mostrata|ripresa-flusso-nessuna`
@@ -1241,7 +1248,9 @@ npx expo install --fix                   # riallinea versioni alla SDK
 - **Manifesto della privacy** in `ios.privacyManifests` (`app.json`): API con motivo dell'app e delle librerie (UserDefaults
   `CA92.1`, FileTimestamp `C617.1`/`0A2A.1`/`3B52.1`, SystemBootTime `35F9.1`, DiskSpace `E174.1`/`85F4.1`), nessun
   tracciamento, dati raccolti come dichiarati a Google: email, ID utente, salute, attività fisica, audio, altri contenuti
-  (collegati, funzionalità dell'app); interazioni, arresti anomali, altri dati diagnostici (non collegati, analisi); ID
+  (collegati, funzionalità dell'app); interazioni e altri dati diagnostici (non collegati, analisi); arresti anomali
+  (non collegati, analisi e, dalla 1.2.0, funzionalità dell'app: expo-updates manda a Expo l'errore dell'ultimo avvio
+  fallito); ID
   dispositivo (collegato, funzionalità e analisi). Dalla 1.1.0 (13/12/2026, prenotazione in app) anche nome, numero di
   telefono, altri dati (fascia d'età e genere) e informazioni sensibili (gravidanza e allattamento), collegati, funzionalità
   dell'app; nome ed email anche per il marketing dello sviluppatore (email del giorno 3, Klaviyo). Una libreria nuova o un
